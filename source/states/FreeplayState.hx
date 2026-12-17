@@ -9,10 +9,13 @@ import flixel.FlxSprite;
 import flixel.text.FlxText;
 import flixel.util.FlxColor;
 import flixel.group.FlxGroup.FlxTypedGroup;
+
+#if mobile
 import flixel.ui.FlxVirtualPad;
 import flixel.ui.FlxVirtualPad.FlxDPadMode;
 import flixel.ui.FlxVirtualPad.FlxActionMode;
-
+#end 
+    
 import backend.SaxeWeek;
 
 class FreeplayState extends FlxState
@@ -271,7 +274,7 @@ class FreeplayState extends FlxState
 
     private function loadDifficulties():Void
     {
-        difficulties = ["Easy", "Normal", "Hard"];
+        difficulties = ["Normal"];
 
         if (curSelected < 0 || curSelected >= songs.length)
             return;
@@ -340,9 +343,8 @@ class FreeplayState extends FlxState
         trace("Difficulty: " + difficulties[curDifficulty]);
 
         FlxG.switchState(
-            () -> new PlaceholderState(
-                "Selected song: " + song.songName +
-                "\nDifficulty: " + difficulties[curDifficulty]
+            () -> new PlayState(
+            
             )
         );
     }
