@@ -1,142 +1,153 @@
-name: Build Saxe Engine
+name: Build
 
 on:
-  workflow_dispatch:
   push:
-    branches:
-      - main
-
-env:
-  HAXE_VERSION: 4.2.5
+  pull_request:
+  workflow_dispatch:
 
 jobs:
-  windows:
-    name: Build Windows
-    runs-on: windows-latest
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@main
-
-      - name: Setup Haxe
-        uses: krdlab/setup-haxe@v1.2.0
-        with:
-          haxe-version: ${{ env.HAXE_VERSION }}
-
-      - name: Cache Haxe Libraries
-        uses: actions/cache@main
-        with:
-          path: ~/haxelib
-          key: haxe-windows-${{ env.HAXE_VERSION }}-${{ hashFiles('**/project.xml') }}
-          restore-keys: |
-            haxe-windows-${{ env.HAXE_VERSION }}-
-
-      - name: Install Libraries
-        shell: pwsh
-        run: |
-          haxelib setup "$HOME/haxelib"
-          haxelib install lime
-          haxelib install openfl
-          haxelib install flixel
-          haxelib install hxcpp
-
-      - name: Build Windows
-        shell: pwsh
-        run: |
-          $project = Get-ChildItem -Path . -Filter project.xml -Recurse | Select-Object -First 1
-
-          if (-not $project) {
-            throw "project.xml not found"
-          }
-
-          Set-Location $project.DirectoryName
-
-          haxelib run lime build windows --macro "allowPackage('tools')"
-
-          if ($LASTEXITCODE -ne 0) {
-            exit $LASTEXITCODE
-          }
-
-      - name: Upload Windows
-        uses: actions/upload-artifact@main
-        with:
-          name: SaxeEngine-Windows
-          path: export/release/windows/bin
-          if-no-files-found: error
-          compression-level: 6
-
-  android:
-    name: Build Android
+  Android:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout
-        uses: actions/checkout@main
-
-      - name: Setup Java
-        uses: actions/setup-java@main
-        with:
-          distribution: temurin
-          java-version: 21
+      - name: Checkout Repository
+        uses: actions/checkout@v4
 
       - name: Setup Haxe
-        uses: krdlab/setup-haxe@main
+        uses: krdlab/setup-haxe@v1
         with:
-          haxe-version: ${{ env.HAXE_VERSION }}
+          haxe-version: 4.2.5
 
-      - name: Cache Haxe Libraries
-        uses: actions/cache@main
+      - name: Setup Java
+        uses: actions/setup-java@v4
         with:
-          path: ~/haxelib
-          key: haxe-android-${{ env.HAXE_VERSION }}-${{ hashFiles('**/project.xml') }}
-          restore-keys: |
-            haxe-android-${{ env.HAXE_VERSION }}-
+          distribution: temurin
+          java-version: 17
 
       - name: Setup Android SDK
-        uses: android-actions/setup-android@main
+        uses: android-actions/setup-android@v3
 
-      - name: Setup Android NDK
-        id: setup-ndk
-        uses: nttld/setup-ndk@main
+      - name: Setup Haxelib
+        run: |
+          mkdir -p ~/haxelib
+          haxelib setup ~/haxelib
+
+      - name: Cache Android Build
+        uses: actions/cache@v4
         with:
-          ndk-version: r27c
-          add-to-path: false
+          path: |
+            ~/haxelib
+            ~/.lime
+            ~/.gradle/caches
+            ~/.android/build-cache
+            export
+          key: android-${{ runner.os }}-${{ hashFiles('**/project.xml') }}
+          restore-keys: |
+            android-${{ runner.os }}-
+
+      - name: Install Android Dependencies
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager --update
+          sdkmanager \
+            "platform-tools" \
+            "platforms;android-30" \
+            "build-tools;30.0.3" \
+            "ndk;21.4.7075529" \
+            "cmake;3.18.1"
 
       - name: Install Libraries
         run: |
-          haxelib setup ~/haxelib
-          haxelib install lime
-          haxelib install openfl
-          haxelib install flixel
-          haxelib install hxcpp
+          haxelib install lime --quiet
+          haxelib install openfl --quiet
+          haxelib install flixel --quiet
+          haxelib install flixel-tools --quiet
+          haxelib install flixel-addons --quiet
+          haxelib install hxcpp --quiet
+          haxelib install flixel-ui --quiet
+
+      - name: Run Lime Setup
+        shell: bash
+        run: |
+          haxelib run lime setup
 
       - name: Configure Android
         run: |
-          haxelib run lime config ANDROID_SDK "$ANDROID_HOME"
-          haxelib run lime config ANDROID_NDK_ROOT "${{ steps.setup-ndk.outputs.ndk-path }}"
-          haxelib run lime config JAVA_HOME "$JAVA_HOME"
+          haxelib run lime config ANDROID_SDK $ANDROID_SDK_ROOT
+          haxelib run lime config ANDROID_NDK_ROOT "$ANDROID_SDK_ROOT/ndk/21.4.7075529"
+          haxelib run lime config JAVA_HOME $JAVA_HOME
           haxelib run lime config ANDROID_SETUP true
 
       - name: Build Android
-        shell: bash
         run: |
-          PROJECT=$(find . -name project.xml -print -quit)
+          haxelib run lime build android
 
-          if [ -z "$PROJECT" ]; then
-            echo "Project.xml not found"
-            exit 1
-          fi
-
-          PROJECT_DIR=$(dirname "$PROJECT")
-
-          cd "$PROJECT_DIR"
-
-          haxelib run lime build android --macro "allowPackage('tools')"
-
-      - name: Upload Android
-        uses: actions/upload-artifact@main
+      - name: Upload Android Artifact
+        uses: actions/upload-artifact@v4
         with:
-          name: SaxeEngine-Android
-          path: export/release/android/bin
+          name: AndroidBuild
+          path: export/android/bin/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
-          compression-level: 6
+          retention-days: 1
+
+  Windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Haxe
+        uses: krdlab/setup-haxe@v1
+        with:
+          haxe-version: 4.2.5
+
+      - name: Setup MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Setup Haxelib
+        shell: powershell
+        run: |
+          New-Item -ItemType Directory -Force -Path "$env:USERPROFILE\haxelib"
+          haxelib setup "$env:USERPROFILE\haxelib"
+
+      - name: Cache Windows Build
+        uses: actions/cache@v4
+        with:
+          path: |
+            C:\Users\runneradmin\haxelib
+            C:\Users\runneradmin\.lime
+            export
+          key: windows-${{ runner.os }}-haxe4.2.5-${{ hashFiles('**/project.xml', '**/*.hxml', '**/haxelib.json') }}
+          restore-keys: |
+            windows-${{ runner.os }}-haxe4.2.5-
+            windows-${{ runner.os }}-
+
+      - name: Install Libraries
+        shell: powershell
+        run: |
+          haxelib install lime --quiet
+          haxelib install openfl --quiet
+          haxelib install flixel --quiet
+          haxelib install flixel-addons --quiet
+          haxelib install flixel-tools --quiet
+          haxelib install hxcpp --quiet
+          haxelib install flixel-ui --quiet
+
+      - name: Run Lime Setup
+        shell: powershell
+        run: |
+          haxelib run lime setup
+
+      - name: Build Windows
+        shell: powershell
+        run: |
+          haxelib run lime build windows
+
+      - name: Upload Windows Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: WindowsBuild
+          path: export/windows/bin/
+          if-no-files-found: error
+          retention-days: 1
