@@ -107,7 +107,7 @@ class PlayState extends FlxState
         startedCountdown = true;
         generatedMusic = true;
 
-        var musicPath = "assets/data/songs" +
+        var musicPath = "assets/data/songs/" +
             Song.formatToSongPath(SONG.song) + ".ogg";
 
         try
@@ -116,7 +116,7 @@ class PlayState extends FlxState
         }
         catch (e:Dynamic)
         {
-            trace("Saxe: Não foi possível carregar a música: " + musicPath);
+            trace("Saxe: " + musicPath + "  Bruh, Not Loaded (bimbimbambam)");
         }
     }
 
