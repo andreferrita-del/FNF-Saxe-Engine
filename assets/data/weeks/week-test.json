@@ -1,0 +1,37 @@
+{
+  "id": "week-test",
+  "name": "WEEK TEST",
+  "storyName": "WEEK TEST",
+  "weekBackground": "stage",
+  "unlockAfter": null,
+  "songs": [
+    {
+      "name": "Tutorial",
+      "character": "gf",
+      "color": "#9271FD"
+    },
+    {
+      "name": "Bopeebo",
+      "character": "dad",
+      "color": "#AF66CE"
+    },
+    {
+      "name": "Fresh",
+      "character": "dad",
+      "color": "#AF66CE"
+    }
+  ],
+  "difficulties": [
+    "Easy",
+    "Normal",
+    "Hard"
+  ],
+  "defaultDifficulty": "Normal",
+  "characters": {
+    "player": "bf",
+    "opponent": "dad",
+    "girlfriend": "gf"
+  },
+  "storyMode": true,
+  "freeplay": true
+}
