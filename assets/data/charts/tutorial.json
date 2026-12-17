@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "song": "Tutorial",
+  "bpm": 100,
+  "speed": 1.0,
+  "needsVoices": true,
+  "player1": "bf",
+  "player2": "gf",
+  "gfVersion": "gf",
+  "stage": "stage",
+  "notes": [
+    {"time": 1000, "lane": 0, "mustPress": true, "sustain": 0, "type": "normal"},
+    {"time": 1500, "lane": 1, "mustPress": true, "sustain": 0, "type": "normal"},
+    {"time": 2000, "lane": 2, "mustPress": true, "sustain": 0, "type": "normal"},
+    {"time": 2500, "lane": 3, "mustPress": true, "sustain": 0, "type": "normal"},
+    {"time": 3000, "lane": 0, "mustPress": false, "sustain": 0, "type": "normal"},
+    {"time": 3500, "lane": 1, "mustPress": false, "sustain": 0, "type": "normal"}
+  ],
+  "bpmChanges": [],
+  "events": []
+}
