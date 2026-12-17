@@ -4,3 +4,6 @@ obj/
 *.log
 .vscode/
 .idea/
+.haxelib/
+.haxelsp/recording/
+dump/
