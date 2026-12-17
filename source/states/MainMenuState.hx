@@ -384,11 +384,11 @@ class MainMenuState extends FlxState
 
         new FlxTimer().start(0.4, function(timer)
         {
-            if Destination = "Story Mode" {
+            if (destination == "Story Mode") {
             FlxG.switchState(
                 () -> new StoryMenuState()
             );
-            }else if (destination = "Freeplay") {
+            }else if (destination == "Freeplay") {
                 FlxG.switchState(
                 () -> new FreeplayState()
             );
