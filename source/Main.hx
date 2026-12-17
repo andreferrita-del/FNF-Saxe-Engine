@@ -13,7 +13,7 @@ class Main extends Sprite
         addChild(new FlxGame(
             1280,
             720,
-            Titlestate,
+            TitleState,
             60,
             60,
             true
