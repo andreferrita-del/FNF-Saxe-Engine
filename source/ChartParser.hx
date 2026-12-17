@@ -46,7 +46,7 @@ class ChartParser
         }
         catch (e:Dynamic)
         {
-            throw "Saxe Chart: JSON inválido: " + Std.string(e);
+            throw "Saxe Chart: invalid json: " + Std.string(e);
         }
 
         var bpm = getFloat(data, "bpm", 100);
@@ -67,10 +67,10 @@ class ChartParser
             var sustain = getFloat(rawNote, "sustain", 0);
 
             if (lane < 0 || lane > 3)
-                throw "Saxe Chart: lane inválida: " + lane;
+                throw "Saxe Chart: invalid lane: " + lane;
 
             if (time < 0 || sustain < 0)
-                throw "Saxe Chart: tempo ou duração inválidos.";
+                throw "Saxe Chart: invalid time or duration.";
 
             var note:SaxeNote =
             {
@@ -102,7 +102,7 @@ class ChartParser
                 var changeTime = getFloat(change, "time", 0);
 
                 if (changeBpm <= 0 || changeTime < 0)
-                    throw "Saxe Chart: mudança de BPM inválida.";
+                    throw "Saxe Chart: Invalid BPM change.";
 
                 bpmChanges.push({
                     time: changeTime,
