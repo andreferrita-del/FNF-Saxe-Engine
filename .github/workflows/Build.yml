@@ -1,4 +1,4 @@
-name: Build
+name: Build Saxe
 
 on:
   push:
@@ -26,6 +26,8 @@ jobs:
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: ''
 
       - name: Setup Haxelib
         run: |
@@ -41,14 +43,13 @@ jobs:
             ~/.gradle/caches
             ~/.android/build-cache
             export
-          key: android-${{ runner.os }}-${{ hashFiles('**/project.xml') }}
+          key: android-${{ runner.os }}-${{ hashFiles('**/Project.xml', '**/*.hxml', '**/haxelib.json') }}
           restore-keys: |
             android-${{ runner.os }}-
 
       - name: Install Android Dependencies
         run: |
           yes | sdkmanager --licenses
-          sdkmanager --update
           sdkmanager \
             "platform-tools" \
             "platforms;android-30" \
@@ -67,15 +68,14 @@ jobs:
           haxelib install flixel-ui --quiet
 
       - name: Run Lime Setup
-        shell: bash
         run: |
           haxelib run lime setup
 
       - name: Configure Android
         run: |
-          haxelib run lime config ANDROID_SDK $ANDROID_SDK_ROOT
+          haxelib run lime config ANDROID_SDK "$ANDROID_SDK_ROOT"
           haxelib run lime config ANDROID_NDK_ROOT "$ANDROID_SDK_ROOT/ndk/21.4.7075529"
-          haxelib run lime config JAVA_HOME $JAVA_HOME
+          haxelib run lime config JAVA_HOME "$JAVA_HOME"
           haxelib run lime config ANDROID_SETUP true
 
       - name: Build Android
@@ -118,7 +118,7 @@ jobs:
             C:\Users\runneradmin\haxelib
             C:\Users\runneradmin\.lime
             export
-          key: windows-${{ runner.os }}-haxe4.2.5-${{ hashFiles('**/project.xml', '**/*.hxml', '**/haxelib.json') }}
+          key: windows-${{ runner.os }}-haxe4.2.5-${{ hashFiles('**/Project.xml', '**/*.hxml', '**/haxelib.json') }}
           restore-keys: |
             windows-${{ runner.os }}-haxe4.2.5-
             windows-${{ runner.os }}-
