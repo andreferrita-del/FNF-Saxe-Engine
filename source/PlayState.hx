@@ -107,7 +107,7 @@ class PlayState extends FlxState
         startedCountdown = true;
         generatedMusic = true;
 
-        var musicPath = "assets/music/" +
+        var musicPath = "assets/data/songs" +
             Song.formatToSongPath(SONG.song) + ".ogg";
 
         try
