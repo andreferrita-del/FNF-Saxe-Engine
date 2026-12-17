@@ -32,11 +32,18 @@ class ChartParser
         return result == null ? fallback : result;
     }
 
-    static function getBool(data:Dynamic, field:String, fallback:Bool):Bool
-    {
-        var value = Reflect.field(data, field);
-        return value == null ? fallback : value == true;
-    }
+    static function getBool(data:Dynamic, key:String, defaultValue:Bool):Bool
+   {
+    if (data == null)
+        return defaultValue;
+
+    var value:Dynamic = Reflect.field(data, key);
+
+    if (value == null)
+        return defaultValue;
+
+    return value == true;
+   }
 
     public static function parse(rawJson:String):SwagSong
     {
