@@ -2,6 +2,7 @@
 package;
 
 import haxe.Json;
+import Song.SwagSong;
 
 class ChartParser
 {
