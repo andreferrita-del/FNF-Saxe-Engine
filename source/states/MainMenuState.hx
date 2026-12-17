@@ -1,146 +1,258 @@
+
 package states;
 
 import flixel.FlxG;
-import flixel.FlxState;
 import flixel.FlxSprite;
+import flixel.FlxCamera;
+import flixel.group.FlxGroup.FlxTypedGroup;
 import flixel.text.FlxText;
+import flixel.text.FlxTextAlign;
 import flixel.util.FlxColor;
-import backend.EngineConfig;
+import flixel.ui.FlxVirtualPad;
+import flixel.ui.FlxVirtualPad.FlxDPadMode;
+import flixel.ui.FlxVirtualPad.FlxActionMode;
 
-class MainMenuState extends FlxState
+#if mobile
+import flixel.ui.FlxVirtualPad;
+#end
+
+class MainMenuState extends flixel.FlxState
 {
-    var options:Array<String> = [
+    public static var curSelected:Int = 0;
+
+    private var menuItems:FlxTypedGroup<FlxText>;
+    private var options:Array<String> = [
         "STORY MODE",
         "FREEPLAY",
-        "OPTIONS",
-        "CREDITS"
+        "CREDITS",
+        "OPTIONS"
     ];
 
-    var texts:Array<FlxText> = [];
-    var selected:Int = 0;
+    private var selectedSomething:Bool = false;
+
+    private var background:FlxSprite;
+    private var overlay:FlxSprite;
+
+    #if mobile
+    private var mobilePad:FlxVirtualPad;
+    #end
 
     override public function create():Void
     {
         super.create();
 
-        FlxG.camera.bgColor = FlxColor.fromRGB(13, 13, 23);
+        FlxG.mouse.visible = true;
 
-        var line = new FlxSprite(0, 160);
-        line.makeGraphic(
-            EngineConfig.WIDTH,
-            4,
-            FlxColor.fromRGB(0, 220, 190)
+        // Background
+        background = new FlxSprite();
+
+        background.loadGraphic(
+            "assets/images/menu-ui/menuBG.png"
         );
-        add(line);
 
-        var title = new FlxText(
-            0, 55, EngineConfig.WIDTH,
-            "SAXE ENGINE", 64
+        background.setGraphicSize(
+            FlxG.width,
+            FlxG.height
+        );
+
+        background.updateHitbox();
+        background.screenCenter();
+
+        add(background);
+
+        // Dark overlay
+        overlay = new FlxSprite()
+            .makeGraphic(
+                FlxG.width,
+                FlxG.height,
+                FlxColor.fromRGB(0, 0, 0, 100)
+            );
+
+        add(overlay);
+
+        // Engine title
+        var title:FlxText = new FlxText(
+            0,
+            65,
+            FlxG.width,
+            "SAXE ENGINE"
         );
 
         title.setFormat(
-            null, 64, FlxColor.WHITE,
-            CENTER, OUTLINE, FlxColor.BLACK
+            null,
+            48,
+            FlxColor.WHITE,
+            FlxTextAlign.CENTER
         );
 
         add(title);
 
-        var subtitle = new FlxText(
-            0, 125, EngineConfig.WIDTH,
-            "HAXEFLIXEL RHYTHM GAME ENGINE", 18
+        var subtitle:FlxText = new FlxText(
+            0,
+            120,
+            FlxG.width,
+            "A FRIDAY NIGHT FUNKIN' ENGINE"
         );
 
         subtitle.setFormat(
-            null, 18,
-            FlxColor.fromRGB(0, 220, 190),
-            CENTER
+            null,
+            16,
+            FlxColor.fromRGB(210, 210, 210),
+            FlxTextAlign.CENTER
         );
 
         add(subtitle);
 
+        // Menu options
+        menuItems = new FlxTypedGroup<FlxText>();
+        add(menuItems);
+
         for (i in 0...options.length)
         {
-            var item = new FlxText(
+            var item:FlxText = new FlxText(
                 0,
-                240 + i * 75,
-                EngineConfig.WIDTH,
-                options[i],
-                34
+                230 + (i * 75),
+                FlxG.width,
+                options[i]
             );
 
-            item.setFormat(null, 34, FlxColor.WHITE, CENTER);
+            item.setFormat(
+                null,
+                32,
+                FlxColor.WHITE,
+                FlxTextAlign.CENTER
+            );
+
             item.ID = i;
 
-            texts.push(item);
-            add(item);
+            menuItems.add(item);
         }
 
-        var footer = new FlxText(
-            0, 660, EngineConfig.WIDTH,
-            "UP/DOWN: SELECT   ENTER: CONFIRM   TOUCH: TAP",
-            16
+        // Footer
+        var footer:FlxText = new FlxText(
+            0,
+            FlxG.height - 35,
+            FlxG.width,
+            "Saxe Engine 0.1.0"
         );
 
         footer.setFormat(
-            null, 16,
-            FlxColor.fromRGB(160, 160, 180),
-            CENTER
+            null,
+            14,
+            FlxColor.GRAY,
+            FlxTextAlign.CENTER
         );
 
         add(footer);
 
-        updateSelection();
+        // Native HaxeFlixel virtual controls
+        #if mobile
+        mobilePad = new FlxVirtualPad(
+            FlxDPadMode.UP_DOWN,
+            FlxActionMode.A_B
+        );
+
+        add(mobilePad);
+        #end
+
+        changeItem(0);
+
+        // Menu music
+        FlxG.sound.playMusic(
+            "assets/music/freakyMenu.ogg",
+            0.7,
+            true
+        );
     }
 
     override public function update(elapsed:Float):Void
     {
         super.update(elapsed);
 
-        if (FlxG.keys.justPressed.UP ||
-            FlxG.keys.justPressed.W)
-            changeSelection(-1);
+        if (selectedSomething)
+            return;
 
-        if (FlxG.keys.justPressed.DOWN ||
-            FlxG.keys.justPressed.S)
-            changeSelection(1);
+        var up:Bool = FlxG.keys.justPressed.UP;
+        var down:Bool = FlxG.keys.justPressed.DOWN;
 
-        if (FlxG.keys.justPressed.ENTER ||
-            FlxG.keys.justPressed.SPACE)
-            confirmSelection();
+        var accept:Bool =
+            FlxG.keys.justPressed.ENTER ||
+            FlxG.keys.justPressed.SPACE;
 
-        if (FlxG.mouse.justPressed)
+        var back:Bool = FlxG.keys.justPressed.ESCAPE;
+
+        #if mobile
+        up = up || mobilePad.buttonUp.justPressed;
+        down = down || mobilePad.buttonDown.justPressed;
+
+        accept = accept || mobilePad.buttonA.justPressed;
+        back = back || mobilePad.buttonB.justPressed;
+        #end
+
+        // Keyboard navigation
+        if (up)
         {
-            for (item in texts)
+            playSound("scrollMenu");
+            changeItem(-1);
+        }
+
+        if (down)
+        {
+            playSound("scrollMenu");
+            changeItem(1);
+        }
+
+        // Mouse navigation
+        menuItems.forEach(function(item:FlxText)
+        {
+            if (FlxG.mouse.overlaps(item))
             {
-                if (FlxG.mouse.overlaps(item))
+                if (curSelected != item.ID)
                 {
-                    selected = item.ID;
-                    updateSelection();
-                    confirmSelection();
-                    break;
+                    curSelected = item.ID;
+                    changeItem(0);
                 }
+
+                if (FlxG.mouse.justPressed)
+                    accept = true;
             }
+        });
+
+        // Return
+        if (back)
+        {
+            playSound("cancelMenu");
+
+            FlxG.switchState(
+                () -> new PlaceholderState("Main Menu")
+            );
+
+            return;
+        }
+
+        // Confirm
+        if (accept)
+        {
+            selectItem();
         }
     }
 
-    function changeSelection(change:Int):Void
+    private function changeItem(change:Int):Void
     {
-        selected = (selected + change + options.length)
-            % options.length;
+        curSelected += change;
 
-        updateSelection();
-    }
+        if (curSelected >= options.length)
+            curSelected = 0;
 
-    function updateSelection():Void
-    {
-        for (i in 0...texts.length)
+        if (curSelected < 0)
+            curSelected = options.length - 1;
+
+        menuItems.forEach(function(item:FlxText)
         {
-            var item = texts[i];
-
-            if (i == selected)
+            if (item.ID == curSelected)
             {
-                item.color = FlxColor.fromRGB(0, 240, 205);
-                item.scale.set(1.08, 1.08);
+                item.color = FlxColor.YELLOW;
+                item.scale.set(1.12, 1.12);
             }
             else
             {
@@ -149,32 +261,45 @@ class MainMenuState extends FlxState
             }
 
             item.updateHitbox();
-        }
+        });
     }
 
-    function confirmSelection():Void
+    private function selectItem():Void
     {
-        switch (selected)
+        if (selectedSomething)
+            return;
+
+        selectedSomething = true;
+
+        playSound("confirmMenu");
+
+        var destination:String = "";
+
+        switch (curSelected)
         {
             case 0:
-                FlxG.switchState(
-                    () -> new PlaceholderState("STORY MODE")
-                );
+                destination = "Story Mode";
 
             case 1:
-                FlxG.switchState(
-                    () -> new PlaceholderState("FREEPLAY")
-                );
+                destination = "Freeplay";
 
             case 2:
-                FlxG.switchState(
-                    () -> new PlaceholderState("OPTIONS")
-                );
+                destination = "Credits";
 
             case 3:
-                FlxG.switchState(
-                    () -> new PlaceholderState("CREDITS")
-                );
+                destination = "Options";
         }
+
+        FlxG.switchState(
+            () -> new PlaceholderState(destination)
+        );
+    }
+
+    private function playSound(name:String):Void
+    {
+        FlxG.sound.play(
+            "assets/sounds/menus/" + name + ".ogg",
+            0.7
+        );
     }
 }
