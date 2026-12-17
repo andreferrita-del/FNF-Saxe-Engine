@@ -86,7 +86,7 @@ class TitleState extends FlxState
     function createCharacters():Void
     {
         // GF DANCE
-        gfDance = new FlxSprite(470, 190);
+        gfDance = new FlxSprite(512, 40);
 
         gfDance.frames = FlxAtlasFrames.fromSparrow(
             "assets/images/menu-title/gfDanceTitle.png",
@@ -123,7 +123,7 @@ class TitleState extends FlxState
         add(gfDance);
 
         // LOGO
-        logo = new FlxSprite(0, 35);
+        logo = new FlxSprite(100, 576);
 
         logo.frames = FlxAtlasFrames.fromSparrow(
             "assets/images/menu-title/logoBumpin.png",
@@ -147,7 +147,7 @@ class TitleState extends FlxState
 
     function createTitlePrompt():Void
     {
-        titleText = new FlxSprite(0, 570);
+        titleText = new FlxSprite(-150, -100);
 
         titleText.frames = FlxAtlasFrames.fromSparrow(
             "assets/images/menu-title/titleEnter.png",
