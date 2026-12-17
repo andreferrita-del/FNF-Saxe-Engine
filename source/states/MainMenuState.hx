@@ -12,11 +12,11 @@ import flixel.util.FlxTimer;
 import flixel.tweens.FlxTween;
 import flixel.tweens.FlxEase;
 
-#if android
+/*#if android
 import flixel.ui.FlxVirtualPad;
 import flixel.ui.FlxVirtualPad.FlxDPadMode;
 import flixel.ui.FlxVirtualPad.FlxActionMode;
-#end
+#end*/
 
 class MainMenuState extends FlxState
 {
@@ -36,9 +36,9 @@ class MainMenuState extends FlxState
     private var magenta:FlxSprite;
     private var overlay:FlxSprite;
 
-    #if android
+    /*#if android
     private var mobilePad:FlxVirtualPad;
-    #end
+    #end*/
 
     override public function create():Void
     {
@@ -177,14 +177,14 @@ class MainMenuState extends FlxState
         add(version);
 
         // Android virtual controls
-        #if android
+        /*#if android
         mobilePad = new FlxVirtualPad(
             FlxDPadMode.UP_DOWN,
             FlxActionMode.A_B
         );
 
         add(mobilePad);
-        #end
+        #end*/
 
         // Initial selection
         if (curSelected < 0 || curSelected >= options.length)
@@ -237,13 +237,13 @@ class MainMenuState extends FlxState
             FlxG.keys.justPressed.ESCAPE;
 
         // Android controls
-        #if android
+       /* #if android
         up = up || mobilePad.buttonUp.justPressed;
         down = down || mobilePad.buttonDown.justPressed;
 
         accept = accept || mobilePad.buttonA.justPressed;
         back = back || mobilePad.buttonB.justPressed;
-        #end
+        #end*/
 
         // Navigation
         if (up)
@@ -394,7 +394,7 @@ class MainMenuState extends FlxState
             );
             }else{
                 FlxG.switchState(
-                () -> new options.OptionsState()
+                () -> new OptionsState()
             );
         }
      }
