@@ -83,11 +83,11 @@ class OptionsState extends FlxState
 
         description.text = switch (curSelected)
         {
-            case 0: "Customize note colors.";
-            case 1: "Configure keyboard controls.";
-            case 2: "Adjust note delay and combo offsets.";
-            case 3: "Configure graphics settings.";
-            case 4: "Customize visuals and interface.";
+            case 0: "Configure keyboard controls.";
+            case 1: "Adjust note delay and combo offsets.";
+            case 2: "Configure graphics settings.";
+            case 3: "Customize visuals and interface.";
+            case 4: "Configure gameplay settings.";
             case 4: "Configure gameplay settings.";
             case 5: "Configure mobile options.";
             default: "";
@@ -101,18 +101,16 @@ class OptionsState extends FlxState
             case 0:
                 openSubState(new ControlsSubState());
 
-
-
-            case 2:
+            case 1:
                 FlxG.switchState(() -> new NoteOffsetState());
 
-            case 3:
+            case 2:
                 openSubState(new GraphicsSettingsSubState());
 
-            case 4:
+            case 3:
                 openSubState(new VisualsUISubState());
 
-            case 5:
+            case 4:
                 openSubState(new GameplaySettingsSubState());
 
             case 5:
