@@ -2,6 +2,7 @@
 <project>
     <app title="Saxe Engine" file="SaxeEngine"
          package="com.saxengine.game"
+         path="export"
          version="0.1.0" company="Saxe Engine" />
 
     <meta title="Saxe Engine"
