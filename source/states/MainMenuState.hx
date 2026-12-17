@@ -11,6 +11,7 @@ import flixel.util.FlxColor;
 import flixel.util.FlxTimer;
 import flixel.tweens.FlxTween;
 import flixel.tweens.FlxEase;
+import options.OptionsState;
 
 /*#if android
 import flixel.ui.FlxVirtualPad;
