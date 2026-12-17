@@ -1,6 +1,8 @@
 
 package states;
 
+using StringTools;
+
 import flixel.FlxG;
 import flixel.FlxState;
 import flixel.FlxSprite;
@@ -284,7 +286,7 @@ class FreeplayState extends FlxState
         if (week.difficulties == null || week.difficulties.length == 0)
             return;
 
-        var parsed = week.difficulties.split(",");
+        var parsed:Array<String> = week.difficulties;
         var result:Array<String> = [];
 
         for (difficulty in parsed)

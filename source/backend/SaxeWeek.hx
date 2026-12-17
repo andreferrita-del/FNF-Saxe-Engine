@@ -1,6 +1,8 @@
 
 package backend;
 
+using StringTools;
+
 import openfl.utils.Assets;
 
 class SaxeWeek
@@ -120,16 +122,29 @@ class SaxeWeek
             data.difficulties != null
         )
         {
-            var diffString:String = Std.string(data.difficulties);
-
             week.difficulties = [];
 
-            for (difficulty in diffString.split(","))
+            if (Std.isOfType(data.difficulties, Array))
             {
-                var value:String = StringTools.trim(difficulty);
+                for (difficulty in (cast data.difficulties:Array<Dynamic>))
+                {
+                    var value:String = StringTools.trim(Std.string(difficulty));
 
-                if (value != "")
-                    week.difficulties.push(value);
+                    if (value != "")
+                        week.difficulties.push(value);
+                }
+            }
+            else
+            {
+                var diffString:String = Std.string(data.difficulties);
+
+                for (difficulty in diffString.split(","))
+                {
+                    var value:String = StringTools.trim(difficulty);
+
+                    if (value != "")
+                        week.difficulties.push(value);
+                }
             }
         }
 
@@ -151,6 +166,9 @@ class SaxeWeek
 
                     if (values.length > 1)
                         song.character = Std.string(values[1]);
+
+                    if (values.length > 2 && values[2] != null)
+                        song.color = Std.int(values[2]);
                 }
                 else
                 {
@@ -159,6 +177,22 @@ class SaxeWeek
 
                     if (Reflect.hasField(songData, "character"))
                         song.character = Std.string(songData.character);
+
+                    if (Reflect.hasField(songData, "color") && songData.color != null)
+                    {
+                        if (Std.isOfType(songData.color, String))
+                        {
+                            var parsedColor:Null<Int> =
+                                Std.parseInt(Std.string(songData.color));
+
+                            if (parsedColor != null)
+                                song.color = parsedColor;
+                        }
+                        else
+                        {
+                            song.color = Std.int(songData.color);
+                        }
+                    }
                 }
 
                 if (song.name != "")
@@ -174,6 +208,7 @@ class SaxeWeekSong
 {
     public var name:String = "";
     public var character:String = "";
+    public var color:Int = -7179779;
 
     public function new()
     {
