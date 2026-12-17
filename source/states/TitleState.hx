@@ -7,7 +7,7 @@ import flixel.FlxSprite;
 import flixel.input.gamepad.FlxGamepad;
 import flixel.graphics.frames.FlxAtlasFrames;
 import flixel.text.FlxText;
-import flixel.text.FlxTextAlign;
+import flixel.text.FlxText.FlxTextAlign;
 import flixel.util.FlxColor;
 import flixel.util.FlxTimer;
 import flixel.tweens.FlxTween;
