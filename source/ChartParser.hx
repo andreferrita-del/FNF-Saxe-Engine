@@ -3,6 +3,8 @@ package;
 
 import haxe.Json;
 import Song.SwagSong;
+import Song.SaxeNote;
+import Song.SaxeBPMChange;
 
 class ChartParser
 {
