@@ -1,11 +1,13 @@
 
 package options;
 
+using StringTools;
+
 import flixel.FlxG;
 import flixel.FlxState;
 import flixel.FlxSprite;
 import flixel.text.FlxText;
-import flixel.text.FlxTextAlign;
+import flixel.text.FlxText.FlxTextAlign;
 import flixel.util.FlxColor;
 import flixel.group.FlxSpriteGroup;
 

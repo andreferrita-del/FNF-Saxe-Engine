@@ -44,7 +44,7 @@ class Alphabet extends FlxSpriteGroup
 
     private static var alphabetAtlas:FlxAtlasFrames;
 
-    private static function getAlphabetAtlas():FlxAtlasFrames
+    public static function getAlphabetAtlas():FlxAtlasFrames
     {
         if (alphabetAtlas == null)
         {

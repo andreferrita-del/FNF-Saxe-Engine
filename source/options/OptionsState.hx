@@ -1,6 +1,9 @@
 
 package options;
 
+import states.MainMenuState;
+import mobile.options.MobileOptionsSubState;
+
 import flixel.FlxG;
 import flixel.FlxSprite;
 import flixel.FlxState;
@@ -12,7 +15,6 @@ import flixel.input.keyboard.FlxKey;
 class OptionsState extends FlxState
 {
     var options:Array<String> = [
-        "Note Colors",
         "Controls",
         "Adjust Delay and Combo",
         "Graphics",
@@ -86,8 +88,8 @@ class OptionsState extends FlxState
             case 2: "Adjust note delay and combo offsets.";
             case 3: "Configure graphics settings.";
             case 4: "Customize visuals and interface.";
-            case 5: "Configure gameplay settings.";
-            case 6: "Configure mobile options.";
+            case 4: "Configure gameplay settings.";
+            case 5: "Configure mobile options.";
             default: "";
         };
     }
@@ -97,10 +99,9 @@ class OptionsState extends FlxState
         switch (curSelected)
         {
             case 0:
-                openSubState(new PlaceholderState("Note Colors"));
-
-            case 1:
                 openSubState(new ControlsSubState());
+
+
 
             case 2:
                 FlxG.switchState(() -> new NoteOffsetState());
@@ -114,8 +115,8 @@ class OptionsState extends FlxState
             case 5:
                 openSubState(new GameplaySettingsSubState());
 
-            case 6:
-                openSubState(new PlaceholderState("Mobile Options"));
+            case 5:
+                openSubState(new MobileOptionsSubState());
         }
     }
 

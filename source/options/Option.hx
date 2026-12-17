@@ -1,6 +1,8 @@
 
 package options;
 
+using StringTools;
+
 import haxe.ds.StringMap;
 
 class Option
