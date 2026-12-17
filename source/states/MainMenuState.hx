@@ -398,6 +398,7 @@ class MainMenuState extends FlxState
             );
         }
      }
+  )
 
     private function playSound(name:String):Void
     {
