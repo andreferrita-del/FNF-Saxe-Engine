@@ -441,8 +441,8 @@ class StoryMenuState extends FlxState
         // Gameplay integration will use this selected week.
         // For now, the gameplay state is not implemented.
         FlxG.switchState(
-            () -> new PlaceholderState(
-                "Selected: " + week.weekName
+            () -> new PlayState(
+            
             )
         );
     }
