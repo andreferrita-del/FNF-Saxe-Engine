@@ -16,7 +16,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@main
 
       - name: Setup Haxe
         uses: krdlab/setup-haxe@v1.2.0
@@ -24,10 +24,10 @@ jobs:
           haxe-version: ${{ env.HAXE_VERSION }}
 
       - name: Cache Haxe Libraries
-        uses: actions/cache@v4
+        uses: actions/cache@main
         with:
           path: ~/haxelib
-          key: haxe-windows-${{ env.HAXE_VERSION }}-${{ hashFiles('Project.xml') }}
+          key: haxe-windows-${{ env.HAXE_VERSION }}-${{ hashFiles('**/project.xml') }}
           restore-keys: |
             haxe-windows-${{ env.HAXE_VERSION }}-
 
@@ -41,12 +41,24 @@ jobs:
           haxelib install hxcpp
 
       - name: Build Windows
-        working-directory: .
-        run: haxelib run lime build windows --macro "allowPackage('tools')"
+        shell: pwsh
+        run: |
+          $project = Get-ChildItem -Path . -Filter project.xml -Recurse | Select-Object -First 1
+
+          if (-not $project) {
+            throw "project.xml not found"
+          }
+
+          Set-Location $project.DirectoryName
+
+          haxelib run lime build windows --macro "allowPackage('tools')"
+
+          if ($LASTEXITCODE -ne 0) {
+            exit $LASTEXITCODE
+          }
 
       - name: Upload Windows
-        uses: actions/upload-artifact@v4
-        
+        uses: actions/upload-artifact@main
         with:
           name: SaxeEngine-Windows
           path: export/release/windows/bin
@@ -59,33 +71,33 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@main
 
       - name: Setup Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@main
         with:
           distribution: temurin
-          java-version: 17
+          java-version: 21
 
       - name: Setup Haxe
-        uses: krdlab/setup-haxe@v1.2.0
+        uses: krdlab/setup-haxe@main
         with:
           haxe-version: ${{ env.HAXE_VERSION }}
 
       - name: Cache Haxe Libraries
-        uses: actions/cache@v4
+        uses: actions/cache@main
         with:
           path: ~/haxelib
-          key: haxe-android-${{ env.HAXE_VERSION }}-${{ hashFiles('Project.xml') }}
+          key: haxe-android-${{ env.HAXE_VERSION }}-${{ hashFiles('**/project.xml') }}
           restore-keys: |
             haxe-android-${{ env.HAXE_VERSION }}-
 
       - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@main
 
       - name: Setup Android NDK
         id: setup-ndk
-        uses: nttld/setup-ndk@v1
+        uses: nttld/setup-ndk@main
         with:
           ndk-version: r27c
           add-to-path: false
@@ -106,10 +118,23 @@ jobs:
           haxelib run lime config ANDROID_SETUP true
 
       - name: Build Android
-        run: haxelib run lime build android --macro "allowPackage('tools')"
+        shell: bash
+        run: |
+          PROJECT=$(find . -name project.xml -print -quit)
+
+          if [ -z "$PROJECT" ]; then
+            echo "Project.xml not found"
+            exit 1
+          fi
+
+          PROJECT_DIR=$(dirname "$PROJECT")
+
+          cd "$PROJECT_DIR"
+
+          haxelib run lime build android --macro "allowPackage('tools')"
 
       - name: Upload Android
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@main
         with:
           name: SaxeEngine-Android
           path: export/release/android/bin
