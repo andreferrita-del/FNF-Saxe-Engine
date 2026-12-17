@@ -1,0 +1,697 @@
+
+package;
+
+import flixel.FlxG;
+import flixel.FlxState;
+import flixel.FlxSprite;
+import flixel.group.FlxGroup.FlxTypedGroup;
+import flixel.text.FlxText;
+import flixel.util.FlxColor;
+import flixel.input.keyboard.FlxKey;
+import Song.SwagSong;
+import Song.SaxeNote;
+import states.MainMenuState;
+
+class PlayState extends FlxState
+{
+    public static var SONG:SwagSong;
+
+    public static var instance:PlayState;
+
+    public static var STRUM_X:Float = 42;
+    public static var STRUM_X_MIDDLESCROLL:Float = -278;
+
+    public var notes:FlxTypedGroup<Note>;
+    public var strumLineNotes:FlxTypedGroup<StrumNote>;
+    public var playerStrums:FlxTypedGroup<StrumNote>;
+    public var opponentStrums:FlxTypedGroup<StrumNote>;
+
+    public var unspawnNotes:Array<Note> = [];
+
+    public var songSpeed:Float = 1;
+    public var spawnTime:Float = 2000;
+
+    public var health:Float = 1;
+    public var combo:Int = 0;
+    public var songScore:Int = 0;
+    public var songMisses:Int = 0;
+
+    public var sicks:Int = 0;
+    public var goods:Int = 0;
+    public var bads:Int = 0;
+    public var shits:Int = 0;
+
+    public var cpuControlled:Bool = false;
+    public var practiceMode:Bool = false;
+
+    public var generatedMusic:Bool = false;
+    public var startedCountdown:Bool = false;
+    public var endingSong:Bool = false;
+
+    public var downScroll:Bool = false;
+    public var middleScroll:Bool = false;
+
+    public var receptorY:Float = 570;
+    public var scrollSpeed:Float = 0.45;
+
+    public var scoreTxt:FlxText;
+    public var healthTxt:FlxText;
+    public var songTxt:FlxText;
+
+    public var background:FlxSprite;
+
+    var laneKeys:Array<FlxKey> = [
+        FlxKey.LEFT,
+        FlxKey.DOWN,
+        FlxKey.UP,
+        FlxKey.RIGHT
+    ];
+
+    var alternateKeys:Array<FlxKey> = [
+        FlxKey.A,
+        FlxKey.S,
+        FlxKey.W,
+        FlxKey.D
+    ];
+
+    override public function create():Void
+    {
+        super.create();
+
+        instance = this;
+
+        if (SONG == null)
+            SONG = Song.loadFromJson("tutorial");
+
+        Conductor.mapBPMChanges(SONG);
+        Conductor.changeBPM(SONG.bpm);
+
+        Conductor.songPosition = 0;
+        Conductor.lastSongPos = 0;
+
+        songSpeed = SONG.speed;
+
+        background = new FlxSprite();
+        background.makeGraphic(
+            FlxG.width,
+            FlxG.height,
+            FlxColor.fromRGB(25, 25, 35)
+        );
+        add(background);
+
+        createReceptors();
+        createGroups();
+        generateSong();
+        createHUD();
+
+        startedCountdown = true;
+        generatedMusic = true;
+
+        var musicPath = "assets/music/" +
+            Song.formatToSongPath(SONG.song) + ".ogg";
+
+        try
+        {
+            FlxG.sound.playMusic(musicPath, 1, false);
+        }
+        catch (e:Dynamic)
+        {
+            trace("Saxe: Não foi possível carregar a música: " + musicPath);
+        }
+    }
+
+    function createGroups():Void
+    {
+        notes = new FlxTypedGroup<Note>();
+        add(notes);
+    }
+
+    function createReceptors():Void
+    {
+        strumLineNotes = new FlxTypedGroup<StrumNote>();
+        opponentStrums = new FlxTypedGroup<StrumNote>();
+        playerStrums = new FlxTypedGroup<StrumNote>();
+
+        var laneWidth = Note.swagWidth;
+        var totalWidth = laneWidth * 4;
+
+        var opponentX = (FlxG.width * 0.25) - totalWidth / 2;
+        var playerX = (FlxG.width * 0.75) - totalWidth / 2;
+
+        for (i in 0...4)
+        {
+            var opponent = new StrumNote(
+                opponentX + laneWidth * i,
+                receptorY,
+                i,
+                0
+            );
+
+            var player = new StrumNote(
+                playerX + laneWidth * i,
+                receptorY,
+                i,
+                1
+            );
+
+            opponentStrums.add(opponent);
+            playerStrums.add(player);
+
+            strumLineNotes.add(opponent);
+            strumLineNotes.add(player);
+        }
+
+        add(strumLineNotes);
+    }
+
+    function generateSong():Void
+    {
+        unspawnNotes = [];
+
+        for (chartNote in SONG.notes)
+        {
+            var previous:Note = null;
+
+            var head = new Note(
+                chartNote.time,
+                chartNote.lane,
+                null,
+                false,
+                chartNote.mustPress
+            );
+
+            head.noteType = chartNote.type;
+            head.sustainLength = chartNote.sustain;
+
+            var receptor = getReceptor(
+                chartNote.mustPress,
+                chartNote.lane
+            );
+
+            if (receptor != null)
+            {
+                head.x = receptor.x +
+                    (receptor.width - head.width) / 2;
+            }
+
+            unspawnNotes.push(head);
+            previous = head;
+
+            if (chartNote.sustain > 0)
+            {
+                var sustainTime = chartNote.time +
+                    Conductor.stepCrochet;
+
+                var endTime = chartNote.time +
+                    chartNote.sustain;
+
+                while (sustainTime <= endTime)
+                {
+                    var sustain = new Note(
+                        sustainTime,
+                        chartNote.lane,
+                        previous,
+                        true,
+                        chartNote.mustPress
+                    );
+
+                    sustain.noteType = chartNote.type;
+                    sustain.parent = head;
+
+                    if (receptor != null)
+                    {
+                        sustain.x = receptor.x +
+                            (receptor.width - sustain.width) / 2;
+                    }
+
+                    head.tail.push(sustain);
+                    unspawnNotes.push(sustain);
+
+                    previous = sustain;
+                    sustainTime += Conductor.stepCrochet;
+                }
+            }
+        }
+
+        unspawnNotes.sort(function(a, b)
+        {
+            if (a.strumTime < b.strumTime) return -1;
+            if (a.strumTime > b.strumTime) return 1;
+            return 0;
+        });
+    }
+
+    function createHUD():Void
+    {
+        songTxt = new FlxText(
+            10,
+            10,
+            FlxG.width - 20,
+            SONG.song,
+            24
+        );
+
+        songTxt.setFormat(
+            null,
+            24,
+            FlxColor.WHITE,
+            CENTER
+        );
+
+        add(songTxt);
+
+        scoreTxt = new FlxText(
+            10,
+            45,
+            FlxG.width - 20,
+            "",
+            18
+        );
+
+        scoreTxt.setFormat(
+            null,
+            18,
+            FlxColor.WHITE,
+            CENTER
+        );
+
+        add(scoreTxt);
+
+        healthTxt = new FlxText(
+            10,
+            75,
+            FlxG.width - 20,
+            "",
+            18
+        );
+
+        healthTxt.setFormat(
+            null,
+            18,
+            FlxColor.WHITE,
+            CENTER
+        );
+
+        add(healthTxt);
+    }
+
+    function getReceptor(player:Bool, lane:Int):StrumNote
+    {
+        var group = player ? playerStrums : opponentStrums;
+
+        if (lane < 0 || lane >= group.members.length)
+            return null;
+
+        return group.members[lane];
+    }
+
+    function spawnNotes():Void
+    {
+        while (
+            unspawnNotes.length > 0
+            && unspawnNotes[0].strumTime -
+                Conductor.songPosition < spawnTime
+        )
+        {
+            var note = unspawnNotes.shift();
+
+            if (note == null)
+                continue;
+
+            note.spawned = true;
+            notes.add(note);
+        }
+    }
+
+    function updateNotePositions():Void
+    {
+        for (note in notes.members)
+        {
+            if (note == null || !note.exists)
+                continue;
+
+            var receptor = getReceptor(
+                note.mustPress,
+                note.noteData
+            );
+
+            if (receptor == null)
+                continue;
+
+            var distance = (
+                note.strumTime - Conductor.songPosition
+            ) * scrollSpeed * songSpeed;
+
+            if (downScroll)
+                note.y = receptor.y + distance;
+            else
+                note.y = receptor.y - distance;
+
+            note.x = receptor.x +
+                (receptor.width - note.width) / 2;
+        }
+    }
+
+    function updateBPM():Void
+    {
+        var change = Conductor.getBPMFromSeconds(
+            Conductor.songPosition
+        );
+
+        if (Conductor.bpm != change.bpm)
+            Conductor.changeBPM(change.bpm);
+    }
+
+    function updateInputs():Void
+    {
+        if (!generatedMusic || !startedCountdown)
+            return;
+
+        if (cpuControlled)
+            return;
+
+        for (lane in 0...4)
+        {
+            if (keyJustPressed(lane))
+            {
+                pressLane(lane);
+                playReceptorAnimation(lane, "confirm");
+            }
+
+            if (keyJustReleased(lane))
+                playReceptorAnimation(lane, "static");
+
+            if (keyPressed(lane))
+                holdLane(lane);
+        }
+    }
+
+    function keyJustPressed(lane:Int):Bool
+    {
+        return FlxG.keys.checkStatus(
+            laneKeys[lane],
+            JUST_PRESSED
+        ) || FlxG.keys.checkStatus(
+            alternateKeys[lane],
+            JUST_PRESSED
+        );
+    }
+
+    function keyPressed(lane:Int):Bool
+    {
+        return FlxG.keys.checkStatus(
+            laneKeys[lane],
+            PRESSED
+        ) || FlxG.keys.checkStatus(
+            alternateKeys[lane],
+            PRESSED
+        );
+    }
+
+    function keyJustReleased(lane:Int):Bool
+    {
+        return FlxG.keys.checkStatus(
+            laneKeys[lane],
+            JUST_RELEASED
+        ) || FlxG.keys.checkStatus(
+            alternateKeys[lane],
+            JUST_RELEASED
+        );
+    }
+
+    function playReceptorAnimation(
+        lane:Int,
+        anim:String
+    ):Void
+    {
+        var receptor = getReceptor(true, lane);
+
+        if (receptor == null)
+            return;
+
+        receptor.playAnim(anim);
+
+        if (anim == "confirm")
+            receptor.resetAnim = 0.15;
+    }
+
+    function pressLane(lane:Int):Void
+    {
+        var closest:Note = null;
+        var closestDistance:Float = Math.POSITIVE_INFINITY;
+
+        for (note in notes.members)
+        {
+            if (
+                note == null
+                || !note.exists
+                || !note.mustPress
+                || note.noteData != lane
+                || note.isSustainNote
+                || note.wasGoodHit
+                || note.tooLate
+            )
+                continue;
+
+            if (!note.canBeHit)
+                continue;
+
+            var difference = Math.abs(
+                note.strumTime - Conductor.songPosition
+            );
+
+            if (difference < closestDistance)
+            {
+                closestDistance = difference;
+                closest = note;
+            }
+        }
+
+        if (closest != null)
+        {
+            goodNoteHit(closest);
+        }
+    }
+
+    function holdLane(lane:Int):Void
+    {
+        for (note in notes.members)
+        {
+            if (
+                note == null
+                || !note.exists
+                || !note.mustPress
+                || !note.isSustainNote
+                || note.noteData != lane
+                || note.wasGoodHit
+                || note.tooLate
+                || !note.canBeHit
+            )
+                continue;
+
+            goodNoteHit(note);
+        }
+    }
+
+    function updateOpponentNotes():Void
+    {
+        for (note in notes.members)
+        {
+            if (
+                note == null
+                || !note.exists
+                || note.mustPress
+                || note.hitByOpponent
+            )
+                continue;
+
+            if (note.strumTime <= Conductor.songPosition)
+                opponentNoteHit(note);
+        }
+    }
+
+    function updateMisses():Void
+    {
+        for (note in notes.members)
+        {
+            if (
+                note == null
+                || !note.exists
+                || !note.mustPress
+                || note.isSustainNote
+                || note.wasGoodHit
+                || !note.tooLate
+            )
+                continue;
+
+            noteMiss(note);
+        }
+    }
+
+    function goodNoteHit(note:Note):Void
+    {
+        if (note.wasGoodHit)
+            return;
+
+        if (note.hitCausesMiss)
+        {
+            noteMiss(note);
+            removeNote(note);
+            return;
+        }
+
+        note.wasGoodHit = true;
+
+        if (!note.isSustainNote)
+        {
+            combo++;
+            songScore += 350;
+            songScore = Std.int(Math.max(0, songScore));
+
+            var difference = Math.abs(
+                note.strumTime - Conductor.songPosition
+            );
+
+            if (difference <= 45)
+                sicks++;
+            else if (difference <= 90)
+                goods++;
+            else if (difference <= 135)
+                bads++;
+            else
+                shits++;
+        }
+
+        health += note.hitHealth;
+        health = Math.min(2, health);
+
+        if (!note.isSustainNote)
+            removeNote(note);
+        else
+            removeNote(note);
+    }
+
+    function opponentNoteHit(note:Note):Void
+    {
+        if (note.hitByOpponent)
+            return;
+
+        note.hitByOpponent = true;
+        note.wasGoodHit = true;
+
+        if (!note.isSustainNote)
+            removeNote(note);
+        else
+            removeNote(note);
+    }
+
+    function noteMiss(note:Note):Void
+    {
+        if (note.wasGoodHit)
+            return;
+
+        note.wasGoodHit = true;
+
+        combo = 0;
+        songMisses++;
+        songScore -= 10;
+
+        health -= note.missHealth;
+        health = Math.max(0, health);
+
+        removeNote(note);
+    }
+
+    function removeNote(note:Note):Void
+    {
+        notes.remove(note, true);
+    }
+
+    function updateHUD():Void
+    {
+        scoreTxt.text =
+            "Score: " + songScore +
+            " | Combo: " + combo +
+            " | Misses: " + songMisses;
+
+        healthTxt.text =
+            "Health: " + Math.round(health * 50) + "%";
+    }
+
+    function checkGameOver():Void
+    {
+        if (health <= 0)
+        {
+            health = 0;
+            endingSong = true;
+
+            FlxG.sound.music.stop();
+
+            songTxt.text = "GAME OVER";
+
+            notes.clear();
+            unspawnNotes = [];
+        }
+    }
+
+    function checkSongEnd():Void
+    {
+        if (endingSong)
+            return;
+
+        if (
+            unspawnNotes.length == 0
+            && notes.countLiving() == 0
+            && FlxG.sound.music != null
+            && !FlxG.sound.music.playing
+        )
+        {
+            endingSong = true;
+            songTxt.text = "SONG COMPLETE!";
+        }
+    }
+
+    override public function update(elapsed:Float):Void
+    {
+        if (
+            FlxG.sound.music != null
+            && generatedMusic
+            && !endingSong
+        )
+        {
+            Conductor.lastSongPos = Conductor.songPosition;
+            Conductor.songPosition = FlxG.sound.music.time;
+        }
+
+        updateBPM();
+
+        super.update(elapsed);
+
+        if (FlxG.keys.justPressed.ESCAPE)
+        {
+            FlxG.sound.music.stop();
+            FlxG.switchState(() -> new MainMenuState());
+            return;
+        }
+
+        if (endingSong)
+            return;
+
+        spawnNotes();
+        updateNotePositions();
+        updateInputs();
+        updateOpponentNotes();
+        updateMisses();
+        updateHUD();
+        checkGameOver();
+        checkSongEnd();
+    }
+
+    override public function destroy():Void
+    {
+        if (instance == this)
+            instance = null;
+
+        super.destroy();
+    }
+}
