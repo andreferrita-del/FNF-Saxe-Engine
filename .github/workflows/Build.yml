@@ -41,10 +41,12 @@ jobs:
           haxelib install hxcpp
 
       - name: Build Windows
+        working-directory: .
         run: haxelib run lime build windows --macro "allowPackage('tools')"
 
       - name: Upload Windows
         uses: actions/upload-artifact@v4
+        
         with:
           name: SaxeEngine-Windows
           path: export/release/windows/bin
