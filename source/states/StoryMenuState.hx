@@ -461,7 +461,7 @@ function createMobileControls():Void
         }
 
         FlxG.switchState(
-            () -> new PlayState()
+            () -> new PlayState("tutorial")
         );
     }
 }
