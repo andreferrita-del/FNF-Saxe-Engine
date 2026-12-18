@@ -116,8 +116,6 @@ class StoryMenuState extends FlxState
     }
 
     #if mobile
-    
-#if mobile
 function createMobileControls():Void
 {
     mobilePad = new FlxVirtualPad(
