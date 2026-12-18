@@ -1022,7 +1022,6 @@ function updateCharactersBeat():Void
 }
 
     function checkSongEnd():Void
-{function checkSongEnd():Void
 {
     if (endingSong)
         return;
