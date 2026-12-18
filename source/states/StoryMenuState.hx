@@ -116,50 +116,69 @@ class StoryMenuState extends FlxState
     }
 
     #if mobile
-    function createMobileControls():Void
+    
+#if mobile
+function createMobileControls():Void
+{
+    mobilePad = new FlxVirtualPad(
+        FlxDPadMode.FULL,
+        FlxActionMode.A_B_X_Y
+    );
+
+    var margin:Float = 24;
+
+    // D-PAD: default HaxeFlixel size
+    mobilePad.dPad.scale.set(1, 1);
+    mobilePad.dPad.updateHitbox();
+
+    mobilePad.dPad.x = margin;
+    mobilePad.dPad.y =
+        FlxG.height - mobilePad.dPad.height - margin;
+
+    // ACTION BUTTONS: default HaxeFlixel size
+    for (button in [
+        mobilePad.buttonA,
+        mobilePad.buttonB,
+        mobilePad.buttonX,
+        mobilePad.buttonY
+    ])
     {
-        mobilePad = new FlxVirtualPad(
-            FlxDPadMode.FULL,
-            FlxActionMode.A_B_X_Y
-        );
+        if (button == null)
+            continue;
 
-        var scaleValue:Float = 1.35;
-
-        for (button in mobilePad.members)
-        {
-            if (button == null)
-                continue;
-
-            button.scale.set(scaleValue, scaleValue);
-            button.updateHitbox();
-        }
-
-        // Posicionamento dos botões direcionais.
-        var margin:Float = 20;
-
-        for (button in mobilePad.members)
-        {
-            if (button == null)
-                continue;
-
-            if (button == mobilePad.buttonUp ||
-                button == mobilePad.buttonDown ||
-                button == mobilePad.buttonLeft ||
-                button == mobilePad.buttonRight)
-            {
-                button.x = margin + button.x * scaleValue;
-                button.y = FlxG.height - button.height - margin;
-            }
-            else
-            {
-                button.x = FlxG.width - button.width - margin;
-                button.y = FlxG.height - button.height - margin;
-            }
-        }
-
-        add(mobilePad);
+        button.scale.set(1, 1);
+        button.updateHitbox();
     }
-    #end
+
+    // Position action buttons on the right side
+    mobilePad.buttonA.x =
+        FlxG.width - mobilePad.buttonA.width - margin;
+
+    mobilePad.buttonA.y =
+        FlxG.height - mobilePad.buttonA.height - margin;
+
+    mobilePad.buttonB.x =
+        mobilePad.buttonA.x;
+
+    mobilePad.buttonB.y =
+        mobilePad.buttonA.y - mobilePad.buttonB.height - 12;
+
+    mobilePad.buttonX.x =
+        mobilePad.buttonA.x - mobilePad.buttonX.width - 12;
+
+    mobilePad.buttonX.y =
+        mobilePad.buttonA.y;
+
+    mobilePad.buttonY.x =
+        mobilePad.buttonX.x;
+
+    mobilePad.buttonY.y =
+        mobilePad.buttonB.y;
+
+    add(mobilePad);
+}
+#end
+
 
     function createWeekList():Void
     {
