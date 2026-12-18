@@ -37,7 +37,7 @@ class Character extends FlxSprite
     public var danced:Bool = false;
     public var holdTimer:Float = 0;
 
-    public var singDuration:Float = 0.15;
+    public var singDuration:Float = 1.0;
 
     public var cameraPosition:FlxPoint;
     public var characterOffset:FlxPoint;
