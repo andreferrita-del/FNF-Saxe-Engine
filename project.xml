@@ -3,7 +3,7 @@
     <app title="Saxe Engine" file="SaxeEngine"
          package="com.saxengine.game"
          path="export"
-         version="0.1.0" company="Saxe Engine" />
+         version="0.0.5" company="Saxe Engine" />
 
     <meta title="Saxe Engine"
           description="HaxeFlixel rhythm game engine" />
