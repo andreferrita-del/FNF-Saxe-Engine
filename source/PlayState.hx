@@ -139,15 +139,13 @@ if (stageName == null || stageName.length == 0)
 
 stageManager = new StageManager(this);
 
-if (stageManager.loadStage(stageName))
-{
+stageManager.loadStage(stageName);
+
+if (stageManager.cameraZoom > 0)
     camGame.zoom = stageManager.cameraZoom;
-    trace("Saxe: Loaded Stage: " + stageName);
-}
-else
-{
-    trace("Saxe: The stage could not be loaded: " + stageName);
-}
+
+trace("Saxe: Loaded Stage: " + stageName);
+        
         createCharacters();
 
         camFollow = FlxPoint.get();
@@ -355,8 +353,6 @@ public function updateCameraFollow(elapsed:Float):Void
     camHUD.zoom = 1;
     camOther.zoom = 1;
 
-    FlxCamera.defaultCameras = [camGame];
-
     FlxG.camera = camGame;
   }
 
@@ -490,9 +486,9 @@ public function updateCameraFollow(elapsed:Float):Void
 
         add(healthTxt);
 
-        healthText.cameras = [camHUD];
-        scoreText.cameras = [camHUD];
-        songText.cameras = [camHUD];
+        healthTxt.cameras = [camHUD];
+        scoreTxt.cameras = [camHUD];
+        songTxt.cameras = [camHUD];
     }
 
     function getReceptor(player:Bool, lane:Int):StrumNote
@@ -799,20 +795,24 @@ public function updateCameraFollow(elapsed:Float):Void
     }
 
     function updateBoyfriendDance(elapsed:Float):Void
-  {
+{
     if (boyfriend == null || boyfriend.animation.curAnim == null)
         return;
 
-    if (boyfriend.animation.curAnim.name.startsWith("sing"))
+    if (StringTools.startsWith(boyfriend.animation.curAnim.name, "sing"))
     {
         boyfriend.holdTimer += elapsed;
 
         if (boyfriend.holdTimer >= 0.15)
+        {
             boyfriend.dance();
+            boyfriend.holdTimer = 0;
+        }
     }
-  }
-    function updateCharactersBeat():Void
-  {
+}
+
+function updateCharactersBeat():Void
+{
     if (Conductor.stepCrochet <= 0)
         return;
 
@@ -831,29 +831,35 @@ public function updateCameraFollow(elapsed:Float):Void
     {
         if (
             gf.animation.curAnim == null ||
-            !gf.animation.curAnim.name.startsWith("sing")
+            !StringTools.startsWith(gf.animation.curAnim.name, "sing")
         )
+        {
             gf.dance();
+        }
     }
 
     if (dad != null)
     {
         if (
             dad.animation.curAnim == null ||
-            !dad.animation.curAnim.name.startsWith("sing")
+            !StringTools.startsWith(dad.animation.curAnim.name, "sing")
         )
+        {
             dad.dance();
+        }
     }
 
     if (boyfriend != null)
     {
         if (
             boyfriend.animation.curAnim == null ||
-            !boyfriend.animation.curAnim.name.startsWith("sing")
+            !StringTools.startsWith(boyfriend.animation.curAnim.name, "sing")
         )
+        {
             boyfriend.dance();
+        }
     }
-  }
+}
 
     function noteMiss(note:Note):Void
     {
@@ -989,9 +995,7 @@ if (camFollowPos != null)
     camFollowPos.put();
     camFollowPos = null;
 }
-
-FlxCamera.defaultCameras = null;
-       camGame = null;
+    camGame = null;
     camHUD = null;
 
        
