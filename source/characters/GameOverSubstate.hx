@@ -16,6 +16,7 @@ class GameOverSubstate extends FlxState
 
     public var boyfriendX:Float;
     public var boyfriendY:Float;
+    public var boyname:String;
 
     var isEnding:Bool = false;
     var startedMusic:Bool = false;
@@ -23,12 +24,13 @@ class GameOverSubstate extends FlxState
 
     var gameCamera:flixel.FlxCamera;
 
-    public function new(x:Float, y:Float)
+    public function new(x:Float, y:Float, character:String)
     {
         super();
 
         boyfriendX = x;
         boyfriendY = y;
+        boyname = character;
     }
 
     override public function create():Void
@@ -45,7 +47,7 @@ class GameOverSubstate extends FlxState
         Conductor.songPosition = 0;
         Conductor.changeBPM(100);
 
-        var characterName = "bf";
+        var characterName = boyname;
 
         if (PlayState.SONG != null &&
             PlayState.SONG.player1 != null &&
