@@ -11,6 +11,7 @@ import flixel.input.keyboard.FlxKey;
 import Song.SwagSong;
 import Song.SaxeNote;
 import states.MainMenuState;
+import stages.StageManager;
 
 class PlayState extends FlxState
 {
@@ -40,6 +41,8 @@ class PlayState extends FlxState
     public var goods:Int = 0;
     public var bads:Int = 0;
     public var shits:Int = 0;
+
+    public var stageManager:StageManager;
 
     public var cpuControlled:Bool = false;
     public var practiceMode:Bool = false;
@@ -91,13 +94,32 @@ class PlayState extends FlxState
 
         songSpeed = SONG.speed;
 
-        background = new FlxSprite();
-        background.makeGraphic(
-            FlxG.width,
-            FlxG.height,
-            FlxColor.fromRGB(25, 25, 35)
-        );
-        add(background);
+        // Fundo padrão, usado caso o stage não seja encontrado.
+background = new FlxSprite();
+background.makeGraphic(
+    FlxG.width,
+    FlxG.height,
+    FlxColor.fromRGB(25, 25, 35)
+);
+add(background);
+
+var stageName:String = SONG.stage;
+
+if (stageName == null || stageName.length == 0)
+    stageName = "stage";
+
+stageManager = new StageManager(this);
+
+if (stageManager.loadStage(stageName))
+{
+    FlxG.camera.zoom = stageManager.cameraZoom;
+
+    trace("Saxe: Loaded Stage: " + stageName);
+}
+else
+{
+    trace("Saxe: The stage could not be loaded: " + stageName);
+}
 
         createReceptors();
         createGroups();
@@ -648,6 +670,7 @@ class PlayState extends FlxState
         {
             endingSong = true;
             songTxt.text = "SONG COMPLETE!";
+            FlxG.switchState(() -> new states.FreeplayState());
         }
     }
 
