@@ -99,7 +99,7 @@ class OptionsState extends FlxState
         {
             if (button != null)
             {
-                button.scale.set(1.5, 1.5);
+                button.scale.set(1, 1);
                 button.updateHitbox();
             }
         }
