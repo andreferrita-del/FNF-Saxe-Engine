@@ -61,7 +61,7 @@ class ChartParser
         var bpm = getFloat(data, "bpm", 100);
 
         if (bpm <= 0)
-            throw "Saxe Chart: BPM precisa ser maior que zero.";
+            throw "Saxe Chart: BPM needs to be greater than zero.";
 
         var notes:Array<SaxeNote> = [];
         var rawNotes:Array<Dynamic> = Reflect.field(data, "notes");
