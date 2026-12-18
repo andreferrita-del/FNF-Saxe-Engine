@@ -81,7 +81,7 @@ class PlayState extends FlxState
         instance = this;
 
         if (SONG == null)
-            SONG = Song.loadFromJson("tutorial");
+            SONG = Song.loadFromJson(SONG.song);
 
         Conductor.mapBPMChanges(SONG);
         Conductor.changeBPM(SONG.bpm);
