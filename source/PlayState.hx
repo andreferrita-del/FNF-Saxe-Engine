@@ -85,7 +85,7 @@ var mobileTouchLanes:Map<Int, Int> = new Map<Int, Int>();
     public var scoreTxt:FlxText;
     public var healthTxt:FlxText;
     public var songTxt:FlxText;
-    public var songNaming
+    public var songNaming;
 
     #if mobile
 var mobileButtons:Array<FlxButton> = [];
