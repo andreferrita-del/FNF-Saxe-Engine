@@ -395,7 +395,7 @@ class FreeplayState extends FlxState
         if (FlxG.mouse.wheel != 0)
             changeSelection(-FlxG.mouse.wheel);
 
-        if (FlxG.mouse.justPressed)
+       /* if (FlxG.mouse.justPressed)
         {
             var mousePosition = FlxG.mouse.getWorldPosition();
 
@@ -411,7 +411,7 @@ class FreeplayState extends FlxState
                     break;
                 }
             }
-        }
+        }*/
 
         if (accept)
             selectSong();
