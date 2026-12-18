@@ -9,7 +9,7 @@ import flixel.util.FlxTimer;
 import flixel.input.gamepad.FlxGamepad;
 import characters.Character;
 
-class GameOverSubstate extends FlxState
+class GameOverState extends FlxState
 {
     public var boyfriend:Character;
     public var camFollow:FlxObject;
