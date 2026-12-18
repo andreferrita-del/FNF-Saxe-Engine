@@ -9,6 +9,10 @@ A Friday night Funkin' Engine
 - Lime
 - OpenFL
 
+## status
+
+[![Build Saxe](https://github.com/andreferrita-del/FNF-Saxe-Engine/actions/workflows/Build.yml/badge.svg)](https://github.com/andreferrita-del/FNF-Saxe-Engine/actions/workflows/Build.yml)
+
 ## Install
 
 ```bash
