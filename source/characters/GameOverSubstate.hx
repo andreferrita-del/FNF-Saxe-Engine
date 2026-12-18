@@ -3,13 +3,13 @@ package characters;
 
 import flixel.FlxG;
 import flixel.FlxObject;
-import flixel.FlxSubState;
+import flixel.FlxState;
 import flixel.util.FlxColor;
 import flixel.util.FlxTimer;
 import flixel.input.gamepad.FlxGamepad;
 import characters.Character;
 
-class GameOverSubstate extends FlxSubState
+class GameOverSubstate extends FlxState
 {
     public var boyfriend:Character;
     public var camFollow:FlxObject;
