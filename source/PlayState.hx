@@ -12,6 +12,7 @@ import flixel.ui.FlxButton;
 import flixel.math.FlxMath;
 import flixel.input.keyboard.FlxKey;
 import Song.SwagSong;
+import openfl.utils.Assets;
 import Song.SaxeNote;
 import states.MainMenuState;
 import flixel.FlxCamera;
@@ -86,6 +87,14 @@ var mobileTouchLanes:Map<Int, Int> = new Map<Int, Int>();
     public var healthTxt:FlxText;
     public var songTxt:FlxText;
     public var songNaming:String;
+
+    // Health Icons
+    public var iconP1:FlxSprite;
+    public var iconP2:FlxSprite;
+    public var iconP1Character:String = "bf";
+    public var iconP2Character:String = "dad";
+    public var iconP1Tracker:FlxSprite;
+    public var iconP2Tracker:FlxSprite;
 
     #if mobile
 var mobileButtons:Array<FlxButton> = [];
@@ -200,6 +209,135 @@ trace("Saxe: Loaded Stage: " + stageName);
             trace("Saxe: " + musicPath + "  Bruh, Not Loaded (bimbimbambam)");
         }
     }
+
+    function createHealthIcons():Void
+{
+    iconP1 = new FlxSprite();
+    iconP2 = new FlxSprite();
+
+    loadHealthIcon(iconP1, iconP1Character, true);
+    loadHealthIcon(iconP2, iconP2Character, false);
+
+    iconP1.scrollFactor.set(0, 0);
+    iconP2.scrollFactor.set(0, 0);
+
+    iconP1.cameras = [camHUD];
+    iconP2.cameras = [camHUD];
+
+    // 
+    iconP1.setGraphicSize(75, 75);
+    iconP2.setGraphicSize(75, 75);
+
+    iconP1.updateHitbox();
+    iconP2.updateHitbox();
+
+    iconP1.x = FlxG.width * 0.5 - 155;
+    iconP2.x = FlxG.width * 0.5 + 80;
+
+    iconP1.y = 115;
+    iconP2.y = 115;
+
+    add(iconP1);
+    add(iconP2);
+}
+
+function loadHealthIcon(
+    icon:FlxSprite,
+    character:String,
+    isPlayer:Bool
+):Void
+{
+    var path:String = "assets/images/icons/icon-" + character + ".png";
+
+    if (!Assets.exists(path))
+        path = "assets/images/icons/" + character + ".png";
+
+    if (!Assets.exists(path))
+        path = "assets/images/icons/icon-face.png";
+
+    if (!Assets.exists(path))
+    {
+        trace("Saxe: Health icon not found: " + character);
+        return;
+    }
+
+    var bitmap = Assets.getBitmapData(path);
+
+    var frameWidth:Int = Std.int(bitmap.width / 2);
+    var frameHeight:Int = bitmap.height;
+
+    icon.loadGraphic(
+        bitmap,
+        true,
+        frameWidth,
+        frameHeight
+    );
+
+    icon.animation.add(
+        character,
+        [0, 1],
+        0,
+        false
+    );
+
+    icon.animation.play(character);
+
+    icon.flipX = isPlayer;
+
+    icon.antialiasing = !character.endsWith("-pixel");
+
+    iconP1Character = isPlayer ? character : iconP1Character;
+    iconP2Character = !isPlayer ? character : iconP2Character;
+}
+
+public function changeHealthIcon(
+    character:String,
+    isPlayer:Bool
+):Void
+{
+    if (isPlayer)
+    {
+        iconP1Character = character;
+        loadHealthIcon(iconP1, character, true);
+    }
+    else
+    {
+        iconP2Character = character;
+        loadHealthIcon(iconP2, character, false);
+    }
+
+    if (iconP1 != null)
+    {
+        iconP1.setGraphicSize(75, 75);
+        iconP1.updateHitbox();
+    }
+
+    if (iconP2 != null)
+    {
+        iconP2.setGraphicSize(75, 75);
+        iconP2.updateHitbox();
+    }
+}
+
+function updateHealthIcons():Void
+{
+    if (iconP1 == null || iconP2 == null)
+        return;
+
+    // 
+    if (iconP1.animation.curAnim != null)
+    {
+        iconP1.animation.curAnim.curFrame =
+            health < 0.4 ? 1 : 0;
+    }
+
+    // 
+    if (iconP2.animation.curAnim != null)
+    {
+        iconP2.animation.curAnim.curFrame =
+            health > 1.6 ? 1 : 0;
+    }
+}
 
 
 #if mobile
@@ -580,6 +718,8 @@ public function updateCameraFollow(elapsed:Float):Void
         healthTxt.cameras = [camHUD];
         scoreTxt.cameras = [camHUD];
         songTxt.cameras = [camHUD];
+
+        createHealthIcons();
 
         #if mobile
 createMobileArrows();
@@ -989,15 +1129,19 @@ function updateCharactersBeat():Void
     }
 
     function updateHUD():Void
-    {
-        scoreTxt.text =
-            "Score: " + songScore +
-            " | Combo: " + combo +
-            " | Misses: " + songMisses;
+{
+    scoreTxt.text =
+        "Score: " + songScore +
+        " | Combo: " + combo +
+        " | Misses: " + songMisses;
 
-        healthTxt.text =
-            "Health: " + Math.round(health * 50) + "%";
-    }
+    #if LIME
+    healthTxt.text =
+        "Health: " + Math.round(health * 50) + "%";
+    #end
+        
+    updateHealthIcons();
+}
 
     function checkGameOver():Void
 {
