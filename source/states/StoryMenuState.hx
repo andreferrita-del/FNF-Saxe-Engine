@@ -9,9 +9,12 @@ import flixel.FlxSprite;
 import flixel.text.FlxText;
 import flixel.text.FlxText.FlxTextAlign;
 import flixel.util.FlxColor;
+
+#if mobile
 import flixel.ui.FlxVirtualPad;
 import flixel.ui.FlxVirtualPad.FlxDPadMode;
 import flixel.ui.FlxVirtualPad.FlxActionMode;
+#end
 
 class StoryMenuState extends FlxState
 {
@@ -22,7 +25,6 @@ class StoryMenuState extends FlxState
         new Map<String, Bool>();
 
     var weeks:Array<SaxeWeek> = [];
-
     var weekTexts:Array<FlxText> = [];
 
     var titleText:FlxText;
@@ -33,7 +35,6 @@ class StoryMenuState extends FlxState
     var emptyText:FlxText;
 
     var background:FlxSprite;
-
     var selected:Bool = false;
 
     #if mobile
@@ -46,20 +47,11 @@ class StoryMenuState extends FlxState
 
         FlxG.mouse.visible = true;
 
-        // Carrega as semanas do diretório do Saxe.
         weeks = SaxeWeek.loadAll();
 
         background = new FlxSprite();
-
-        background.loadGraphic(
-            "assets/images/menu-ui/menuBG.png"
-        );
-
-        background.setGraphicSize(
-            FlxG.width,
-            FlxG.height
-        );
-
+        background.loadGraphic("assets/images/menu-ui/menuBG.png");
+        background.setGraphicSize(FlxG.width, FlxG.height);
         background.updateHitbox();
         background.screenCenter();
 
@@ -110,10 +102,7 @@ class StoryMenuState extends FlxState
         }
         else
         {
-            if (curWeek >= weeks.length)
-                curWeek = 0;
-
-            if (curWeek < 0)
+            if (curWeek >= weeks.length || curWeek < 0)
                 curWeek = 0;
 
             createWeekList();
@@ -122,23 +111,55 @@ class StoryMenuState extends FlxState
         }
 
         #if mobile
-mobilePad = new FlxVirtualPad(
-    FlxDPadMode.FULL,
-    FlxActionMode.A_B_X_Y
-);
+        createMobileControls();
+        #end
+    }
 
-for (button in mobilePad.members)
-{
-    if (button != null)
+    #if mobile
+    function createMobileControls():Void
     {
-        button.scale.set(1, 1);
-        button.updateHitbox();
-    }
-}
+        mobilePad = new FlxVirtualPad(
+            FlxDPadMode.FULL,
+            FlxActionMode.A_B_X_Y
+        );
 
-add(mobilePad);
-#end
+        var scaleValue:Float = 1.35;
+
+        for (button in mobilePad.members)
+        {
+            if (button == null)
+                continue;
+
+            button.scale.set(scaleValue, scaleValue);
+            button.updateHitbox();
+        }
+
+        // Posicionamento dos botões direcionais.
+        var margin:Float = 20;
+
+        for (button in mobilePad.members)
+        {
+            if (button == null)
+                continue;
+
+            if (button == mobilePad.buttonUp ||
+                button == mobilePad.buttonDown ||
+                button == mobilePad.buttonLeft ||
+                button == mobilePad.buttonRight)
+            {
+                button.x = margin + button.x * scaleValue;
+                button.y = FlxG.height - button.height - margin;
+            }
+            else
+            {
+                button.x = FlxG.width - button.width - margin;
+                button.y = FlxG.height - button.height - margin;
+            }
+        }
+
+        add(mobilePad);
     }
+    #end
 
     function createWeekList():Void
     {
@@ -169,12 +190,7 @@ add(mobilePad);
 
     function createInformation():Void
     {
-        weekTitle = new FlxText(
-            400,
-            160,
-            450,
-            ""
-        );
+        weekTitle = new FlxText(400, 160, 450, "");
 
         weekTitle.setFormat(
             null,
@@ -185,12 +201,7 @@ add(mobilePad);
 
         add(weekTitle);
 
-        characterText = new FlxText(
-            400,
-            220,
-            450,
-            ""
-        );
+        characterText = new FlxText(400, 220, 450, "");
 
         characterText.setFormat(
             null,
@@ -201,12 +212,7 @@ add(mobilePad);
 
         add(characterText);
 
-        songsText = new FlxText(
-            400,
-            290,
-            450,
-            ""
-        );
+        songsText = new FlxText(400, 290, 450, "");
 
         songsText.setFormat(
             null,
@@ -217,12 +223,7 @@ add(mobilePad);
 
         add(songsText);
 
-        difficultyText = new FlxText(
-            400,
-            520,
-            450,
-            ""
-        );
+        difficultyText = new FlxText(400, 520, 450, "");
 
         difficultyText.setFormat(
             null,
@@ -259,7 +260,14 @@ add(mobilePad);
 
         if (weeks.length == 0)
         {
-            if (FlxG.keys.justPressed.ESCAPE)
+            var emptyBack:Bool = FlxG.keys.justPressed.ESCAPE;
+
+            #if mobile
+            emptyBack = emptyBack ||
+                mobilePad.buttonB.justPressed;
+            #end
+
+            if (emptyBack)
                 FlxG.switchState(() -> new MainMenuState());
 
             return;
@@ -288,35 +296,17 @@ add(mobilePad);
         back = back || mobilePad.buttonB.justPressed;
         #end
 
-        // Week navigation.
         if (up)
             changeWeek(-1);
 
         if (down)
             changeWeek(1);
 
-        // Difficulty navigation.
         if (left)
             changeDifficulty(-1);
 
         if (right)
             changeDifficulty(1);
-
-        // Mouse selection.
-        /*for (item in weekTexts)
-        {
-            if (FlxG.mouse.overlaps(item))
-            {
-                if (curWeek != item.ID)
-                {
-                    curWeek = item.ID;
-                    updateWeek();
-                }
-
-                /*if (FlxG.mouse.justPressed)
-                    accept = true;
-            }
-        }*/
 
         if (back)
         {
@@ -385,32 +375,32 @@ add(mobilePad);
 
         for (item in weekTexts)
         {
-            if (item.ID == curWeek)
-                item.color = FlxColor.YELLOW;
-            else
-                item.color = FlxColor.WHITE;
+            item.color = item.ID == curWeek
+                ? FlxColor.YELLOW
+                : FlxColor.WHITE;
         }
 
         weekTitle.text = week.storyName.toUpperCase();
 
-        // Characters.
         characterText.text =
             "CHARACTERS: " +
             week.weekCharacters.join(" / ");
 
-        // Songs.
         songsText.text = "TRACKLIST\n\n";
 
         for (song in week.songs)
         {
-            songsText.text += song.name.toUpperCase() + "\n";
+            songsText.text +=
+                song.name.toUpperCase() + "\n";
         }
 
-        // Difficulty.
         if (week.difficulties.length > 0)
         {
-            if (curDifficulty >= week.difficulties.length)
+            if (curDifficulty >= week.difficulties.length ||
+                curDifficulty < 0)
+            {
                 curDifficulty = 0;
+            }
 
             difficultyText.text =
                 "< " +
@@ -444,15 +434,17 @@ add(mobilePad);
         );
 
         trace("Selected week: " + week.fileName);
-        trace("Difficulty: " +
-            week.difficulties[curDifficulty]);
 
-        // Gameplay integration will use this selected week.
-        // For now, the gameplay state is not implemented.
+        if (week.difficulties.length > 0)
+        {
+            trace(
+                "Difficulty: " +
+                week.difficulties[curDifficulty]
+            );
+        }
+
         FlxG.switchState(
-            () -> new PlayState(
-            
-            )
+            () -> new PlayState()
         );
     }
 }
