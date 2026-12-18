@@ -956,6 +956,8 @@ function updateCharactersBeat():Void
 
     if (boyfriend != null)
     {
+        boyfriend.flipX = true;
+        
         if (
             boyfriend.animation.curAnim == null ||
             !StringTools.startsWith(boyfriend.animation.curAnim.name, "sing")
