@@ -7,6 +7,7 @@ import flixel.FlxSubState;
 import flixel.util.FlxColor;
 import flixel.util.FlxTimer;
 import flixel.input.gamepad.FlxGamepad;
+import characters.Character;
 
 class GameOverSubstate extends FlxSubState
 {
