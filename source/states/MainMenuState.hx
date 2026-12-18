@@ -24,6 +24,7 @@ class MainMenuState extends FlxState
     private var options:Array<String> = [
         "story_mode",
         "freeplay",
+        "donate",
         "options"
     ];
 
@@ -375,6 +376,9 @@ class MainMenuState extends FlxState
                     );
 
                 case 2:
+                    FlxG.openURL("https://github.com/andreferrita-del/FNF-Saxe-Engine/");
+
+                case 3:
                     FlxG.switchState(
                         () -> new OptionsState()
                     );
