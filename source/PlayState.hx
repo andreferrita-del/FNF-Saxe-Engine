@@ -284,7 +284,7 @@ function loadHealthIcon(
 
     icon.flipX = isPlayer;
 
-    icon.antialiasing = !character.endsWith("-pixel");
+    icon.antialiasing = true;
 
     iconP1Character = isPlayer ? character : iconP1Character;
     iconP2Character = !isPlayer ? character : iconP2Character;
