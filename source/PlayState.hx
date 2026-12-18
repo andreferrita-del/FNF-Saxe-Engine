@@ -564,7 +564,7 @@ function createMobileArrows():Void
 
         button.alpha = 0.30;
         button.scrollFactor.set(0, 0);
-        button.cameras = [camHUD];
+        button.cameras = [camOther];
         button.allowSwiping = false;
 
         mobileButtons.push(button);
