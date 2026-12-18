@@ -87,7 +87,8 @@ class OptionsState extends FlxState
         changeSelection(0);
     }
 
-    #if mobile
+    
+#if mobile
 function createMobileControls():Void
 {
     mobilePad = new FlxVirtualPad(
@@ -95,29 +96,39 @@ function createMobileControls():Void
         FlxActionMode.A_B
     );
 
-    // D-Pad
-    mobilePad.dPad.scale.set(1.35, 1.35);
+    var margin:Float = 24;
+
+    // D-PAD: default HaxeFlixel size
+    mobilePad.dPad.scale.set(1, 1);
     mobilePad.dPad.updateHitbox();
 
-    mobilePad.dPad.x = 20;
-    mobilePad.dPad.y = FlxG.height - mobilePad.dPad.height - 20;
+    mobilePad.dPad.x = margin;
+    mobilePad.dPad.y =
+        FlxG.height - mobilePad.dPad.height - margin;
 
-    // Botões A/B
-    mobilePad.buttonA.scale.set(1.35, 1.35);
+    // BUTTON A
+    mobilePad.buttonA.scale.set(1, 1);
     mobilePad.buttonA.updateHitbox();
 
-    mobilePad.buttonB.scale.set(1.35, 1.35);
+    mobilePad.buttonA.x =
+        FlxG.width - mobilePad.buttonA.width - margin;
+
+    mobilePad.buttonA.y =
+        FlxG.height - mobilePad.buttonA.height - margin;
+
+    // BUTTON B
+    mobilePad.buttonB.scale.set(1, 1);
     mobilePad.buttonB.updateHitbox();
 
-    mobilePad.buttonA.x = FlxG.width - mobilePad.buttonA.width - 30;
-    mobilePad.buttonA.y = FlxG.height - mobilePad.buttonA.height - 30;
+    mobilePad.buttonB.x = mobilePad.buttonA.x;
 
-    mobilePad.buttonB.x = FlxG.width - mobilePad.buttonB.width - 30;
-    mobilePad.buttonB.y = mobilePad.buttonA.y - mobilePad.buttonB.height - 15;
+    mobilePad.buttonB.y =
+        mobilePad.buttonA.y - mobilePad.buttonB.height - 15;
 
     add(mobilePad);
 }
 #end
+
 
     function changeSelection(change:Int):Void
     {
