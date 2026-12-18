@@ -1,6 +1,6 @@
-# Saxe Engine 0.1.0
+# Saxe Engine
 
-HaxeFlixel rhythm game engine.
+A Friday night Funkin' Engine
 
 ## Requirements
 
@@ -61,6 +61,3 @@ haxelib run lime test Project.xml android
 - Health system
 - Character system
 - Stage system
-- Chart editor
-
-Lua is intentionally not included.
