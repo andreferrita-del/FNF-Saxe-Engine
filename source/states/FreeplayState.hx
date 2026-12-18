@@ -33,7 +33,7 @@ class FreeplayState extends FlxState
     private var curSelected:Int = 0;
     private var curDifficulty:Int = 0;
 
-    private var difficulties:Array<String> = ["Easy", "Normal", "Hard"];
+    private var difficulties:Array<String> = ["Normal"];
 
     #if mobile
     private var mobilePad:FlxVirtualPad;
@@ -375,7 +375,7 @@ private function createMobileControls():Void
 
         FlxG.switchState(
             () -> new PlayState(
-            
+            song.songName
             )
         );
     }
