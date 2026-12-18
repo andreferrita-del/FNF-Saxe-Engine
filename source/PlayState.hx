@@ -232,17 +232,9 @@ trace("Saxe: Loaded Stage: " + stageName);
     if (!cameraBeatEnabled)
         return;
 
-    if (camGame != null)
-    {
-        camGame.zoom += cameraBeatZoom;
-    }
-
-    if (camHUD != null)
-    {
-        camHUD.zoom += hudBeatZoom;
-    }
+    camGame.zoom += cameraBeatZoom;
+    camHUD.zoom += hudBeatZoom;
 }
-
     function updateCameraBeat(elapsed:Float):Void
 {
     if (!cameraBeatEnabled)
@@ -250,23 +242,17 @@ trace("Saxe: Loaded Stage: " + stageName);
 
     var lerpAmount:Float = 1 - Math.exp(-3.5 * elapsed);
 
-    if (camGame != null)
-    {
-        camGame.zoom = FlxMath.lerp(
-            camGame.zoom,
-            defaultCamZoom,
-            lerpAmount
-        );
-    }
+    camGame.zoom = FlxMath.lerp(
+        camGame.zoom,
+        defaultCamZoom,
+        lerpAmount
+    );
 
-    if (camHUD != null)
-    {
-        camHUD.zoom = FlxMath.lerp(
-            camHUD.zoom,
-            defaultHudZoom,
-            lerpAmount
-        );
-    }
+    camHUD.zoom = FlxMath.lerp(
+        camHUD.zoom,
+        defaultHudZoom,
+        lerpAmount
+    );
 }
 
     function createHealthBar():Void
