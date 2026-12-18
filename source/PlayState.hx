@@ -11,6 +11,7 @@ import flixel.input.keyboard.FlxKey;
 import Song.SwagSong;
 import Song.SaxeNote;
 import states.MainMenuState;
+import characters.Character;
 import stages.StageManager;
 
 class PlayState extends FlxState
@@ -60,6 +61,16 @@ class PlayState extends FlxState
     public var scoreTxt:FlxText;
     public var healthTxt:FlxText;
     public var songTxt:FlxText;
+
+    public var boyfriend:Character;
+    public var dad:Character;
+    public var gf:Character;
+    public var singAnimations:Array<String> = [
+    "singLEFT",
+    "singDOWN",
+    "singUP",
+    "singRIGHT"
+    ];
 
     public var background:FlxSprite;
 
@@ -120,6 +131,7 @@ else
 {
     trace("Saxe: The stage could not be loaded: " + stageName);
 }
+        createCharacters();
 
         createReceptors();
         createGroups();
@@ -141,6 +153,63 @@ else
             trace("Saxe: " + musicPath + "  Bruh, Not Loaded (bimbimbambam)");
         }
     }
+
+    function createCharacters():Void
+  {
+    var player:String = SONG.player1;
+    var opponent:String = SONG.player2;
+    var girlfriend:String = SONG.gfVersion;
+
+    if (player == null || player.length == 0)
+        player = "bf";
+
+    if (opponent == null || opponent.length == 0)
+        opponent = "dad";
+
+    if (girlfriend == null || girlfriend.length == 0)
+        girlfriend = "gf";
+
+    gf = new Character(
+        stageManager.girlfriendPosition.x,
+        stageManager.girlfriendPosition.y,
+        girlfriend,
+        false
+    );
+
+    dad = new Character(
+        stageManager.opponentPosition.x,
+        stageManager.opponentPosition.y,
+        opponent,
+        false
+    );
+
+    boyfriend = new Character(
+        stageManager.boyfriendPosition.x,
+        stageManager.boyfriendPosition.y,
+        player,
+        true
+    );
+
+    add(gf);
+    add(dad);
+    add(boyfriend);
+
+    trace("Saxe Characters: Successfully loaded!");
+    trace("Boyfriend: " + player);
+    trace("Opponent: " + opponent);
+    trace("Girlfriend: " + girlfriend);
+  }
+
+    function playCharacterSing(character:Character, lane:Int):Void
+   {
+    if (character == null)
+        return;
+
+    if (lane < 0 || lane >= singAnimations.length)
+        return;
+
+    character.playAnim(singAnimations[lane], true);
+   }
 
     function createGroups():Void
     {
@@ -565,6 +634,9 @@ else
         note.wasGoodHit = true;
 
         if (!note.isSustainNote)
+           playCharacterSing(boyfriend, note.noteData);
+
+        if (!note.isSustainNote)
         {
             combo++;
             songScore += 350;
@@ -602,10 +674,27 @@ else
         note.wasGoodHit = true;
 
         if (!note.isSustainNote)
+           playCharacterSing(dad, note.noteData);
+
+        if (!note.isSustainNote)
             removeNote(note);
         else
             removeNote(note);
     }
+
+    function updateBoyfriendDance(elapsed:Float):Void
+  {
+    if (boyfriend == null || boyfriend.animation.curAnim == null)
+        return;
+
+    if (boyfriend.animation.curAnim.name.startsWith("sing"))
+    {
+        boyfriend.holdTimer += elapsed;
+
+        if (boyfriend.holdTimer >= 0.15)
+            boyfriend.dance();
+    }
+  }
 
     function noteMiss(note:Note):Void
     {
@@ -690,6 +779,8 @@ else
 
         super.update(elapsed);
 
+        updateBoyfriendDance(elapsed);
+
         if (FlxG.keys.justPressed.ESCAPE)
         {
             FlxG.sound.music.stop();
@@ -720,6 +811,10 @@ else
 
     if (instance == this)
         instance = null;
+
+    boyfriend = null;
+    dad = null;
+    gf = null;
 
     super.destroy();
    }
