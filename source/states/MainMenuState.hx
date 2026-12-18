@@ -11,24 +11,20 @@ import flixel.util.FlxColor;
 import flixel.util.FlxTimer;
 import flixel.tweens.FlxTween;
 import flixel.tweens.FlxEase;
-import options.OptionsState;
+import flixel.graphics.frames.FlxAtlasFrames;
 
-/*#if android
-import flixel.ui.FlxVirtualPad;
-import flixel.ui.FlxVirtualPad.FlxDPadMode;
-import flixel.ui.FlxVirtualPad.FlxActionMode;
-#end*/
+import options.OptionsState;
 
 class MainMenuState extends FlxState
 {
     public static var curSelected:Int = 0;
 
-    private var menuItems:FlxTypedGroup<FlxText>;
+    private var menuItems:FlxTypedGroup<FlxSprite>;
 
     private var options:Array<String> = [
-        "STORY MODE",
-        "FREEPLAY",
-        "OPTIONS"
+        "story_mode",
+        "freeplay",
+        "options"
     ];
 
     private var selectedSomething:Bool = false;
@@ -36,10 +32,6 @@ class MainMenuState extends FlxState
     private var background:FlxSprite;
     private var magenta:FlxSprite;
     private var overlay:FlxSprite;
-
-    /*#if android
-    private var mobilePad:FlxVirtualPad;
-    #end*/
 
     override public function create():Void
     {
@@ -82,7 +74,6 @@ class MainMenuState extends FlxState
 
         magenta.color = 0xFFFD719B;
         magenta.alpha = 0;
-        magenta.visible = true;
 
         add(magenta);
 
@@ -131,28 +122,57 @@ class MainMenuState extends FlxState
 
         add(subtitle);
 
-        // Menu items
-        menuItems = new FlxTypedGroup<FlxText>();
+        // Menu sprites
+        menuItems = new FlxTypedGroup<FlxSprite>();
         add(menuItems);
 
-        var spacing:Float = 92;
-        var startY:Float = 215;
+        var startY:Float = 230;
+        var spacing:Float = 120;
 
         for (i in 0...options.length)
         {
-            var item = new FlxText(
-                0,
-                startY + (i * spacing),
-                FlxG.width,
-                options[i]
+            var name = options[i];
+
+            var item = new FlxSprite();
+
+            var imagePath =
+                "assets/images/mainmenu/menu_" +
+                name + ".png";
+
+            var xmlPath =
+                "assets/images/mainmenu/menu_" +
+                name + ".xml";
+
+            // Load PNG + XML atlas
+            item.frames = FlxAtlasFrames.fromSparrow(
+                imagePath,
+                xmlPath
             );
 
-            item.setFormat(
-                null,
-                42,
-                FlxColor.WHITE,
-                FlxTextAlign.CENTER
+            // Actual prefixes from the XML files
+            item.animation.addByPrefix(
+                "idle",
+                name + " basic",
+                24,
+                true
             );
+
+            item.animation.addByPrefix(
+                "selected",
+                name + " white",
+                24,
+                true
+            );
+
+            item.animation.play("idle");
+
+            // Size
+            item.scale.set(0.65, 0.65);
+            item.updateHitbox();
+
+            // Position
+            item.x = (FlxG.width - item.width) / 2;
+            item.y = startY + (i * spacing);
 
             item.ID = i;
             item.antialiasing = true;
@@ -177,16 +197,6 @@ class MainMenuState extends FlxState
 
         add(version);
 
-        // Android virtual controls
-        /*#if android
-        mobilePad = new FlxVirtualPad(
-            FlxDPadMode.UP_DOWN,
-            FlxActionMode.A_B
-        );
-
-        add(mobilePad);
-        #end*/
-
         // Initial selection
         if (curSelected < 0 || curSelected >= options.length)
             curSelected = 0;
@@ -210,8 +220,7 @@ class MainMenuState extends FlxState
         {
             if (FlxG.sound.music.volume < 0.8)
             {
-                FlxG.sound.music.volume +=
-                    0.5 * elapsed;
+                FlxG.sound.music.volume += 0.5 * elapsed;
 
                 if (FlxG.sound.music.volume > 0.8)
                     FlxG.sound.music.volume = 0.8;
@@ -237,15 +246,6 @@ class MainMenuState extends FlxState
         var back:Bool =
             FlxG.keys.justPressed.ESCAPE;
 
-        // Android controls
-       /* #if android
-        up = up || mobilePad.buttonUp.justPressed;
-        down = down || mobilePad.buttonDown.justPressed;
-
-        accept = accept || mobilePad.buttonA.justPressed;
-        back = back || mobilePad.buttonB.justPressed;
-        #end*/
-
         // Navigation
         if (up)
         {
@@ -259,16 +259,14 @@ class MainMenuState extends FlxState
         }
 
         // Mouse navigation
-        menuItems.forEach(function(item:FlxText)
+        menuItems.forEach(function(item:FlxSprite)
         {
             if (FlxG.mouse.overlaps(item))
             {
                 if (curSelected != item.ID)
                 {
-                    curSelected = item.ID;
-
                     playSound("scrollMenu");
-                    changeItem(0);
+                    changeItem(item.ID - curSelected);
                 }
 
                 if (FlxG.mouse.justPressed)
@@ -285,9 +283,7 @@ class MainMenuState extends FlxState
 
         // Confirm
         if (accept)
-        {
             selectItem();
-        }
     }
 
     private function changeItem(change:Int):Void
@@ -300,19 +296,19 @@ class MainMenuState extends FlxState
         while (curSelected < 0)
             curSelected += options.length;
 
-        menuItems.forEach(function(item:FlxText)
+        menuItems.forEach(function(item:FlxSprite)
         {
             var selected:Bool = item.ID == curSelected;
 
             if (selected)
             {
-                item.color = FlxColor.YELLOW;
-                item.scale.set(1.18, 1.18);
+                item.animation.play("selected", true);
+                item.scale.set(0.72, 0.72);
             }
             else
             {
-                item.color = FlxColor.WHITE;
-                item.scale.set(1, 1);
+                item.animation.play("idle", true);
+                item.scale.set(0.65, 0.65);
             }
 
             item.updateHitbox();
@@ -328,7 +324,6 @@ class MainMenuState extends FlxState
 
         playSound("confirmMenu");
 
-        // Selection effect
         FlxTween.tween(
             magenta,
             {alpha: 0.8},
@@ -338,26 +333,8 @@ class MainMenuState extends FlxState
             }
         );
 
-        var destination:String = "";
-
-        switch (curSelected)
-        {
-            case 0:
-                destination = "Story Mode";
-
-            case 1:
-                destination = "Freeplay";
-
-            case 2:
-                destination = "Options";
-
-            default:
-                selectedSomething = false;
-                return;
-        }
-
         // Fade other options
-        menuItems.forEach(function(item:FlxText)
+        menuItems.forEach(function(item:FlxSprite)
         {
             if (item.ID != curSelected)
             {
@@ -374,7 +351,7 @@ class MainMenuState extends FlxState
             {
                 FlxTween.tween(
                     item.scale,
-                    {x: 1.35, y: 1.35},
+                    {x: 0.85, y: 0.85},
                     0.3,
                     {
                         ease: FlxEase.quadOut
@@ -383,23 +360,26 @@ class MainMenuState extends FlxState
             }
         });
 
-        new FlxTimer().start(0.4, function(timer)
+        new FlxTimer().start(2.0, function(timer)
         {
-            if (destination == "Story Mode") {
-            FlxG.switchState(
-                () -> new StoryMenuState()
-            );
-            }else if (destination == "Freeplay") {
-                FlxG.switchState(
-                () -> new FreeplayState()
-            );
-            }else{
-                FlxG.switchState(
-                () -> new OptionsState()
-            );
-        }
-     }
-  );
+            switch (curSelected)
+            {
+                case 0:
+                    FlxG.switchState(
+                        () -> new StoryMenuState()
+                    );
+
+                case 1:
+                    FlxG.switchState(
+                        () -> new FreeplayState()
+                    );
+
+                case 2:
+                    FlxG.switchState(
+                        () -> new OptionsState()
+                    );
+            }
+        });
     }
 
     private function playSound(name:String):Void
