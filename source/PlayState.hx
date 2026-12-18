@@ -1016,22 +1016,24 @@ function updateCharactersBeat():Void
     }
 
     function checkSongEnd():Void
-    {
-        if (endingSong)
-            return;
+{
+    if (endingSong)
+        return;
 
-        if (
-            unspawnNotes.length == 0
-            && notes.countLiving() == 0
-            && FlxG.sound.music != null
-            && !FlxG.sound.music.playing
-        )
-        {
-            endingSong = true;
-            songTxt.text = "SONG COMPLETE!";
-            FlxG.switchState(() -> new states.FreeplayState());
-        }
+    if (
+        unspawnNotes.length == 0
+        && notes.countLiving() == 0
+        && FlxG.sound.music != null
+        && !FlxG.sound.music.playing
+    )
+    {
+        endingSong = true;
+
+        FlxG.sound.music.stop();
+
+        FlxG.switchState(() -> new states.FreeplayState());
     }
+}
 
     override public function update(elapsed:Float):Void
     {
