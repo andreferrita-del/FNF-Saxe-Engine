@@ -377,6 +377,7 @@ class MainMenuState extends FlxState
 
                 case 2:
                     FlxG.openURL("https://github.com/andreferrita-del/FNF-Saxe-Engine/");
+                    selectedSomething = false;
 
                 case 3:
                     FlxG.switchState(
