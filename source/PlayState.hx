@@ -711,10 +711,16 @@ else
     }
 
     override public function destroy():Void
+   {
+    if (stageManager != null)
     {
-        if (instance == this)
-            instance = null;
-
-        super.destroy();
+        stageManager.destroy();
+        stageManager = null;
     }
+
+    if (instance == this)
+        instance = null;
+
+    super.destroy();
+   }
 }
