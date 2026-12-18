@@ -1000,20 +1000,26 @@ function updateCharactersBeat():Void
     }
 
     function checkGameOver():Void
+{
+    if (health <= 0 && !endingSong)
     {
-        if (health <= 0)
-        {
-            health = 0;
-            endingSong = true;
+        health = 0;
+        endingSong = true;
 
+        if (FlxG.sound.music != null)
             FlxG.sound.music.stop();
 
-            songTxt.text = "GAME OVER";
+        notes.clear();
+        unspawnNotes = [];
 
-            notes.clear();
-            unspawnNotes = [];
-        }
+        openSubState(
+            new characters.GameOverSubstate(
+                boyfriend.x,
+                boyfriend.y
+            )
+        );
     }
+}
 
     function checkSongEnd():Void
 {
