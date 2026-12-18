@@ -294,7 +294,7 @@ class StoryMenuState extends FlxState
             changeDifficulty(1);
 
         // Mouse selection.
-        for (item in weekTexts)
+        /*for (item in weekTexts)
         {
             if (FlxG.mouse.overlaps(item))
             {
@@ -304,10 +304,10 @@ class StoryMenuState extends FlxState
                     updateWeek();
                 }
 
-                if (FlxG.mouse.justPressed)
+                /*if (FlxG.mouse.justPressed)
                     accept = true;
             }
-        }
+        }*/
 
         if (back)
         {
