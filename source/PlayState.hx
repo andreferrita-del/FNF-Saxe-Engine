@@ -9,6 +9,9 @@ import flixel.text.FlxText;
 import flixel.util.FlxColor;
 import flixel.math.FlxPoint;
 import flixel.ui.FlxButton;
+import flixel.ui.FlxBar;
+import flixel.tweens.FlxTween;
+import flixel.tweens.FlxEase;
 import flixel.math.FlxMath;
 import flixel.input.keyboard.FlxKey;
 import Song.SwagSong;
@@ -59,6 +62,14 @@ var mobileTouchLanes:Map<Int, Int> = new Map<Int, Int>();
     public var cameraLerp:Float = 4.5;
     public var cameraEnabled:Bool = true;
 
+    // Camera Beat Settings
+public var cameraBeatEnabled:Bool = true;
+public var cameraBeatZoom:Float = 0.015;
+public var hudBeatZoom:Float = 0.03;
+
+public var defaultCamZoom:Float = 1;
+public var defaultHudZoom:Float = 1;
+
     public var camGame:FlxCamera;
     public var camHUD:FlxCamera;
     public var camOther:FlxCamera;
@@ -89,12 +100,15 @@ var mobileTouchLanes:Map<Int, Int> = new Map<Int, Int>();
     public var songNaming:String;
 
     // Health Icons
-    public var iconP1:FlxSprite;
-    public var iconP2:FlxSprite;
-    public var iconP1Character:String = "bf";
-    public var iconP2Character:String = "dad";
-    public var iconP1Tracker:FlxSprite;
-    public var iconP2Tracker:FlxSprite;
+    // Health Bar
+public var healthBar:FlxBar;
+
+// Health Icons
+public var iconP1:FlxSprite;
+public var iconP2:FlxSprite;
+
+private var iconP1BaseScale:Float = 1;
+private var iconP2BaseScale:Float = 1;
 
     #if mobile
 var mobileButtons:Array<FlxButton> = [];
@@ -179,6 +193,9 @@ stageManager.loadStage(stageName);
 if (stageManager.cameraZoom > 0)
     camGame.zoom = stageManager.cameraZoom;
 
+    defaultCamZoom = camGame.zoom;
+    defaultHudZoom = camHUD.zoom;
+
 trace("Saxe: Loaded Stage: " + stageName);
         
         createCharacters();
@@ -210,35 +227,161 @@ trace("Saxe: Loaded Stage: " + stageName);
         }
     }
 
+    function cameraBeat():Void
+{
+    if (!cameraBeatEnabled)
+        return;
+
+    if (camGame != null)
+    {
+        camGame.zoom += cameraBeatZoom;
+    }
+
+    if (camHUD != null)
+    {
+        camHUD.zoom += hudBeatZoom;
+    }
+}
+
+    function updateCameraBeat(elapsed:Float):Void
+{
+    if (!cameraBeatEnabled)
+        return;
+
+    var lerpAmount:Float = 1 - Math.exp(-3.5 * elapsed);
+
+    if (camGame != null)
+    {
+        camGame.zoom = FlxMath.lerp(
+            camGame.zoom,
+            defaultCamZoom,
+            lerpAmount
+        );
+    }
+
+    if (camHUD != null)
+    {
+        camHUD.zoom = FlxMath.lerp(
+            camHUD.zoom,
+            defaultHudZoom,
+            lerpAmount
+        );
+    }
+}
+
+    function createHealthBar():Void
+{
+    var barWidth:Int = Std.int(FlxG.width * 0.6);
+    var barHeight:Int = 20;
+    var barX:Float = (FlxG.width - barWidth) / 2;
+    var barY:Float = FlxG.height - 70;
+
+    healthBar = new FlxBar(
+        barX,
+        barY,
+        FlxBarFillDirection.LEFT_TO_RIGHT,
+        barWidth,
+        barHeight,
+        this,
+        "health",
+        0,
+        2
+    );
+
+    healthBar.createFilledBar(
+        FlxColor.RED,
+        FlxColor.LIME
+    );
+
+    healthBar.cameras = [camHUD];
+    healthBar.scrollFactor.set(0, 0);
+
+    add(healthBar);
+}
+
     function createHealthIcons():Void
 {
     iconP1 = new FlxSprite();
     iconP2 = new FlxSprite();
 
-    loadHealthIcon(iconP1, iconP1Character, true);
-    loadHealthIcon(iconP2, iconP2Character, false);
+    var player:String = SONG.player1;
+    var opponent:String = SONG.player2;
 
-    iconP1.scrollFactor.set(0, 0);
-    iconP2.scrollFactor.set(0, 0);
+    if (player == null || player.length == 0)
+        player = "bf";
 
-    iconP1.cameras = [camHUD];
-    iconP2.cameras = [camHUD];
+    if (opponent == null || opponent.length == 0)
+        opponent = "dad";
 
-    // 
-    iconP1.setGraphicSize(75, 75);
-    iconP2.setGraphicSize(75, 75);
+    loadHealthIcon(iconP1, player, true);
+    loadHealthIcon(iconP2, opponent, false);
+
+    iconP1.setGraphicSize(150);
+    iconP2.setGraphicSize(150);
 
     iconP1.updateHitbox();
     iconP2.updateHitbox();
 
-    iconP1.x = FlxG.width * 0.5 - 155;
-    iconP2.x = FlxG.width * 0.5 + 80;
+    iconP1BaseScale = iconP1.scale.x;
+    iconP2BaseScale = iconP2.scale.x;
 
-    iconP1.y = 115;
-    iconP2.y = 115;
+    iconP1.y = healthBar.y - iconP1.height / 2;
+    iconP2.y = healthBar.y - iconP2.height / 2;
+
+    iconP1.cameras = [camHUD];
+    iconP2.cameras = [camHUD];
+
+    iconP1.scrollFactor.set(0, 0);
+    iconP2.scrollFactor.set(0, 0);
 
     add(iconP1);
     add(iconP2);
+}
+
+function loadHealthIcon(
+    icon:FlxSprite,
+    character:String,
+    isPlayer:Bool
+):Void
+{
+    var path:String =
+        "assets/images/icons/icon-" + character + ".png";
+
+    if (!Assets.exists(path))
+        path = "assets/images/icons/" + character + ".png";
+
+    if (!Assets.exists(path))
+        path = "assets/images/icons/icon-face.png";
+
+    if (!Assets.exists(path))
+    {
+        trace("Saxe: Health icon not found: " + character);
+        return;
+    }
+
+    var bitmap = Assets.getBitmapData(path);
+
+    var frameWidth:Int = Std.int(bitmap.width / 2);
+    var frameHeight:Int = bitmap.height;
+
+    icon.loadGraphic(
+        bitmap,
+        true,
+        frameWidth,
+        frameHeight
+    );
+
+    icon.animation.add(
+        character,
+        [0, 1],
+        0,
+        false,
+        isPlayer
+    );
+
+    icon.animation.play(character);
+
+    icon.antialiasing = !character.endsWith("-pixel");
 }
 
 function loadHealthIcon(
@@ -319,23 +462,97 @@ public function changeHealthIcon(
     }
 }
 
+    function beatHit():Void
+{
+    if (iconP1 != null)
+    {
+        FlxTween.cancelTweensOf(iconP1.scale);
+
+        iconP1.scale.set(
+            iconP1BaseScale * 1.2,
+            iconP1BaseScale * 1.2
+        );
+
+        FlxTween.tween(
+            iconP1.scale,
+            {
+                x: iconP1BaseScale,
+                y: iconP1BaseScale
+            },
+            0.2,
+            {ease: FlxEase.quadOut}
+        );
+    }
+
+    if (iconP2 != null)
+    {
+        FlxTween.cancelTweensOf(iconP2.scale);
+
+        iconP2.scale.set(
+            iconP2BaseScale * 1.2,
+            iconP2BaseScale * 1.2
+        );
+
+        FlxTween.tween(
+            iconP2.scale,
+            {
+                x: iconP2BaseScale,
+                y: iconP2BaseScale
+            },
+            0.2,
+            {ease: FlxEase.quadOut}
+        );
+    }
+}
+
 function updateHealthIcons():Void
 {
-    if (iconP1 == null || iconP2 == null)
+    if (healthBar == null || iconP1 == null || iconP2 == null)
         return;
 
-    // 
+    health = FlxMath.bound(health, 0, 2);
+
+    iconP1.setGraphicSize(
+        Std.int(FlxMath.lerp(150, iconP1.width, 0.50))
+    );
+
+    iconP2.setGraphicSize(
+        Std.int(FlxMath.lerp(150, iconP2.width, 0.50))
+    );
+
+    iconP1.updateHitbox();
+    iconP2.updateHitbox();
+
+    var iconOffset:Int = 26;
+
+    var healthPercent:Float = FlxMath.remapToRange(
+        healthBar.percent,
+        0,
+        100,
+        100,
+        0
+    ) * 0.01;
+
+    iconP1.x = healthBar.x +
+        (healthBar.width * healthPercent) - iconOffset;
+
+    iconP2.x = healthBar.x +
+        (healthBar.width * healthPercent) -
+        (iconP2.width - iconOffset);
+
+    iconP1.y = healthBar.y - iconP1.height / 2;
+    iconP2.y = healthBar.y - iconP2.height / 2;
+
     if (iconP1.animation.curAnim != null)
     {
         iconP1.animation.curAnim.curFrame =
-            health < 0.4 ? 1 : 0;
+            healthBar.percent < 20 ? 1 : 0;
     }
 
-    // 
     if (iconP2.animation.curAnim != null)
     {
         iconP2.animation.curAnim.curFrame =
-            health > 1.6 ? 1 : 0;
+            healthBar.percent > 80 ? 1 : 0;
     }
 }
 
@@ -719,7 +936,8 @@ public function updateCameraFollow(elapsed:Float):Void
         scoreTxt.cameras = [camHUD];
         songTxt.cameras = [camHUD];
 
-        createHealthIcons();
+        createHealthBar();
+createHealthIcons();
 
         #if mobile
 createMobileArrows();
@@ -1070,6 +1288,8 @@ function updateCharactersBeat():Void
         return;
 
     lastBeat = curBeat;
+    cameraBeat();
+    beatHit();
 
     if (gf != null)
     {
@@ -1130,16 +1350,16 @@ function updateCharactersBeat():Void
 
     function updateHUD():Void
 {
+    health = FlxMath.bound(health, 0, 2);
+
     scoreTxt.text =
         "Score: " + songScore +
         " | Combo: " + combo +
         " | Misses: " + songMisses;
 
-    #if LIME
     healthTxt.text =
         "Health: " + Math.round(health * 50) + "%";
-    #end
-        
+
     updateHealthIcons();
 }
 
@@ -1205,6 +1425,8 @@ function updateCharactersBeat():Void
         updateBPM();
 
         super.update(elapsed);
+
+        updateCameraBeat(elapsed);
 
         updateCameraFollow(elapsed);
 
