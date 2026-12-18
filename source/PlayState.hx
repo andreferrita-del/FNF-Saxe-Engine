@@ -7,10 +7,13 @@ import flixel.FlxSprite;
 import flixel.group.FlxGroup.FlxTypedGroup;
 import flixel.text.FlxText;
 import flixel.util.FlxColor;
+import flixel.math.FlxPoint;
+import flixel.math.FlxMath;
 import flixel.input.keyboard.FlxKey;
 import Song.SwagSong;
 import Song.SaxeNote;
 import states.MainMenuState;
+import flixel.FlxCamera;
 import characters.Character;
 import stages.StageManager;
 
@@ -40,6 +43,16 @@ class PlayState extends FlxState
     public var combo:Int = 0;
     public var songScore:Int = 0;
     public var songMisses:Int = 0;
+
+    // Camera system
+    public var camFollow:FlxPoint;
+    public var camFollowPos:FlxPoint;
+    public var cameraLerp:Float = 4.5;
+    public var cameraEnabled:Bool = true;
+
+    public var camGame:FlxCamera;
+    public var camHUD:FlxCamera;
+    public var camOther:FlxCamera;
 
     public var sicks:Int = 0;
     public var goods:Int = 0;
@@ -96,6 +109,8 @@ class PlayState extends FlxState
         super.create();
 
         instance = this;
+
+        createCameras();
 
         if (SONG == null)
             SONG = Song.loadFromJson("tutorial");
@@ -171,6 +186,12 @@ else
 
     if (girlfriend == null || girlfriend.length == 0)
         girlfriend = "gf";
+
+    background.cameras = [camGame];
+
+    boyfriend.cameras = [camGame];
+    dad.cameras = [camGame];
+    gf.cameras = [camGame];
 
     gf = new Character(
         stageManager.girlfriendPosition.x,
@@ -256,7 +277,34 @@ else
         }
 
         add(strumLineNotes);
+
+        strum.cameras = [camHUD];
     }
+
+    public function createCameras():Void
+  {
+    camGame = new FlxCamera();
+    camHUD = new FlxCamera();
+    camOther = new FlxCamera();
+
+    camGame.bgColor = FlxColor.BLACK;
+    camHUD.bgColor = FlxColor.TRANSPARENT;
+    camOther.bgColor = FlxColor.TRANSPARENT;
+
+    FlxG.cameras.reset(camGame);
+
+    FlxG.cameras.add(camHUD, false);
+    FlxG.cameras.add(camOther, false);
+
+    camGame.zoom = 1;
+
+    camHUD.zoom = 1;
+    camOther.zoom = 1;
+
+    FlxCamera.defaultCameras = [camGame];
+
+    FlxG.camera = camGame;
+  }
 
     function generateSong():Void
     {
@@ -387,6 +435,10 @@ else
         );
 
         add(healthTxt);
+
+        healthText.cameras = [camHUD];
+        scoreText.cameras = [camHUD];
+        songText.cameras = [camHUD];
     }
 
     function getReceptor(player:Bool, lane:Int):StrumNote
