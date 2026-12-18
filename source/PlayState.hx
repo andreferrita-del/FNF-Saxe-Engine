@@ -907,7 +907,7 @@ createMobileArrows();
     {
         boyfriend.holdTimer += elapsed;
 
-        if (boyfriend.holdTimer >= 0.15)
+        if (boyfriend.holdTimer >= 1.0)
         {
             boyfriend.dance();
             boyfriend.holdTimer = 0;
@@ -1022,23 +1022,28 @@ function updateCharactersBeat():Void
 }
 
     function checkSongEnd():Void
+{function checkSongEnd():Void
 {
     if (endingSong)
         return;
 
-    if (
-        unspawnNotes.length == 0
-        && notes.countLiving() == 0
-        && FlxG.sound.music != null
-        && !FlxG.sound.music.playing
-    )
-    {
-        endingSong = true;
+    var music = FlxG.sound.music;
 
-        FlxG.sound.music.stop();
+    if (music == null || music.length <= 0)
+        return;
 
-        FlxG.switchState(() -> new states.FreeplayState());
-    }
+    // Wait until the song finishes.
+    if (music.playing && music.time < music.length - 100)
+        return;
+
+    endingSong = true;
+
+    music.stop();
+
+    notes.clear();
+    unspawnNotes = [];
+
+    FlxG.switchState(() -> new states.FreeplayState());
 }
 
     override public function update(elapsed:Float):Void
