@@ -126,6 +126,7 @@ var mobileColors:Array<FlxColor> = [
 
     public function new(songming:String)
     {
+        super();
         songNaming = songming;
     }
 
