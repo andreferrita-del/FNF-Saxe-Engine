@@ -59,7 +59,7 @@
         {
             "name": "stageCurtains",
             "image": "stagecurtains",
-            "x": -500,
+            "x": -700,
             "y": -300,
             "scrollX": 1.3,
             "scrollY": 1.3,
