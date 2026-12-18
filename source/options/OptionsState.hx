@@ -12,6 +12,12 @@ import flixel.util.FlxColor;
 import flixel.group.FlxGroup.FlxTypedGroup;
 import flixel.input.keyboard.FlxKey;
 
+#if mobile
+import flixel.ui.FlxVirtualPad;
+import flixel.ui.FlxVirtualPad.FlxDPadMode;
+import flixel.ui.FlxVirtualPad.FlxActionMode;
+#end
+
 class OptionsState extends FlxState
 {
     var options:Array<String> = [
@@ -28,17 +34,27 @@ class OptionsState extends FlxState
     var background:FlxSprite;
     var description:FlxText;
 
+    #if mobile
+    var mobilePad:FlxVirtualPad;
+    #end
+
     override public function create():Void
     {
         super.create();
 
-        background = new FlxSprite().loadGraphic("assets/images/menu-ui/menuDesat.png");
+        background = new FlxSprite().loadGraphic(
+            "assets/images/menu-ui/menuDesat.png"
+        );
+
         background.color = 0xFF202020;
         background.setGraphicSize(FlxG.width, FlxG.height);
         background.updateHitbox();
         add(background);
 
-        var title = new FlxText(0, 35, FlxG.width, "OPTIONS", 42);
+        var title = new FlxText(
+            0, 35, FlxG.width, "OPTIONS", 42
+        );
+
         title.setFormat(null, 42, FlxColor.WHITE, CENTER);
         add(title);
 
@@ -47,18 +63,50 @@ class OptionsState extends FlxState
 
         for (i in 0...options.length)
         {
-            var item = new Alphabet(0, 130 + i * 75, options[i], true);
+            var item = new Alphabet(
+                0, 130 + i * 75, options[i], true
+            );
+
             item.isMenuItem = true;
             item.targetY = i;
             grpOptions.add(item);
         }
 
-        description = new FlxText(40, FlxG.height - 75, FlxG.width - 80, "", 18);
+        description = new FlxText(
+            40, FlxG.height - 75,
+            FlxG.width - 80, "", 18
+        );
+
         description.setFormat(null, 18, FlxColor.WHITE, CENTER);
         add(description);
 
+        #if mobile
+        createMobileControls();
+        #end
+
         changeSelection(0);
     }
+
+    #if mobile
+    function createMobileControls():Void
+    {
+        mobilePad = new FlxVirtualPad(
+            FlxDPadMode.UP_DOWN,
+            FlxActionMode.A_B
+        );
+
+        for (button in mobilePad.members)
+        {
+            if (button != null)
+            {
+                button.scale.set(1.5, 1.5);
+                button.updateHitbox();
+            }
+        }
+
+        add(mobilePad);
+    }
+    #end
 
     function changeSelection(change:Int):Void
     {
@@ -87,7 +135,6 @@ class OptionsState extends FlxState
             case 1: "Adjust note delay and combo offsets.";
             case 2: "Configure graphics settings.";
             case 3: "Customize visuals and interface.";
-            case 4: "Configure gameplay settings.";
             case 4: "Configure gameplay settings.";
             case 5: "Configure mobile options.";
             default: "";
@@ -122,16 +169,35 @@ class OptionsState extends FlxState
     {
         super.update(elapsed);
 
-        if (FlxG.keys.justPressed.UP)
+        var up = FlxG.keys.justPressed.UP;
+        var down = FlxG.keys.justPressed.DOWN;
+
+        var accept =
+            FlxG.keys.justPressed.ENTER ||
+            FlxG.keys.justPressed.SPACE;
+
+        var back =
+            FlxG.keys.justPressed.ESCAPE ||
+            FlxG.keys.justPressed.BACKSPACE;
+
+        #if mobile
+        up = up || mobilePad.buttonUp.justPressed;
+        down = down || mobilePad.buttonDown.justPressed;
+
+        accept = accept || mobilePad.buttonA.justPressed;
+        back = back || mobilePad.buttonB.justPressed;
+        #end
+
+        if (up)
             changeSelection(-1);
 
-        if (FlxG.keys.justPressed.DOWN)
+        if (down)
             changeSelection(1);
 
-        if (FlxG.keys.justPressed.ENTER || FlxG.keys.justPressed.SPACE)
+        if (accept)
             openSelected();
 
-        if (FlxG.keys.justPressed.ESCAPE || FlxG.keys.justPressed.BACKSPACE)
+        if (back)
             FlxG.switchState(() -> new MainMenuState());
     }
 }
