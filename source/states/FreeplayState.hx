@@ -201,16 +201,26 @@ class FreeplayState extends FlxState
     }
 
     #if mobile
-    private function createMobileControls():Void
-    {
-        mobilePad = new FlxVirtualPad(
-            FlxDPadMode.UP_DOWN,
-            FlxActionMode.A_B
-        );
+private function createMobileControls():Void
+{
+    mobilePad = new FlxVirtualPad(
+        FlxDPadMode.UP_DOWN,
+        FlxActionMode.A_B
+    );
 
-        add(mobilePad);
+    // Aumentar os controles
+    for (button in mobilePad.members)
+    {
+        if (button != null)
+        {
+            button.scale.set(1.5, 1.5);
+            button.updateHitbox();
+        }
     }
-    #end
+
+    add(mobilePad);
+}
+#end
 
     private function showEmptyMessage():Void
     {
