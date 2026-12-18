@@ -329,7 +329,7 @@ trace("Saxe: Loaded Stage: " + stageName);
     add(iconP2);
 }
 
-function loadHealthIcon(
+/*function loadHealthIcon(
     icon:FlxSprite,
     character:String,
     isPlayer:Bool
@@ -378,7 +378,7 @@ function loadHealthIcon(
         iconP1Character = character;
     else
         iconP2Character = character;
-}
+}*/
 
 function loadHealthIcon(
     icon:FlxSprite,
@@ -386,7 +386,8 @@ function loadHealthIcon(
     isPlayer:Bool
 ):Void
 {
-    var path:String = "assets/images/icons/icon-" + character + ".png";
+    var path:String =
+        "assets/images/icons/icon-" + character + ".png";
 
     if (!Assets.exists(path))
         path = "assets/images/icons/" + character + ".png";
@@ -402,33 +403,32 @@ function loadHealthIcon(
 
     var bitmap = Assets.getBitmapData(path);
 
-    var frameWidth:Int = Std.int(bitmap.width / 2);
-    var frameHeight:Int = bitmap.height;
-
     icon.loadGraphic(
         bitmap,
         true,
-        frameWidth,
-        frameHeight
+        Std.int(bitmap.width / 2),
+        bitmap.height
     );
 
     icon.animation.add(
         character,
         [0, 1],
         0,
-        false
+        false,
+        isPlayer
     );
 
     icon.animation.play(character);
 
     icon.flipX = isPlayer;
-
     icon.antialiasing = true;
 
-    iconP1Character = isPlayer ? character : iconP1Character;
-    iconP2Character = !isPlayer ? character : iconP2Character;
+    if (isPlayer)
+        iconP1Character = character;
+    else
+        iconP2Character = character;
 }
-
+    
 public function changeHealthIcon(
     character:String,
     isPlayer:Bool
