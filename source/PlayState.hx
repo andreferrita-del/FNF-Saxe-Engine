@@ -194,8 +194,8 @@ trace("Saxe: Loaded Stage: " + stageName);
         }
     }
 
-    #if mobile
-func#if mobile
+
+#if mobile
 function createMobileArrows():Void
 {
     var laneWidth:Float = FlxG.width / 4;
