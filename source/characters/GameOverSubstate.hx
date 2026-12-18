@@ -21,6 +21,8 @@ class GameOverSubstate extends FlxSubState
     var startedMusic:Bool = false;
     var cameraFollowStarted:Bool = false;
 
+    var gameCamera:flixel.FlxCamera;
+
     public function new(x:Float, y:Float)
     {
         super();
@@ -33,15 +35,33 @@ class GameOverSubstate extends FlxSubState
     {
         super.create();
 
+        var playState = PlayState.instance;
+
+        if (playState != null)
+            gameCamera = playState.camGame;
+        else
+            gameCamera = FlxG.camera;
+
         Conductor.songPosition = 0;
         Conductor.changeBPM(100);
+
+        var characterName = "bf";
+
+        if (PlayState.SONG != null &&
+            PlayState.SONG.player1 != null &&
+            PlayState.SONG.player1.length > 0)
+        {
+            characterName = PlayState.SONG.player1;
+        }
 
         boyfriend = new Character(
             boyfriendX,
             boyfriendY,
-            "bf",
+            characterName,
             true
         );
+
+        boyfriend.cameras = [gameCamera];
 
         add(boyfriend);
 
@@ -54,8 +74,8 @@ class GameOverSubstate extends FlxSubState
 
         add(camFollow);
 
-        FlxG.camera.scroll.set();
-        FlxG.camera.target = null;
+        gameCamera.scroll.set();
+        gameCamera.target = null;
 
         boyfriend.playAnim("firstDeath", true);
 
@@ -78,7 +98,12 @@ class GameOverSubstate extends FlxSubState
         )
         {
             cameraFollowStarted = true;
-            FlxG.camera.follow(camFollow, LOCKON, 0.01);
+
+            gameCamera.follow(
+                camFollow,
+                LOCKON,
+                0.01
+            );
         }
 
         if (
@@ -88,17 +113,27 @@ class GameOverSubstate extends FlxSubState
         )
         {
             startedMusic = true;
-            FlxG.sound.playMusic("assets/music/gameOver");
+
+            FlxG.sound.playMusic(
+                "assets/music/gameOver",
+                1,
+                true
+            );
         }
 
-        if (FlxG.sound.music.playing)
+        if (
+            FlxG.sound.music != null &&
+            FlxG.sound.music.playing
+        )
+        {
             Conductor.songPosition = FlxG.sound.music.time;
+        }
 
         if (isEnding)
             return;
 
-        var accept:Bool = FlxG.keys.justPressed.ENTER;
-        var back:Bool = FlxG.keys.justPressed.ESCAPE;
+        var accept = FlxG.keys.justPressed.ENTER;
+        var back = FlxG.keys.justPressed.ESCAPE;
 
         var gamepad:FlxGamepad = FlxG.gamepads.lastActive;
 
@@ -125,10 +160,16 @@ class GameOverSubstate extends FlxSubState
         #end
 
         if (accept)
+        {
             endGameOver();
+            return;
+        }
 
         if (back)
+        {
             returnToMenu();
+            return;
+        }
     }
 
     function returnToMenu():Void
@@ -160,7 +201,7 @@ class GameOverSubstate extends FlxSubState
 
         new FlxTimer().start(0.7, function(timer:FlxTimer)
         {
-            FlxG.camera.fade(
+            gameCamera.fade(
                 FlxColor.BLACK,
                 2,
                 false,
@@ -168,10 +209,10 @@ class GameOverSubstate extends FlxSubState
                 {
                     FlxG.sound.music.stop();
 
+                    var songName = PlayState.SONG.song;
+
                     FlxG.switchState(
-                        () -> new PlayState(
-                            PlayState.SONG.song
-                        )
+                        () -> new PlayState(songName)
                     );
                 }
             );
@@ -182,6 +223,7 @@ class GameOverSubstate extends FlxSubState
     {
         boyfriend = null;
         camFollow = null;
+        gameCamera = null;
 
         super.destroy();
     }
