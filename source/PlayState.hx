@@ -77,7 +77,7 @@ var mobileTouchLanes:Map<Int, Int> = new Map<Int, Int>();
     public var endingSong:Bool = false;
 
     public var downScroll:Bool = false;
-    public var middleScroll:Bool = false;
+    public var middleScroll:Bool = true;
 
     public var receptorY:Float = 570;
     public var scrollSpeed:Float = 0.45;
@@ -85,6 +85,7 @@ var mobileTouchLanes:Map<Int, Int> = new Map<Int, Int>();
     public var scoreTxt:FlxText;
     public var healthTxt:FlxText;
     public var songTxt:FlxText;
+    public var songNaming
 
     #if mobile
 var mobileButtons:Array<FlxButton> = [];
@@ -123,6 +124,11 @@ var mobileColors:Array<FlxColor> = [
         FlxKey.D
     ];
 
+    public function new(songming:String)
+    {
+        songNaming = songming;
+    }
+
     override public function create():Void
     {
         super.create();
@@ -132,7 +138,7 @@ var mobileColors:Array<FlxColor> = [
         createCameras();
 
         if (SONG == null)
-            SONG = Song.loadFromJson("tutorial");
+            SONG = Song.loadFromJson(songNaming);
 
         Conductor.mapBPMChanges(SONG);
         Conductor.changeBPM(SONG.bpm);
