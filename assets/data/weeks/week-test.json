@@ -12,9 +12,7 @@
     }
   ],
   "difficulties": [
-    "Easy",
-    "Normal",
-    "Hard"
+    "Normal"
   ],
   "defaultDifficulty": "Normal",
   "characters": {
