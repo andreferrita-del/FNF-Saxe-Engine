@@ -187,21 +187,23 @@ class Character extends FlxSprite
             holdTimer = 0;
     }
 
-    public function dance():Void
+    
+public function dance():Void
+{
+    if (
+        animation.getByName("danceLeft") != null &&
+        animation.getByName("danceRight") != null
+    )
     {
-        if (animation.getByName("idle") != null)
-        {
-            playAnim("idle");
-            return;
-        }
-
-        if (animation.getByName("danceLeft") != null &&
-            animation.getByName("danceRight") != null)
-        {
-            danced = !danced;
-            playAnim(danced ? "danceRight" : "danceLeft");
-        }
+        danced = !danced;
+        playAnim(danced ? "danceRight" : "danceLeft");
+        return;
     }
+
+    if (animation.getByName("idle") != null)
+        playAnim("idle");
+}
+
 
     override public function update(elapsed:Float):Void
     {
