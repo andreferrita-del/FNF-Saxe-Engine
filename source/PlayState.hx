@@ -309,7 +309,7 @@ function createCharacters():Void
 
     boyfriend.flipX = false;
 
-    if (SONG.song.toLowerCase == "tutorial"){remove(dad, true);}
+    if (SONG.song.toLowerCase() == "tutorial"){remove(dad, true);}
 
     trace("Saxe Characters: Successfully loaded!");
     trace("Boyfriend: " + player);
