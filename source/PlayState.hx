@@ -307,7 +307,9 @@ function createCharacters():Void
     add(dad);
     add(boyfriend);
 
-    boyfriend.flipX = true;
+    boyfriend.flipX = false;
+
+    if (SONG.song.toLowerCase == "tutorial"){remove(dad, true);}
 
     trace("Saxe Characters: Successfully loaded!");
     trace("Boyfriend: " + player);
@@ -881,7 +883,7 @@ createMobileArrows();
     {
         playCharacterSing(gf, note.noteData);
         moveCameraToCharacter(gf);
-        remove(dad, true);
+        
     }
     else
     {
