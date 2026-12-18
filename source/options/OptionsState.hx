@@ -88,25 +88,36 @@ class OptionsState extends FlxState
     }
 
     #if mobile
-    function createMobileControls():Void
-    {
-        mobilePad = new FlxVirtualPad(
-            FlxDPadMode.UP_DOWN,
-            FlxActionMode.A_B
-        );
+function createMobileControls():Void
+{
+    mobilePad = new FlxVirtualPad(
+        FlxDPadMode.UP_DOWN,
+        FlxActionMode.A_B
+    );
 
-        for (button in mobilePad.members)
-        {
-            if (button != null)
-            {
-                button.scale.set(1, 1);
-                button.updateHitbox();
-            }
-        }
+    // D-Pad
+    mobilePad.dPad.scale.set(1.35, 1.35);
+    mobilePad.dPad.updateHitbox();
 
-        add(mobilePad);
-    }
-    #end
+    mobilePad.dPad.x = 20;
+    mobilePad.dPad.y = FlxG.height - mobilePad.dPad.height - 20;
+
+    // Botões A/B
+    mobilePad.buttonA.scale.set(1.35, 1.35);
+    mobilePad.buttonA.updateHitbox();
+
+    mobilePad.buttonB.scale.set(1.35, 1.35);
+    mobilePad.buttonB.updateHitbox();
+
+    mobilePad.buttonA.x = FlxG.width - mobilePad.buttonA.width - 30;
+    mobilePad.buttonA.y = FlxG.height - mobilePad.buttonA.height - 30;
+
+    mobilePad.buttonB.x = FlxG.width - mobilePad.buttonB.width - 30;
+    mobilePad.buttonB.y = mobilePad.buttonA.y - mobilePad.buttonB.height - 15;
+
+    add(mobilePad);
+}
+#end
 
     function changeSelection(change:Int):Void
     {
