@@ -348,7 +348,7 @@ class MainMenuState extends FlxState
             case 1:
                 destination = "Freeplay";
 
-            case 3:
+            case 2:
                 destination = "Options";
 
             default:
