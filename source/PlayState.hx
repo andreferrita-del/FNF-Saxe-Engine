@@ -307,6 +307,8 @@ function createCharacters():Void
     add(dad);
     add(boyfriend);
 
+    boyfriend.flipX = true;
+
     trace("Saxe Characters: Successfully loaded!");
     trace("Boyfriend: " + player);
     trace("Opponent: " + opponent);
@@ -874,10 +876,19 @@ createMobileArrows();
         note.wasGoodHit = true;
 
         if (!note.isSustainNote)
+   {
+    if (SONG.song.toLowerCase() == "tutorial")
     {
-    playCharacterSing(dad, note.noteData);
-    moveCameraToCharacter(dad);
+        playCharacterSing(gf, note.noteData);
+        moveCameraToCharacter(gf);
+        remove(dad, true);
     }
+    else
+    {
+        playCharacterSing(dad, note.noteData);
+        moveCameraToCharacter(dad);
+    }
+}
 
         if (!note.isSustainNote)
             removeNote(note);
@@ -942,7 +953,6 @@ function updateCharactersBeat():Void
 
     if (boyfriend != null)
     {
-        boyfriend.flipX = true;
         
         if (
             boyfriend.animation.curAnim == null ||
