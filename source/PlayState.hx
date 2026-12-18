@@ -85,6 +85,15 @@ var mobileTouchLanes:Map<Int, Int> = new Map<Int, Int>();
     public var healthTxt:FlxText;
     public var songTxt:FlxText;
 
+    #if mobile
+var mobileColors:Array<FlxColor> = [
+    FlxColor.BLUE,
+    FlxColor.LIME,
+    FlxColor.PURPLE,
+    FlxColor.RED
+];
+#end
+
     public var boyfriend:Character;
     public var dad:Character;
     public var gf:Character;
