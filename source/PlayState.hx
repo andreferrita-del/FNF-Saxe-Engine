@@ -8,6 +8,7 @@ import flixel.group.FlxGroup.FlxTypedGroup;
 import flixel.text.FlxText;
 import flixel.util.FlxColor;
 import flixel.math.FlxPoint;
+import flixel.ui.FlxButton;
 import flixel.math.FlxMath;
 import flixel.input.keyboard.FlxKey;
 import Song.SwagSong;
@@ -48,7 +49,7 @@ class PlayState extends FlxState
 var mobileArrows:Array<FlxSprite> = [];
 var mobilePressed:Array<Bool> = [false, false, false, false];
 
-// Guarda a lane associada a cada dedo.
+// 
 var mobileTouchLanes:Map<Int, Int> = new Map<Int, Int>();
 #end
     // Camera system
@@ -86,6 +87,8 @@ var mobileTouchLanes:Map<Int, Int> = new Map<Int, Int>();
     public var songTxt:FlxText;
 
     #if mobile
+var mobileButtons:Array<FlxButton> = [];
+
 var mobileColors:Array<FlxColor> = [
     FlxColor.BLUE,
     FlxColor.LIME,
@@ -192,29 +195,32 @@ trace("Saxe: Loaded Stage: " + stageName);
     }
 
     #if mobile
+func#if mobile
 function createMobileArrows():Void
 {
-    var barWidth:Float = FlxG.width / 4;
+    var laneWidth:Float = FlxG.width / 4;
 
     for (i in 0...4)
     {
-        var bar = new FlxSprite(
-            i * barWidth,
-            0
+        var button = new FlxButton(i * laneWidth, 0);
+
+        var width:Int = Std.int(
+            Math.ceil(i == 3 ? FlxG.width - i * laneWidth : laneWidth)
         );
 
-        bar.makeGraphic(
-            Std.int(Math.ceil(barWidth)),
+        button.makeGraphic(
+            width,
             FlxG.height,
             mobileColors[i]
         );
 
-        bar.alpha = 0.35;
-        bar.scrollFactor.set(0, 0);
-        bar.cameras = [camOther];
+        button.alpha = 0.30;
+        button.scrollFactor.set(0, 0);
+        button.cameras = [camHUD];
+        button.allowSwiping = false;
 
-        mobileArrows.push(bar);
-        add(bar);
+        mobileButtons.push(button);
+        add(button);
     }
 }
 #end
@@ -222,57 +228,30 @@ function createMobileArrows():Void
 #if mobile
 function updateMobileArrows():Void
 {
-    var activeLanes:Array<Bool> = [false, false, false, false];
-
-    var screenWidth:Float = FlxG.stage.stageWidth;
-    var screenHeight:Float = FlxG.stage.stageHeight;
-
-    if (screenWidth <= 0 || screenHeight <= 0)
-        return;
-
-    for (touch in FlxG.touches.list)
+    for (i in 0...mobileButtons.length)
     {
-        if (!touch.pressed)
-            continue;
+        var button = mobileButtons[i];
 
-        var touchX:Float = touch.screenX;
-        var touchY:Float = touch.screenY;
-
-        if (touchX < 0 || touchX >= screenWidth)
-            continue;
-
-        if (touchY < 0 || touchY >= screenHeight)
-            continue;
-
-        // Converte a posição do dedo para uma das quatro lanes.
-        var lane:Int = Std.int((touchX / screenWidth) * 4);
-
-        if (lane < 0 || lane > 3)
-            continue;
-
-        activeLanes[lane] = true;
-
-        if (touch.justPressed)
+        if (button.justPressed)
         {
-            pressLane(lane);
-            playReceptorAnimation(lane, "press");
+            pressLane(i);
+            playReceptorAnimation(i, "confirm");
         }
 
-        holdLane(lane);
-    }
-
-    for (i in 0...4)
-    {
-        mobilePressed[i] = activeLanes[i];
-
-        if (i < mobileArrows.length)
+        if (button.pressed)
         {
-            mobileArrows[i].alpha =
-                activeLanes[i] ? 0.65 : 0.30;
+            holdLane(i);
+            button.alpha = 0.65;
+        }
+        else
+        {
+            button.alpha = 0.30;
         }
 
-        if (!activeLanes[i])
+        if (button.justReleased)
+        {
             playReceptorAnimation(i, "static");
+        }
     }
 }
 #end
