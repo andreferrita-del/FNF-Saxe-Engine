@@ -31,11 +31,13 @@ typedef CharacterConfig =
 
 class Character extends FlxSprite
 {
-    public var curCharacter:String;
+    public var curCharacter:String = "bf";
     public var isPlayer:Bool = false;
 
     public var danced:Bool = false;
     public var holdTimer:Float = 0;
+
+    public var singDuration:Float = 0.15;
 
     public var cameraPosition:FlxPoint;
     public var characterOffset:FlxPoint;
@@ -51,7 +53,7 @@ class Character extends FlxSprite
     {
         super(x, y);
 
-        curCharacter = character;
+        this.curCharacter = character;
         this.isPlayer = isPlayer;
 
         cameraPosition = FlxPoint.get();
@@ -77,6 +79,12 @@ class Character extends FlxSprite
         {
             config = cast Json.parse(Assets.getText(jsonPath));
 
+            if (config == null || config.image == null)
+            {
+                trace("Saxe Character: Invalid character configuration.");
+                return;
+            }
+
             var imagePath = basePath + config.image + ".png";
             var xmlPath = basePath + config.image + ".xml";
 
@@ -91,7 +99,13 @@ class Character extends FlxSprite
                 xmlPath
             );
 
-            if (config.scale != null)
+            if (frames == null)
+            {
+                trace("Saxe Character: Failed to load atlas.");
+                return;
+            }
+
+            if (config.scale != null && config.scale > 0)
                 scale.set(config.scale, config.scale);
 
             if (config.flipX != null)
@@ -103,8 +117,13 @@ class Character extends FlxSprite
 
             if (config.position != null && config.position.length >= 2)
             {
-                x += config.position[0];
-                y += config.position[1];
+                characterOffset.set(
+                    config.position[0],
+                    config.position[1]
+                );
+
+                x += characterOffset.x;
+                y += characterOffset.y;
             }
 
             if (config.cameraPosition != null && config.cameraPosition.length >= 2)
@@ -119,8 +138,16 @@ class Character extends FlxSprite
             {
                 for (anim in config.animations)
                 {
-                    var fps = anim.fps == null ? 24 : anim.fps;
-                    var loop = anim.loop == null ? false : anim.loop;
+                    if (anim == null || anim.name == null || anim.prefix == null)
+                        continue;
+
+                    var fps = anim.fps == null || anim.fps <= 0
+                        ? 24
+                        : anim.fps;
+
+                    var shouldLoop = anim.loop == null
+                        ? false
+                        : anim.loop;
 
                     if (anim.indices != null && anim.indices.length > 0)
                     {
@@ -130,7 +157,7 @@ class Character extends FlxSprite
                             anim.indices,
                             "",
                             fps,
-                            loop
+                            shouldLoop
                         );
                     }
                     else
@@ -139,13 +166,14 @@ class Character extends FlxSprite
                             anim.name,
                             anim.prefix,
                             fps,
-                            loop
+                            shouldLoop
                         );
                     }
                 }
             }
 
             updateHitbox();
+
             dance();
 
             trace("Saxe Character: Successfully loaded: " + character);
@@ -163,10 +191,15 @@ class Character extends FlxSprite
         frame:Int = 0
     ):Void
     {
-        if (animation.getByName(animName) == null)
+        if (animName == null || animation.getByName(animName) == null)
             return;
 
-        animation.play(animName, force, reversed, frame);
+        animation.play(
+            animName,
+            force,
+            reversed,
+            frame
+        );
 
         if (config != null && config.animations != null)
         {
@@ -174,52 +207,56 @@ class Character extends FlxSprite
             {
                 if (anim.name == animName)
                 {
-                    offset.set(
-                        anim.offsetX == null ? 0 : anim.offsetX,
-                        anim.offsetY == null ? 0 : anim.offsetY
-                    );
+                    var offsetX = anim.offsetX == null ? 0 : anim.offsetX;
+                    var offsetY = anim.offsetY == null ? 0 : anim.offsetY;
+
+                    offset.set(offsetX, offsetY);
+
                     break;
                 }
             }
         }
 
-        if (animName.startsWith("sing"))
+        if (StringTools.startsWith(animName, "sing"))
             holdTimer = 0;
     }
 
-    
-public function dance():Void
-{
-    if (
-        animation.getByName("danceLeft") != null &&
-        animation.getByName("danceRight") != null
-    )
+    public function dance():Void
     {
-        danced = !danced;
-        playAnim(danced ? "danceRight" : "danceLeft");
-        return;
+        if (
+            animation.getByName("danceLeft") != null &&
+            animation.getByName("danceRight") != null
+        )
+        {
+            danced = !danced;
+
+            playAnim(danced ? "danceRight" : "danceLeft");
+            return;
+        }
+
+        if (animation.getByName("idle") != null)
+            playAnim("idle");
     }
-
-    if (animation.getByName("idle") != null)
-        playAnim("idle");
-}
-
 
     override public function update(elapsed:Float):Void
     {
         super.update(elapsed);
 
-        if (!isPlayer && animation.curAnim != null)
+        if (animation.curAnim == null)
+            return;
+
+        if (!StringTools.startsWith(animation.curAnim.name, "sing"))
+            return;
+
+        if (holdTimer < singDuration)
         {
-            if (animation.curAnim.name.startsWith("sing"))
-            {
-                holdTimer += elapsed;
+            holdTimer += elapsed;
+        }
 
-                var singDuration = 0.15;
-
-                if (holdTimer >= singDuration)
-                    dance();
-            }
+        if (holdTimer >= singDuration && !isPlayer)
+        {
+            holdTimer = 0;
+            dance();
         }
     }
 
@@ -236,6 +273,8 @@ public function dance():Void
             characterOffset.put();
             characterOffset = null;
         }
+
+        config = null;
 
         super.destroy();
     }
