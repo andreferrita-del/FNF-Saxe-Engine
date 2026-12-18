@@ -108,7 +108,7 @@ class PlayState extends FlxState
 
         songSpeed = SONG.speed;
 
-        // Fundo padrão, usado caso o stage não seja encontrado.
+        // 
 background = new FlxSprite();
 background.makeGraphic(
     FlxG.width,
