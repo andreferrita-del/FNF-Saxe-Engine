@@ -201,6 +201,7 @@ class FreeplayState extends FlxState
     }
 
     
+
 #if mobile
 private function createMobileControls():Void
 {
@@ -209,18 +210,18 @@ private function createMobileControls():Void
         FlxActionMode.A_B
     );
 
-    var scale:Float = 1.35;
-    var margin:Float = 20;
+    var margin:Float = 24;
 
-    //
-    mobilePad.dPad.scale.set(scale, scale);
+    // D-PAD: default HaxeFlixel size
+    mobilePad.dPad.scale.set(1, 1);
     mobilePad.dPad.updateHitbox();
 
     mobilePad.dPad.x = margin;
-    mobilePad.dPad.y = FlxG.height - mobilePad.dPad.height - margin;
+    mobilePad.dPad.y =
+        FlxG.height - mobilePad.dPad.height - margin;
 
-    // 
-    mobilePad.buttonA.scale.set(scale, scale);
+    // BUTTON A
+    mobilePad.buttonA.scale.set(1, 1);
     mobilePad.buttonA.updateHitbox();
 
     mobilePad.buttonA.x =
@@ -229,8 +230,8 @@ private function createMobileControls():Void
     mobilePad.buttonA.y =
         FlxG.height - mobilePad.buttonA.height - margin;
 
-    // 
-    mobilePad.buttonB.scale.set(scale, scale);
+    // BUTTON B
+    mobilePad.buttonB.scale.set(1, 1);
     mobilePad.buttonB.updateHitbox();
 
     mobilePad.buttonB.x = mobilePad.buttonA.x;
