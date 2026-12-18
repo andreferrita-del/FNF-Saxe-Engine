@@ -208,7 +208,6 @@ private function createMobileControls():Void
         FlxActionMode.A_B
     );
 
-    // Aumentar os controles
     for (button in mobilePad.members)
     {
         if (button != null)
