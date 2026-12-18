@@ -140,7 +140,6 @@ class TitleState extends FlxState
         logo.animation.play("bump");
 
         logo.antialiasing = true;
-        logo.screenCenter(X);
 
         add(logo);
     }
@@ -170,7 +169,6 @@ class TitleState extends FlxState
 
         titleText.antialiasing = true;
         titleText.updateHitbox();
-        titleText.screenCenter(X);
 
         add(titleText);
     }
