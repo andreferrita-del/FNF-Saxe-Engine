@@ -242,17 +242,17 @@ function updateMobileArrows():Void
         if (button.justPressed)
         {
             pressLane(i);
-            playReceptorAnimation(i, "confirm");
+            playReceptorAnimation(i, "pressed");
         }
 
         if (button.pressed)
         {
             holdLane(i);
-            button.alpha = 0.65;
+            button.alpha = 0.25;
         }
         else
         {
-            button.alpha = 0.30;
+            button.alpha = 0.15;
         }
 
         if (button.justReleased)
