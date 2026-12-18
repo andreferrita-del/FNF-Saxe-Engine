@@ -141,8 +141,7 @@ stageManager = new StageManager(this);
 
 if (stageManager.loadStage(stageName))
 {
-    FlxG.camera.zoom = stageManager.cameraZoom;
-
+    camGame.zoom = stageManager.cameraZoom;
     trace("Saxe: Loaded Stage: " + stageName);
 }
 else
@@ -150,6 +149,12 @@ else
     trace("Saxe: The stage could not be loaded: " + stageName);
 }
         createCharacters();
+
+        camFollow = FlxPoint.get();
+        camFollowPos = FlxPoint.get();
+
+        moveCameraToCharacter(dad);
+        camFollowPos.copyFrom(camFollow);
 
         createReceptors();
         createGroups();
@@ -172,8 +177,9 @@ else
         }
     }
 
-    function createCharacters():Void
-  {
+    
+function createCharacters():Void
+{
     var player:String = SONG.player1;
     var opponent:String = SONG.player2;
     var girlfriend:String = SONG.gfVersion;
@@ -186,12 +192,6 @@ else
 
     if (girlfriend == null || girlfriend.length == 0)
         girlfriend = "gf";
-
-    background.cameras = [camGame];
-
-    boyfriend.cameras = [camGame];
-    dad.cameras = [camGame];
-    gf.cameras = [camGame];
 
     gf = new Character(
         stageManager.girlfriendPosition.x,
@@ -214,6 +214,10 @@ else
         true
     );
 
+    gf.cameras = [camGame];
+    dad.cameras = [camGame];
+    boyfriend.cameras = [camGame];
+
     add(gf);
     add(dad);
     add(boyfriend);
@@ -222,7 +226,7 @@ else
     trace("Boyfriend: " + player);
     trace("Opponent: " + opponent);
     trace("Girlfriend: " + girlfriend);
-  }
+}
 
     function playCharacterSing(character:Character, lane:Int):Void
    {
@@ -241,45 +245,95 @@ else
         add(notes);
     }
 
-    function createReceptors():Void
+    
+function createReceptors():Void
+{
+    strumLineNotes = new FlxTypedGroup<StrumNote>();
+    opponentStrums = new FlxTypedGroup<StrumNote>();
+    playerStrums = new FlxTypedGroup<StrumNote>();
+
+    var laneWidth = Note.swagWidth;
+    var totalWidth = laneWidth * 4;
+
+    var opponentX = (FlxG.width * 0.25) - totalWidth / 2;
+    var playerX = (FlxG.width * 0.75) - totalWidth / 2;
+
+    for (i in 0...4)
     {
-        strumLineNotes = new FlxTypedGroup<StrumNote>();
-        opponentStrums = new FlxTypedGroup<StrumNote>();
-        playerStrums = new FlxTypedGroup<StrumNote>();
+        var opponent = new StrumNote(
+            opponentX + laneWidth * i,
+            receptorY,
+            i,
+            0
+        );
 
-        var laneWidth = Note.swagWidth;
-        var totalWidth = laneWidth * 4;
+        var player = new StrumNote(
+            playerX + laneWidth * i,
+            receptorY,
+            i,
+            1
+        );
 
-        var opponentX = (FlxG.width * 0.25) - totalWidth / 2;
-        var playerX = (FlxG.width * 0.75) - totalWidth / 2;
+        opponent.cameras = [camHUD];
+        player.cameras = [camHUD];
 
-        for (i in 0...4)
-        {
-            var opponent = new StrumNote(
-                opponentX + laneWidth * i,
-                receptorY,
-                i,
-                0
-            );
+        opponentStrums.add(opponent);
+        playerStrums.add(player);
 
-            var player = new StrumNote(
-                playerX + laneWidth * i,
-                receptorY,
-                i,
-                1
-            );
-
-            opponentStrums.add(opponent);
-            playerStrums.add(player);
-
-            strumLineNotes.add(opponent);
-            strumLineNotes.add(player);
-        }
-
-        add(strumLineNotes);
-
-        strum.cameras = [camHUD];
+        strumLineNotes.add(opponent);
+        strumLineNotes.add(player);
     }
+
+    add(strumLineNotes);
+}
+    
+public function moveCameraToCharacter(character:Character):Void
+{
+    if (!cameraEnabled || character == null)
+        return;
+
+    var midpoint = character.getMidpoint();
+
+    camFollow.set(
+        midpoint.x + character.cameraPosition.x,
+        midpoint.y + character.cameraPosition.y
+    );
+
+    if (camFollowPos.x == 0 && camFollowPos.y == 0)
+        camFollowPos.copyFrom(camFollow);
+
+    midpoint.put();
+}
+
+public function updateCameraFollow(elapsed:Float):Void
+{
+    if (!cameraEnabled || camFollow == null || camFollowPos == null)
+        return;
+
+    var lerpAmount = 1 - Math.exp(-cameraLerp * elapsed);
+
+    camFollowPos.x = FlxMath.lerp(
+        camFollowPos.x,
+        camFollow.x,
+        lerpAmount
+    );
+
+    camFollowPos.y = FlxMath.lerp(
+        camFollowPos.y,
+        camFollow.y,
+        lerpAmount
+    );
+
+    var zoom = camGame.zoom;
+
+    if (zoom <= 0)
+        zoom = 1;
+
+    camGame.scroll.set(
+        camFollowPos.x - camGame.width / (2 * zoom),
+        camFollowPos.y - camGame.height / (2 * zoom)
+    );
+}
 
     public function createCameras():Void
   {
@@ -466,6 +520,7 @@ else
 
             note.spawned = true;
             notes.add(note);
+            note.cameras = [camHUD];
         }
     }
 
@@ -689,7 +744,10 @@ else
         note.wasGoodHit = true;
 
         if (!note.isSustainNote)
-           playCharacterSing(boyfriend, note.noteData);
+    {
+    playCharacterSing(boyfriend, note.noteData);
+    moveCameraToCharacter(boyfriend);
+   }
 
         if (!note.isSustainNote)
         {
@@ -729,7 +787,10 @@ else
         note.wasGoodHit = true;
 
         if (!note.isSustainNote)
-           playCharacterSing(dad, note.noteData);
+    {
+    playCharacterSing(dad, note.noteData);
+    moveCameraToCharacter(dad);
+    }
 
         if (!note.isSustainNote)
             removeNote(note);
@@ -877,6 +938,8 @@ else
 
         super.update(elapsed);
 
+        updateCameraFollow(elapsed);
+
         updateCharactersBeat();
         updateBoyfriendDance(elapsed);
 
@@ -914,6 +977,25 @@ else
     boyfriend = null;
     dad = null;
     gf = null;
+
+    if (camFollow != null)
+{
+    camFollow.put();
+    camFollow = null;
+}
+
+if (camFollowPos != null)
+{
+    camFollowPos.put();
+    camFollowPos = null;
+}
+
+FlxCamera.defaultCameras = null;
+       camGame = null;
+    camHUD = null;
+
+       
+    camOther = null;
 
     super.destroy();
    }
