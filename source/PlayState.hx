@@ -20,6 +20,9 @@ class PlayState extends FlxState
 
     public static var instance:PlayState;
 
+    public var curBeat:Int = -1;
+    public var lastBeat:Int = -1;
+
     public static var STRUM_X:Float = 42;
     public static var STRUM_X_MIDDLESCROLL:Float = -278;
 
@@ -95,7 +98,7 @@ class PlayState extends FlxState
         instance = this;
 
         if (SONG == null)
-            SONG = Song.loadFromJson(SONG.song);
+            SONG = Song.loadFromJson("tutorial");
 
         Conductor.mapBPMChanges(SONG);
         Conductor.changeBPM(SONG.bpm);
@@ -695,6 +698,49 @@ else
             boyfriend.dance();
     }
   }
+    function updateCharactersBeat():Void
+  {
+    if (Conductor.stepCrochet <= 0)
+        return;
+
+    var beatLength = Conductor.stepCrochet * 4;
+
+    curBeat = Std.int(
+        Math.floor(Conductor.songPosition / beatLength)
+    );
+
+    if (curBeat == lastBeat)
+        return;
+
+    lastBeat = curBeat;
+
+    if (gf != null)
+    {
+        if (
+            gf.animation.curAnim == null ||
+            !gf.animation.curAnim.name.startsWith("sing")
+        )
+            gf.dance();
+    }
+
+    if (dad != null)
+    {
+        if (
+            dad.animation.curAnim == null ||
+            !dad.animation.curAnim.name.startsWith("sing")
+        )
+            dad.dance();
+    }
+
+    if (boyfriend != null)
+    {
+        if (
+            boyfriend.animation.curAnim == null ||
+            !boyfriend.animation.curAnim.name.startsWith("sing")
+        )
+            boyfriend.dance();
+    }
+  }
 
     function noteMiss(note:Note):Void
     {
@@ -779,6 +825,7 @@ else
 
         super.update(elapsed);
 
+        updateCharactersBeat();
         updateBoyfriendDance(elapsed);
 
         if (FlxG.keys.justPressed.ESCAPE)
