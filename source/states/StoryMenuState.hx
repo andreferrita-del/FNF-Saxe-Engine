@@ -122,13 +122,22 @@ class StoryMenuState extends FlxState
         }
 
         #if mobile
-        mobilePad = new FlxVirtualPad(
-            FlxDPadMode.FULL,
-            FlxActionMode.A_B_X_Y
-        );
+mobilePad = new FlxVirtualPad(
+    FlxDPadMode.FULL,
+    FlxActionMode.A_B_X_Y
+);
 
-        add(mobilePad);
-        #end
+for (button in mobilePad.members)
+{
+    if (button != null)
+    {
+        button.scale.set(1.5, 1.5);
+        button.updateHitbox();
+    }
+}
+
+add(mobilePad);
+#end
     }
 
     function createWeekList():Void
