@@ -22,6 +22,8 @@ import flixel.FlxCamera;
 import characters.Character;
 import stages.StageManager;
 
+using StringTools;
+
 class PlayState extends FlxState
 {
     public static var SONG:SwagSong;
@@ -48,6 +50,9 @@ class PlayState extends FlxState
     public var combo:Int = 0;
     public var songScore:Int = 0;
     public var songMisses:Int = 0;
+
+    public var iconP1Character:String = "bf";
+    public var iconP2Character:String = "dad";
 
 #if mobile
 var mobileArrows:Array<FlxSprite> = [];
@@ -368,6 +373,11 @@ function loadHealthIcon(
     icon.animation.play(character);
 
     icon.antialiasing = !character.endsWith("-pixel");
+
+    if (isPlayer)
+        iconP1Character = character;
+    else
+        iconP2Character = character;
 }
 
 function loadHealthIcon(
