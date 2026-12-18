@@ -1012,10 +1012,11 @@ function updateCharactersBeat():Void
         notes.clear();
         unspawnNotes = [];
 
-        openSubState(
-            new characters.GameOverSubstate(
+        FlxG.switchState(
+            () -> new characters.GameOverState(
                 boyfriend.x,
-                boyfriend.y
+                boyfriend.y,
+                SONG.player1
             )
         );
     }
