@@ -232,52 +232,31 @@ function updateMobileArrows():Void
 
     for (touch in FlxG.touches.list)
     {
-        var touchId:Int = touch.touchPointID;
+        if (!touch.pressed)
+            continue;
 
         var touchX:Float = touch.screenX;
         var touchY:Float = touch.screenY;
 
-        if (touch.justReleased)
-        {
-            mobileTouchLanes.remove(touchId);
-            continue;
-        }
-
-        if (!touch.pressed)
-            continue;
-
         if (touchX < 0 || touchX >= screenWidth)
             continue;
 
-        if (touchY < 0 || touchY > screenHeight)
+        if (touchY < 0 || touchY >= screenHeight)
             continue;
 
+        // Converte a posição do dedo para uma das quatro lanes.
         var lane:Int = Std.int((touchX / screenWidth) * 4);
 
         if (lane < 0 || lane > 3)
             continue;
 
+        activeLanes[lane] = true;
+
         if (touch.justPressed)
         {
-            mobileTouchLanes.set(touchId, lane);
-
             pressLane(lane);
-            playReceptorAnimation(lane, "confirm");
+            playReceptorAnimation(lane, "press");
         }
-        else
-        {
-            // Mantém a lane original enquanto o dedo estiver pressionado.
-            if (mobileTouchLanes.exists(touchId))
-            {
-                lane = mobileTouchLanes.get(touchId);
-            }
-            else
-            {
-                mobileTouchLanes.set(touchId, lane);
-            }
-        }
-
-        activeLanes[lane] = true;
 
         holdLane(lane);
     }
@@ -289,13 +268,11 @@ function updateMobileArrows():Void
         if (i < mobileArrows.length)
         {
             mobileArrows[i].alpha =
-                mobilePressed[i] ? 0.65 : 0.30;
+                activeLanes[i] ? 0.65 : 0.30;
         }
 
-        if (!mobilePressed[i])
-        {
+        if (!activeLanes[i])
             playReceptorAnimation(i, "static");
-        }
     }
 }
 #end
