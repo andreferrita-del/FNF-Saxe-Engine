@@ -44,6 +44,13 @@ class PlayState extends FlxState
     public var songScore:Int = 0;
     public var songMisses:Int = 0;
 
+#if mobile
+var mobileArrows:Array<FlxSprite> = [];
+var mobilePressed:Array<Bool> = [false, false, false, false];
+
+// Guarda a lane associada a cada dedo.
+var mobileTouchLanes:Map<Int, Int> = new Map<Int, Int>();
+#end
     // Camera system
     public var camFollow:FlxPoint;
     public var camFollowPos:FlxPoint;
@@ -175,6 +182,114 @@ trace("Saxe: Loaded Stage: " + stageName);
         }
     }
 
+    #if mobile
+function createMobileArrows():Void
+{
+    var barWidth:Float = FlxG.width / 4;
+
+    for (i in 0...4)
+    {
+        var bar = new FlxSprite(
+            i * barWidth,
+            0
+        );
+
+        bar.makeGraphic(
+            Std.int(Math.ceil(barWidth)),
+            FlxG.height,
+            mobileColors[i]
+        );
+
+        bar.alpha = 0.35;
+        bar.scrollFactor.set(0, 0);
+        bar.cameras = [camOther];
+
+        mobileArrows.push(bar);
+        add(bar);
+    }
+}
+#end
+
+#if mobile
+function updateMobileArrows():Void
+{
+    var activeLanes:Array<Bool> = [false, false, false, false];
+
+    var screenWidth:Float = FlxG.stage.stageWidth;
+    var screenHeight:Float = FlxG.stage.stageHeight;
+
+    if (screenWidth <= 0 || screenHeight <= 0)
+        return;
+
+    for (touch in FlxG.touches.list)
+    {
+        var touchId:Int = touch.touchPointID;
+
+        var touchX:Float = touch.screenX;
+        var touchY:Float = touch.screenY;
+
+        if (touch.justReleased)
+        {
+            mobileTouchLanes.remove(touchId);
+            continue;
+        }
+
+        if (!touch.pressed)
+            continue;
+
+        if (touchX < 0 || touchX >= screenWidth)
+            continue;
+
+        if (touchY < 0 || touchY > screenHeight)
+            continue;
+
+        var lane:Int = Std.int((touchX / screenWidth) * 4);
+
+        if (lane < 0 || lane > 3)
+            continue;
+
+        if (touch.justPressed)
+        {
+            mobileTouchLanes.set(touchId, lane);
+
+            pressLane(lane);
+            playReceptorAnimation(lane, "confirm");
+        }
+        else
+        {
+            // Mantém a lane original enquanto o dedo estiver pressionado.
+            if (mobileTouchLanes.exists(touchId))
+            {
+                lane = mobileTouchLanes.get(touchId);
+            }
+            else
+            {
+                mobileTouchLanes.set(touchId, lane);
+            }
+        }
+
+        activeLanes[lane] = true;
+
+        holdLane(lane);
+    }
+
+    for (i in 0...4)
+    {
+        mobilePressed[i] = activeLanes[i];
+
+        if (i < mobileArrows.length)
+        {
+            mobileArrows[i].alpha =
+                mobilePressed[i] ? 0.65 : 0.30;
+        }
+
+        if (!mobilePressed[i])
+        {
+            playReceptorAnimation(i, "static");
+        }
+    }
+}
+#end
     
 function createCharacters():Void
 {
@@ -489,6 +604,10 @@ public function updateCameraFollow(elapsed:Float):Void
         healthTxt.cameras = [camHUD];
         scoreTxt.cameras = [camHUD];
         songTxt.cameras = [camHUD];
+
+        #if mobile
+createMobileArrows();
+#end
     }
 
     function getReceptor(player:Bool, lane:Int):StrumNote
@@ -962,6 +1081,9 @@ function updateCharactersBeat():Void
         spawnNotes();
         updateNotePositions();
         updateInputs();
+        #if mobile
+updateMobileArrows();
+#end
         updateOpponentNotes();
         updateMisses();
         updateHUD();
