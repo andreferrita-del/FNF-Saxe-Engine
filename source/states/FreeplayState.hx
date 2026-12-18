@@ -200,7 +200,8 @@ class FreeplayState extends FlxState
         add(helpText);
     }
 
-    #if mobile
+    
+#if mobile
 private function createMobileControls():Void
 {
     mobilePad = new FlxVirtualPad(
@@ -208,14 +209,34 @@ private function createMobileControls():Void
         FlxActionMode.A_B
     );
 
-    for (button in mobilePad.members)
-    {
-        if (button != null)
-        {
-            button.scale.set(1, 1);
-            button.updateHitbox();
-        }
-    }
+    var scale:Float = 1.35;
+    var margin:Float = 20;
+
+    //
+    mobilePad.dPad.scale.set(scale, scale);
+    mobilePad.dPad.updateHitbox();
+
+    mobilePad.dPad.x = margin;
+    mobilePad.dPad.y = FlxG.height - mobilePad.dPad.height - margin;
+
+    // 
+    mobilePad.buttonA.scale.set(scale, scale);
+    mobilePad.buttonA.updateHitbox();
+
+    mobilePad.buttonA.x =
+        FlxG.width - mobilePad.buttonA.width - margin;
+
+    mobilePad.buttonA.y =
+        FlxG.height - mobilePad.buttonA.height - margin;
+
+    // 
+    mobilePad.buttonB.scale.set(scale, scale);
+    mobilePad.buttonB.updateHitbox();
+
+    mobilePad.buttonB.x = mobilePad.buttonA.x;
+
+    mobilePad.buttonB.y =
+        mobilePad.buttonA.y - mobilePad.buttonB.height - 15;
 
     add(mobilePad);
 }
