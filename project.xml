@@ -20,5 +20,5 @@
     <assets path="assets" />
 
     <haxelib name="flixel" />
-    <define name="FLX_NO_DEBUG" if="final" />
+    <define name="FLX_NO_DEBUG" />
 </project>
