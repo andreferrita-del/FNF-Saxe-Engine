@@ -1,4 +1,3 @@
-
 package states;
 
 using StringTools;
@@ -11,11 +10,11 @@ import flixel.util.FlxColor;
 import flixel.group.FlxGroup.FlxTypedGroup;
 
 #if mobile
-import flixel.ui.FlxVirtualPad;
-import flixel.ui.FlxVirtualPad.FlxDPadMode;
-import flixel.ui.FlxVirtualPad.FlxActionMode;
-#end 
-    
+import ui.FlxVirtualPad;
+import ui.FlxVirtualPad.FlxDPadMode;
+import ui.FlxVirtualPad.FlxActionMode;
+#end
+
 import backend.SaxeWeek;
 
 class FreeplayState extends FlxState
@@ -24,6 +23,7 @@ class FreeplayState extends FlxState
     private var songs:Array<FreeplaySong> = [];
 
     private var songGroup:FlxTypedGroup<FlxText>;
+
     private var background:FlxSprite;
     private var titleText:FlxText;
     private var infoText:FlxText;
@@ -37,6 +37,11 @@ class FreeplayState extends FlxState
 
     #if mobile
     private var mobilePad:FlxVirtualPad;
+
+    private var lastUp:Bool = false;
+    private var lastDown:Bool = false;
+    private var lastAccept:Bool = false;
+    private var lastBack:Bool = false;
     #end
 
     override public function create():Void
@@ -46,6 +51,7 @@ class FreeplayState extends FlxState
         persistentUpdate = true;
 
         loadWeeks();
+
         createBackground();
         createHeader();
         createSongList();
@@ -102,6 +108,7 @@ class FreeplayState extends FlxState
         background.loadGraphic("assets/images/menu-ui/menuDesat.png");
         background.setGraphicSize(FlxG.width, FlxG.height);
         background.updateHitbox();
+
         background.antialiasing = true;
         background.color = FlxColor.fromRGB(146, 113, 253);
 
@@ -110,7 +117,14 @@ class FreeplayState extends FlxState
 
     private function createHeader():Void
     {
-        titleText = new FlxText(0, 25, FlxG.width, "FREEPLAY", 42);
+        titleText = new FlxText(
+            0,
+            25,
+            FlxG.width,
+            "FREEPLAY",
+            42
+        );
+
         titleText.setFormat(
             null,
             42,
@@ -148,13 +162,21 @@ class FreeplayState extends FlxState
             );
 
             songText.ID = i;
+
             songGroup.add(songText);
         }
     }
 
     private function createInformation():Void
     {
-        infoText = new FlxText(0, 90, FlxG.width - 40, "", 22);
+        infoText = new FlxText(
+            0,
+            90,
+            FlxG.width - 40,
+            "",
+            22
+        );
+
         infoText.setFormat(
             null,
             22,
@@ -196,52 +218,30 @@ class FreeplayState extends FlxState
             14
         );
 
-        helpText.setFormat(null, 14, FlxColor.WHITE, CENTER);
+        helpText.setFormat(
+            null,
+            14,
+            FlxColor.WHITE,
+            CENTER
+        );
+
         add(helpText);
     }
 
-    
+    #if mobile
+    private function createMobileControls():Void
+    {
+        mobilePad = new FlxVirtualPad(
+            FlxDPadMode.UP_DOWN,
+            FlxActionMode.A_B
+        );
 
-#if mobile
-private function createMobileControls():Void
-{
-    mobilePad = new FlxVirtualPad(
-        FlxDPadMode.UP_DOWN,
-        FlxActionMode.A_B
-    );
+        // O próprio FlxVirtualPad define a posição dos controles.
+        // Não reposicionar os botões aqui.
 
-    var margin:Float = 24;
-
-    // D-PAD: default HaxeFlixel size
-    mobilePad.dPad.scale.set(1, 1);
-    mobilePad.dPad.updateHitbox();
-
-    mobilePad.dPad.x = margin;
-    mobilePad.dPad.y =
-        FlxG.height - mobilePad.dPad.height - margin;
-
-    // BUTTON A
-    mobilePad.buttonA.scale.set(1, 1);
-    mobilePad.buttonA.updateHitbox();
-
-    mobilePad.buttonA.x =
-        FlxG.width - mobilePad.buttonA.width - margin;
-
-    mobilePad.buttonA.y =
-        FlxG.height - mobilePad.buttonA.height - margin;
-
-    // BUTTON B
-    mobilePad.buttonB.scale.set(1, 1);
-    mobilePad.buttonB.updateHitbox();
-
-    mobilePad.buttonB.x = mobilePad.buttonA.x;
-
-    mobilePad.buttonB.y =
-        mobilePad.buttonA.y - mobilePad.buttonB.height - 15;
-
-    add(mobilePad);
-}
-#end
+        add(mobilePad);
+    }
+    #end
 
     private function showEmptyMessage():Void
     {
@@ -253,7 +253,13 @@ private function createMobileControls():Void
             32
         );
 
-        emptyText.setFormat(null, 32, FlxColor.WHITE, CENTER);
+        emptyText.setFormat(
+            null,
+            32,
+            FlxColor.WHITE,
+            CENTER
+        );
+
         add(emptyText);
     }
 
@@ -374,15 +380,15 @@ private function createMobileControls():Void
         trace("Difficulty: " + difficulties[curDifficulty]);
 
         FlxG.switchState(
-            () -> new PlayState(
-            song.songName
-            )
+            () -> new PlayState(song.songName)
         );
     }
 
     private function goBack():Void
     {
-        FlxG.switchState(() -> new MainMenuState());
+        FlxG.switchState(
+            () -> new MainMenuState()
+        );
     }
 
     override public function update(elapsed:Float):Void
@@ -399,16 +405,35 @@ private function createMobileControls():Void
 
         var up = FlxG.keys.justPressed.UP;
         var down = FlxG.keys.justPressed.DOWN;
+
         var left = FlxG.keys.justPressed.LEFT;
         var right = FlxG.keys.justPressed.RIGHT;
+
         var accept = FlxG.keys.justPressed.ENTER;
         var back = FlxG.keys.justPressed.ESCAPE;
 
         #if mobile
-        up = up || mobilePad.buttonUp.justPressed;
-        down = down || mobilePad.buttonDown.justPressed;
-        accept = accept || mobilePad.buttonA.justPressed;
-        back = back || mobilePad.buttonB.justPressed;
+        var padUp:Bool = mobilePad.buttonUp.pressed;
+        var padDown:Bool = mobilePad.buttonDown.pressed;
+
+        var padAccept:Bool = mobilePad.buttonA.pressed;
+        var padBack:Bool = mobilePad.buttonB.pressed;
+
+        // Detecta somente o início do toque.
+
+        up = up || (padUp && !lastUp);
+        down = down || (padDown && !lastDown);
+
+        accept = accept || (padAccept && !lastAccept);
+        back = back || (padBack && !lastBack);
+
+        // Guarda o estado para detectar o próximo toque.
+
+        lastUp = padUp;
+        lastDown = padDown;
+
+        lastAccept = padAccept;
+        lastBack = padBack;
         #end
 
         if (up)
@@ -425,24 +450,6 @@ private function createMobileControls():Void
 
         if (FlxG.mouse.wheel != 0)
             changeSelection(-FlxG.mouse.wheel);
-
-       /* if (FlxG.mouse.justPressed)
-        {
-            var mousePosition = FlxG.mouse.getWorldPosition();
-
-            for (item in songGroup.members)
-            {
-                if (item != null && item.overlapsPoint(mousePosition))
-                {
-                    if (curSelected == item.ID)
-                        selectSong();
-                    else
-                        changeSelection(item.ID - curSelected);
-
-                    break;
-                }
-            }
-        }*/
 
         if (accept)
             selectSong();
