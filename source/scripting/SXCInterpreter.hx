@@ -1,9 +1,6 @@
 
 package scripting;
 
-import scripting.SXCValue;
-import scripting.SXCExpression;
-import scripting.SXCStatement;
 import scripting.SXCToken.SXCTokenType;
 
 class SXCInterpreter
@@ -15,7 +12,9 @@ class SXCInterpreter
         environment = new SXCEnvironment();
     }
 
-    public function interpret(statements:Array<SXCStatement>):Void
+    public function interpret(
+        statements:Array<SXCStatement>
+    ):Void
     {
         for (statement in statements)
             execute(statement);
@@ -61,14 +60,24 @@ class SXCInterpreter
                     iterations++;
 
                     if (iterations > 100000)
-                        throw "SXC Error: Loop iteration limit exceeded.";
+                        throw "SXC: Loop iteration limit exceeded.";
                 }
 
             case Function(name, parameters, body):
-                throw "SXC Error: Function execution is not implemented yet.";
+                var functionValue = new SXCFunction(
+                    name,
+                    parameters,
+                    body,
+                    environment
+                );
+
+                environment.define(
+                    name,
+                    SXCValue.VFunction(functionValue)
+                );
 
             case Return(value):
-                throw "SXC Error: Return outside a function.";
+                throw new SXCReturn(evaluate(value));
         }
     }
 
@@ -95,7 +104,9 @@ class SXCInterpreter
         environment = previous;
     }
 
-    private function evaluate(expression:SXCExpression):SXCValue
+    private function evaluate(
+        expression:SXCExpression
+    ):SXCValue
     {
         return switch (expression)
         {
@@ -114,7 +125,10 @@ class SXCInterpreter
                 evaluate(expression);
 
             case Unary(operator, right):
-                evaluateUnary(operator.type, evaluate(right));
+                evaluateUnary(
+                    operator.type,
+                    evaluate(right)
+                );
 
             case Binary(left, operator, right):
                 evaluateBinary(
@@ -142,14 +156,65 @@ class SXCInterpreter
                 }
 
             case Call(callee, arguments):
-                throw "SXC Error: Function calls are not implemented yet.";
+                var functionValue = evaluate(callee);
+
+                switch (functionValue)
+                {
+                    case VFunction(function):
+                        var values:Array<SXCValue> = [];
+
+                        for (argument in arguments)
+                            values.push(evaluate(argument));
+
+                        callFunction(function, values);
+
+                    default:
+                        throw "SXC: Only functions can be called.";
+                }
 
             case Get(object, name):
-                throw "SXC Error: Object properties are not implemented yet.";
+                throw "SXC: Object properties are not implemented.";
 
             case Set(object, name, value):
-                throw "SXC Error: Object properties are not implemented yet.";
+                throw "SXC: Object properties are not implemented.";
         };
+    }
+
+    private function callFunction(
+        function:SXCFunction,
+        arguments:Array<SXCValue>
+    ):SXCValue
+    {
+        if (arguments.length != function.arity())
+        {
+            throw 'SXC: Function "${function.name}" expects ' +
+                function.arity() + ' arguments.';
+        }
+
+        var functionEnvironment =
+            function.closure.createChild();
+
+        for (i in 0...function.parameters.length)
+        {
+            functionEnvironment.define(
+                function.parameters[i],
+                arguments[i]
+            );
+        }
+
+        try
+        {
+            executeBlock(
+                function.body,
+                functionEnvironment
+            );
+        }
+        catch (error:SXCReturn)
+        {
+            return error.value;
+        }
+
+        return SXCValue.VNull;
     }
 
     private function evaluateUnary(
@@ -166,14 +231,14 @@ class SXCInterpreter
                         VNumber(-value);
 
                     default:
-                        throw "SXC Error: Unary '-' requires a number.";
+                        throw "SXC: Unary '-' requires a number.";
                 };
 
             case NOT:
                 VBool(!isTruthy(right));
 
             default:
-                throw "SXC Error: Unknown unary operator.";
+                throw "SXC: Unknown unary operator.";
         };
     }
 
@@ -201,35 +266,46 @@ class SXCInterpreter
                         VString(Std.string(a) + b);
 
                     default:
-                        throw "SXC Error: Invalid operands for '+'.";
+                        throw "SXC: Invalid operands for '+'.";
                 };
 
             case MINUS, MULTIPLY, DIVIDE, MODULO,
                  GREATER, GREATER_EQUAL, LESS, LESS_EQUAL:
+
                 var a = requireNumber(left);
                 var b = requireNumber(right);
 
                 switch (operator)
                 {
-                    case MINUS: VNumber(a - b);
-                    case MULTIPLY: VNumber(a * b);
+                    case MINUS:
+                        VNumber(a - b);
+
+                    case MULTIPLY:
+                        VNumber(a * b);
 
                     case DIVIDE:
                         if (b == 0)
-                            throw "SXC Error: Division by zero.";
+                            throw "SXC: Division by zero.";
 
                         VNumber(a / b);
 
                     case MODULO:
                         if (b == 0)
-                            throw "SXC Error: Modulo by zero.";
+                            throw "SXC: Modulo by zero.";
 
                         VNumber(a % b);
 
-                    case GREATER: VBool(a > b);
-                    case GREATER_EQUAL: VBool(a >= b);
-                    case LESS: VBool(a < b);
-                    case LESS_EQUAL: VBool(a <= b);
+                    case GREATER:
+                        VBool(a > b);
+
+                    case GREATER_EQUAL:
+                        VBool(a >= b);
+
+                    case LESS:
+                        VBool(a < b);
+
+                    case LESS_EQUAL:
+                        VBool(a <= b);
 
                     default:
                         VNull;
@@ -242,7 +318,7 @@ class SXCInterpreter
                 VBool(!valuesEqual(left, right));
 
             default:
-                throw "SXC Error: Unknown binary operator.";
+                throw "SXC: Unknown binary operator.";
         };
     }
 
@@ -254,7 +330,7 @@ class SXCInterpreter
                 number;
 
             default:
-                throw "SXC Error: Expected a number.";
+                throw "SXC: Expected a number.";
         };
     }
 
@@ -262,9 +338,14 @@ class SXCInterpreter
     {
         return switch (value)
         {
-            case VNull: false;
-            case VBool(value): value;
-            default: true;
+            case VNull:
+                false;
+
+            case VBool(value):
+                value;
+
+            default:
+                true;
         };
     }
 
@@ -275,11 +356,20 @@ class SXCInterpreter
     {
         return switch ([a, b])
         {
-            case [VNull, VNull]: true;
-            case [VBool(x), VBool(y)]: x == y;
-            case [VNumber(x), VNumber(y)]: x == y;
-            case [VString(x), VString(y)]: x == y;
-            default: false;
+            case [VNull, VNull]:
+                true;
+
+            case [VBool(x), VBool(y)]:
+                x == y;
+
+            case [VNumber(x), VNumber(y)]:
+                x == y;
+
+            case [VString(x), VString(y)]:
+                x == y;
+
+            default:
+                false;
         };
     }
 }
