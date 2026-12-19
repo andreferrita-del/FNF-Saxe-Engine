@@ -2,7 +2,7 @@
 package scripting;
 
 import haxe.io.Path;
-import openfl.util.Assets;
+import openfl.utils.Assets;
 //import states.PlayState;
 
 #if sys
