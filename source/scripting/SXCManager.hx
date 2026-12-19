@@ -170,21 +170,27 @@ class SXCManager
     }
 
     public function call(
-        name:String,
-        args:Array<SXCValue> = null
-    ):SXCValue
+    name:String,
+    args:Array<SXCValue> = null
+):SXCValue
+{
+    if (args == null)
+        args = [];
+
+    if (!interpreter.environment.exists(name))
+        return SXCValue.VNull;
+
+    try
     {
-        try
-        {
-            return interpreter.callGlobal(name, args);
-        }
-        catch (error:Dynamic)
-        {
-            lastError = Std.string(error);
-            trace("SXC Callback Error: " + lastError);
-            return SXCValue.VNull;
-        }
+        return interpreter.callGlobal(name, args);
     }
+    catch (e:Dynamic)
+    {
+        lastError = Std.string(e);
+        trace("SXC Callback Error [" + name + "]: " + lastError);
+        return SXCValue.VNull;
+    }
+}
 
     public function getVariable(name:String):SXCValue
     {
