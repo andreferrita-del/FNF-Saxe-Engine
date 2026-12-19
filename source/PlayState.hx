@@ -8,6 +8,7 @@ import flixel.group.FlxGroup.FlxTypedGroup;
 import flixel.text.FlxText;
 import flixel.util.FlxColor;
 import flixel.math.FlxPoint;
+import flixel.util.FlxTimer;
 import flixel.ui.FlxButton;
 import flixel.ui.FlxBar;
 import flixel.tweens.FlxTween;
@@ -47,6 +48,16 @@ class PlayState extends FlxState
 
     public var songSpeed:Float = 1;
     public var spawnTime:Float = 2000;
+
+    // Countdown system
+public var countdownTimer:FlxTimer;
+public var countdownText:FlxText;
+
+public var countdownStep:Int = 0;
+public var countdownActive:Bool = false;
+
+public var countdownEnabled:Bool = true;
+public var countdownInterval:Float = 0.7;
 
     public var health:Float = 1;
     public var combo:Int = 0;
