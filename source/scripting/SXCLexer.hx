@@ -226,19 +226,23 @@ class SXCLexer
         var text = source.substring(start, current);
 
         var type:SXCTokenType = switch (text)
-        {
-            case "var": VAR;
-            case "const": CONST;
-            case "function": FUNCTION;
-            case "if": IF;
-            case "else": ELSE;
-            case "while": WHILE;
-            case "for": FOR;
-            case "true": TRUE;
-            case "false": FALSE;
-            case "null": NULL;
-            default: IDENTIFIER;
-        };
+        
+var type:SXCTokenType = switch (text)
+{
+    case "var": VAR;
+    case "const": CONST;
+    case "function": FUNCTION;
+    case "return": RETURN;
+    case "if": IF;
+    case "else": ELSE;
+    case "while": WHILE;
+    case "for": FOR;
+    case "true": TRUE;
+    case "false": FALSE;
+    case "null": NULL;
+    default: IDENTIFIER;
+};
+
 
         var literal:SXCValue = switch (type)
         {
