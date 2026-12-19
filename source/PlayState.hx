@@ -1006,7 +1006,7 @@ public function updateCameraFollow(elapsed:Float):Void
     function generateSong():Void
     {
         unspawnNotes = [];
-        unspawnIndex:Int = 0;
+        unspawnIndex = 0;
 
         for (chartNote in SONG.notes)
         {
