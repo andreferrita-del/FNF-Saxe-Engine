@@ -102,7 +102,7 @@ public var defaultHudZoom:Float = 1;
 
     public var stageManager:StageManager;
 
-    public var cpuControlled:Bool = true;
+    public var cpuControlled:Bool = false;
     public var practiceMode:Bool = false;
 
     public var generatedMusic:Bool = false;
@@ -241,6 +241,37 @@ generatedMusic = false;
 
 startCountdown();
     }
+
+    function updateBotplayNotes():Void
+{
+    if (!cpuControlled)
+        return;
+
+    if (!generatedMusic || !startedCountdown || endingSong)
+        return;
+
+    var activeNotes = notes.members.copy();
+
+    for (note in activeNotes)
+    {
+        if (
+            note == null
+            || !note.exists
+            || !note.mustPress
+            || note.wasGoodHit
+            || note.tooLate
+        )
+            continue;
+
+        if (note.strumTime > Conductor.songPosition)
+            continue;
+
+        if (!note.isSustainNote)
+            playReceptorAnimation(note.noteData, "confirm");
+
+        goodNoteHit(note);
+    }
+}
 
     function startCountdown():Void
 {
@@ -1633,6 +1664,7 @@ function updateCharactersBeat():Void
     updateOpponentNotes();
     updateMisses();
     updateHUD();
+    updateBotplayNotes();
     checkGameOver();
     checkSongEnd();
 }
