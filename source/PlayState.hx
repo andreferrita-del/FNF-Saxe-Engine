@@ -21,6 +21,8 @@ import states.MainMenuState;
 import flixel.FlxCamera;
 import characters.Character;
 import stages.StageManager;
+import scripting.SXCManager;
+import scripting.SXCValue;
 
 using StringTools;
 
@@ -50,6 +52,9 @@ class PlayState extends FlxState
     public var combo:Int = 0;
     public var songScore:Int = 0;
     public var songMisses:Int = 0;
+
+    public var sxc:SXCManager;
+    public var lastStep:Int = -1;
 
     public var iconP1Character:String = "bf";
     public var iconP2Character:String = "dad";
@@ -215,6 +220,12 @@ trace("Saxe: Loaded Stage: " + stageName);
         createGroups();
         generateSong();
         createHUD();
+        
+        sxc = new SXCManager();
+        
+        sxc.installGameplayAPI(this);
+        sxc.executeSongScripts(SONG.song);
+        sxc.call("onCreate");
 
         startedCountdown = true;
         generatedMusic = true;
@@ -1273,6 +1284,9 @@ function updateCharactersBeat():Void
     if (Conductor.stepCrochet <= 0)
         return;
 
+    if (sxc != null)
+    sxc.call("onBeatHit");
+
     var beatLength = Conductor.stepCrochet * 4;
 
     curBeat = Std.int(
@@ -1424,11 +1438,17 @@ function updateCharactersBeat():Void
 
         super.update(elapsed);
 
+        if (sxc != null)
+            sxc.call("onUpdate", [SXCValue.VNumber(elapsed)]);
+
         updateCameraBeat(elapsed);
 
         updateCameraFollow(elapsed);
 
         updateCharactersBeat();
+        
+        updateSXCStep();
+        
         updateBoyfriendDance(elapsed);
 
         if (FlxG.keys.justPressed.ESCAPE)
@@ -1453,6 +1473,26 @@ updateMobileArrows();
         checkGameOver();
         checkSongEnd();
     }
+
+    function updateSXCStep():Void
+{
+    if (sxc == null || Conductor.stepCrochet <= 0)
+        return;
+
+    var currentStep:Int = Std.int(
+        Math.floor(Conductor.songPosition / Conductor.stepCrochet)
+    );
+
+    if (currentStep == lastStep)
+        return;
+
+    lastStep = currentStep;
+
+    sxc.call(
+        "onStepHit",
+        [SXCValue.VNumber(currentStep)]
+    );
+}
 
     override public function destroy():Void
    {
@@ -1485,6 +1525,8 @@ if (camFollowPos != null)
 
        
     camOther = null;
+
+    sxc = null;
 
     super.destroy();
    }
