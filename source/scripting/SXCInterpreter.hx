@@ -10,7 +10,196 @@ class SXCInterpreter
     public function new()
     {
         environment = new SXCEnvironment();
+        registerBuiltins();
     }
+
+    // --------------------------------------------------
+    // BUILT-IN FUNCTIONS
+    // --------------------------------------------------
+
+    private function registerBuiltins():Void
+    {
+        defineNative("print", 0, -1, function(args)
+        {
+            var output:Array<String> = [];
+
+            for (value in args)
+                output.push(stringify(value));
+
+            trace(output.join(" "));
+            return SXCValue.VNull;
+        });
+
+        defineNative("trace", 0, -1, function(args)
+        {
+            var output:Array<String> = [];
+
+            for (value in args)
+                output.push(stringify(value));
+
+            trace(output.join(" "));
+            return SXCValue.VNull;
+        });
+
+        defineNative("typeOf", 1, 1, function(args)
+        {
+            return SXCValue.VString(getType(args[0]));
+        });
+
+        defineNative("toString", 1, 1, function(args)
+        {
+            return SXCValue.VString(stringify(args[0]));
+        });
+
+        defineNative("toNumber", 1, 1, function(args)
+        {
+            return SXCValue.VNumber(toNumber(args[0]));
+        });
+
+        defineNative("toBool", 1, 1, function(args)
+        {
+            return SXCValue.VBool(isTruthy(args[0]));
+        });
+
+        defineNative("length", 1, 1, function(args)
+        {
+            return switch (args[0])
+            {
+                case SXCValue.VString(value):
+                    SXCValue.VNumber(value.length);
+
+                default:
+                    throw "SXC: length() requires a string.";
+            };
+        });
+
+        defineNative("sqrt", 1, 1, function(args)
+        {
+            return SXCValue.VNumber(
+                Math.sqrt(requireNumber(args[0]))
+            );
+        });
+
+        defineNative("abs", 1, 1, function(args)
+        {
+            return SXCValue.VNumber(
+                Math.abs(requireNumber(args[0]))
+            );
+        });
+
+        defineNative("floor", 1, 1, function(args)
+        {
+            return SXCValue.VNumber(
+                Math.floor(requireNumber(args[0]))
+            );
+        });
+
+        defineNative("ceil", 1, 1, function(args)
+        {
+            return SXCValue.VNumber(
+                Math.ceil(requireNumber(args[0]))
+            );
+        });
+
+        defineNative("round", 1, 1, function(args)
+        {
+            return SXCValue.VNumber(
+                Math.round(requireNumber(args[0]))
+            );
+        });
+
+        defineNative("min", 2, 2, function(args)
+        {
+            return SXCValue.VNumber(
+                Math.min(
+                    requireNumber(args[0]),
+                    requireNumber(args[1])
+                )
+            );
+        });
+
+        defineNative("max", 2, 2, function(args)
+        {
+            return SXCValue.VNumber(
+                Math.max(
+                    requireNumber(args[0]),
+                    requireNumber(args[1])
+                )
+            );
+        });
+
+        defineNative("random", 0, 2, function(args)
+        {
+            if (args.length == 0)
+                return SXCValue.VNumber(Math.random());
+
+            if (args.length == 1)
+            {
+                var max = requireNumber(args[0]);
+
+                return SXCValue.VNumber(
+                    Math.random() * max
+                );
+            }
+
+            var min = requireNumber(args[0]);
+            var max = requireNumber(args[1]);
+
+            if (min > max)
+                throw "SXC: random() minimum exceeds maximum.";
+
+            return SXCValue.VNumber(
+                min + Math.random() * (max - min)
+            );
+        });
+
+        defineNative("exists", 1, 1, function(args)
+        {
+            var name = requireString(args[0]);
+
+            return SXCValue.VBool(
+                environment.exists(name)
+            );
+        });
+
+        defineNative("assert", 1, 2, function(args)
+        {
+            if (!isTruthy(args[0]))
+            {
+                var message = args.length == 2
+                    ? stringify(args[1])
+                    : "Assertion failed.";
+
+                throw "SXC: " + message;
+            }
+
+            return SXCValue.VNull;
+        });
+    }
+
+    private function defineNative(
+        name:String,
+        minArgs:Int,
+        maxArgs:Int,
+        callback:Array<SXCValue>->SXCValue
+    ):Void
+    {
+        environment.define(
+            name,
+            SXCValue.VNative(
+                new SXCNativeFunction(
+                    name,
+                    minArgs,
+                    maxArgs,
+                    callback
+                )
+            )
+        );
+    }
+
+    // --------------------------------------------------
+    // EXECUTION
+    // --------------------------------------------------
 
     public function interpret(
         statements:Array<SXCStatement>
@@ -35,8 +224,11 @@ class SXCInterpreter
                 environment.define(name, value);
 
             case Const(name, initializer):
-                var value = evaluate(initializer);
-                environment.define(name, value, true);
+                environment.define(
+                    name,
+                    evaluate(initializer),
+                    true
+                );
 
             case Block(statements):
                 executeBlock(
@@ -104,6 +296,51 @@ class SXCInterpreter
         environment = previous;
     }
 
+    // --------------------------------------------------
+    // FUNCTIONS
+    // --------------------------------------------------
+
+    private function callFunction(
+        function:SXCFunction,
+        arguments:Array<SXCValue>
+    ):SXCValue
+    {
+        if (arguments.length != function.arity())
+        {
+            throw 'SXC: Function "${function.name}" expects ' +
+                function.arity() + ' arguments.';
+        }
+
+        var functionEnvironment =
+            function.closure.createChild();
+
+        for (i in 0...function.parameters.length)
+        {
+            functionEnvironment.define(
+                function.parameters[i],
+                arguments[i]
+            );
+        }
+
+        try
+        {
+            executeBlock(
+                function.body,
+                functionEnvironment
+            );
+        }
+        catch (error:SXCReturn)
+        {
+            return error.value;
+        }
+
+        return SXCValue.VNull;
+    }
+
+    // --------------------------------------------------
+    // EXPRESSIONS
+    // --------------------------------------------------
+
     private function evaluate(
         expression:SXCExpression
     ):SXCValue
@@ -157,16 +394,18 @@ class SXCInterpreter
 
             case Call(callee, arguments):
                 var functionValue = evaluate(callee);
+                var values:Array<SXCValue> = [];
+
+                for (argument in arguments)
+                    values.push(evaluate(argument));
 
                 switch (functionValue)
                 {
                     case VFunction(function):
-                        var values:Array<SXCValue> = [];
-
-                        for (argument in arguments)
-                            values.push(evaluate(argument));
-
                         callFunction(function, values);
+
+                    case VNative(native):
+                        native.call(values);
 
                     default:
                         throw "SXC: Only functions can be called.";
@@ -180,42 +419,9 @@ class SXCInterpreter
         };
     }
 
-    private function callFunction(
-        function:SXCFunction,
-        arguments:Array<SXCValue>
-    ):SXCValue
-    {
-        if (arguments.length != function.arity())
-        {
-            throw 'SXC: Function "${function.name}" expects ' +
-                function.arity() + ' arguments.';
-        }
-
-        var functionEnvironment =
-            function.closure.createChild();
-
-        for (i in 0...function.parameters.length)
-        {
-            functionEnvironment.define(
-                function.parameters[i],
-                arguments[i]
-            );
-        }
-
-        try
-        {
-            executeBlock(
-                function.body,
-                functionEnvironment
-            );
-        }
-        catch (error:SXCReturn)
-        {
-            return error.value;
-        }
-
-        return SXCValue.VNull;
-    }
+    // --------------------------------------------------
+    // OPERATORS
+    // --------------------------------------------------
 
     private function evaluateUnary(
         operator:SXCTokenType,
@@ -225,17 +431,12 @@ class SXCInterpreter
         return switch (operator)
         {
             case MINUS:
-                switch (right)
-                {
-                    case VNumber(value):
-                        VNumber(-value);
-
-                    default:
-                        throw "SXC: Unary '-' requires a number.";
-                };
+                SXCValue.VNumber(
+                    -requireNumber(right)
+                );
 
             case NOT:
-                VBool(!isTruthy(right));
+                SXCValue.VBool(!isTruthy(right));
 
             default:
                 throw "SXC: Unknown unary operator.";
@@ -277,11 +478,8 @@ class SXCInterpreter
 
                 switch (operator)
                 {
-                    case MINUS:
-                        VNumber(a - b);
-
-                    case MULTIPLY:
-                        VNumber(a * b);
+                    case MINUS: VNumber(a - b);
+                    case MULTIPLY: VNumber(a * b);
 
                     case DIVIDE:
                         if (b == 0)
@@ -295,20 +493,12 @@ class SXCInterpreter
 
                         VNumber(a % b);
 
-                    case GREATER:
-                        VBool(a > b);
+                    case GREATER: VBool(a > b);
+                    case GREATER_EQUAL: VBool(a >= b);
+                    case LESS: VBool(a < b);
+                    case LESS_EQUAL: VBool(a <= b);
 
-                    case GREATER_EQUAL:
-                        VBool(a >= b);
-
-                    case LESS:
-                        VBool(a < b);
-
-                    case LESS_EQUAL:
-                        VBool(a <= b);
-
-                    default:
-                        VNull;
+                    default: VNull;
                 };
 
             case EQUAL:
@@ -322,6 +512,10 @@ class SXCInterpreter
         };
     }
 
+    // --------------------------------------------------
+    // VALUE HELPERS
+    // --------------------------------------------------
+
     private function requireNumber(value:SXCValue):Float
     {
         return switch (value)
@@ -334,18 +528,85 @@ class SXCInterpreter
         };
     }
 
+    private function requireString(value:SXCValue):String
+    {
+        return switch (value)
+        {
+            case VString(string):
+                string;
+
+            default:
+                throw "SXC: Expected a string.";
+        };
+    }
+
+    private function toNumber(value:SXCValue):Float
+    {
+        return switch (value)
+        {
+            case VNumber(number):
+                number;
+
+            case VBool(boolean):
+                boolean ? 1 : 0;
+
+            case VString(string):
+                var number = Std.parseFloat(string);
+
+                if (Math.isNaN(number))
+                    throw "SXC: Cannot convert string to number.";
+
+                number;
+
+            default:
+                throw "SXC: Cannot convert value to number.";
+        };
+    }
+
     private function isTruthy(value:SXCValue):Bool
     {
         return switch (value)
         {
+            case VNull: false;
+            case VBool(value): value;
+            default: true;
+        };
+    }
+
+    private function stringify(value:SXCValue):String
+    {
+        return switch (value)
+        {
             case VNull:
-                false;
+                "null";
 
-            case VBool(value):
-                value;
+            case VNumber(number):
+                Std.string(number);
 
-            default:
-                true;
+            case VString(string):
+                string;
+
+            case VBool(boolean):
+                boolean ? "true" : "false";
+
+            case VFunction(function):
+                '<function ${function.name}>';
+
+            case VNative(native):
+                '<native ${native.name}>';
+        };
+    }
+
+    private function getType(value:SXCValue):String
+    {
+        return switch (value)
+        {
+            case VNull: "null";
+            case VNumber(_): "number";
+            case VString(_): "string";
+            case VBool(_): "boolean";
+            case VFunction(_): "function";
+            case VNative(_): "native";
         };
     }
 
@@ -356,20 +617,11 @@ class SXCInterpreter
     {
         return switch ([a, b])
         {
-            case [VNull, VNull]:
-                true;
-
-            case [VBool(x), VBool(y)]:
-                x == y;
-
-            case [VNumber(x), VNumber(y)]:
-                x == y;
-
-            case [VString(x), VString(y)]:
-                x == y;
-
-            default:
-                false;
+            case [VNull, VNull]: true;
+            case [VBool(x), VBool(y)]: x == y;
+            case [VNumber(x), VNumber(y)]: x == y;
+            case [VString(x), VString(y)]: x == y;
+            default: false;
         };
     }
 }
