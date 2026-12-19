@@ -3,15 +3,14 @@ package scripting;
 
 enum SXCTokenType
 {
-    // Literals
     NUMBER;
     STRING;
     IDENTIFIER;
 
-    // Keywords
     VAR;
     CONST;
     FUNCTION;
+    RETURN;
     IF;
     ELSE;
     WHILE;
@@ -20,7 +19,6 @@ enum SXCTokenType
     FALSE;
     NULL;
 
-    // Operators
     PLUS;
     MINUS;
     MULTIPLY;
@@ -39,7 +37,6 @@ enum SXCTokenType
     OR;
     NOT;
 
-    // Symbols
     LEFT_PAREN;
     RIGHT_PAREN;
     LEFT_BRACE;
@@ -51,7 +48,6 @@ enum SXCTokenType
     DOT;
     SEMICOLON;
 
-    // Special
     EOF;
 }
 
