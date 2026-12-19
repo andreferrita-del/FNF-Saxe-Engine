@@ -92,6 +92,9 @@ class SXCParser
     {
         if (match([IF]))
             return ifStatement();
+        
+        if (match([RETURN]))
+           return returnStatement();
 
         if (match([WHILE]))
             return whileStatement();
