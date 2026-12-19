@@ -10,6 +10,8 @@ class Main extends Sprite
     {
         super();
 
+        ErrorHandler.init();
+
         addChild(new FlxGame(
             1280,
             720,
