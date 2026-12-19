@@ -438,7 +438,7 @@ class SXCLexer
     private function peekNext():String
     {
         if (current + 1 >= source.length)
-            return "\0";
+            return "\x00";
 
         return source.charAt(current + 1);
     }
