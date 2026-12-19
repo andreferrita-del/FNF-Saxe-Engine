@@ -1284,7 +1284,10 @@ function updateCharactersBeat():Void
 
     lastBeat = curBeat;
     cameraBeat();
+    
+    #if EROTJENAKAISBDEKRVEISMAUAGDODBSOSSOSBODDM
     beatHit();
+    #end
 
     if (gf != null)
     {
