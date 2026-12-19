@@ -1,25 +1,31 @@
+
 {
-  "id": "week-test",
-  "name": "WEEK TEST",
-  "storyName": "WEEK TEST",
-  "weekBackground": "stage",
-  "unlockAfter": null,
-  "songs": [
-    {
-      "name": "Tutorial",
-      "character": "gf",
-      "color": "#9271FD"
-    }
-  ],
-  "difficulties": [
-    "Normal"
-  ],
-  "defaultDifficulty": "Normal",
-  "characters": {
-    "player": "bf",
-    "opponent": "dad",
-    "girlfriend": "gf"
-  },
-  "storyMode": true,
-  "freeplay": true
+    "id": "week-test",
+    "name": "WEEK TEST",
+    "storyName": "WEEK TEST",
+    "weekBackground": "stage",
+    "unlockAfter": null,
+    "songs": [
+        {
+            "name": "Tutorial",
+            "character": "gf",
+            "color": "#9271FD"
+        },
+        {
+            "name": "Lacuna",
+            "character": "LACUNA DAN MAN",
+            "color": "#FFFFFF"
+        }
+    ],
+    "difficulties": [
+        "Normal"
+    ],
+    "defaultDifficulty": "Normal",
+    "characters": {
+        "player": "bf",
+        "opponent": "dad",
+        "girlfriend": "gf"
+    },
+    "storyMode": true,
+    "freeplay": true
 }
