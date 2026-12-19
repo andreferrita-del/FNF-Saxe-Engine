@@ -1,0 +1,11 @@
+<?xml version='1.0' encoding='utf-8'?>
+<TextureAtlas imagePath="LacundaDan.png"><SubTexture name="LacundaDan idle0000" x="0" y="0" width="1207" height="1133" frameX="0" frameY="0" frameWidth="1207" frameHeight="1133" />
+<SubTexture name="LacundaDan down0000" x="1207" y="0" width="1207" height="1133" frameX="0" frameY="0" frameWidth="1207" frameHeight="1133" />
+<SubTexture name="LacundaDan down0001" x="2414" y="0" width="1207" height="1133" frameX="0" frameY="0" frameWidth="1207" frameHeight="1133" />
+<SubTexture name="LacundaDan up0000" x="3621" y="0" width="1207" height="1133" frameX="0" frameY="0" frameWidth="1207" frameHeight="1133" />
+<SubTexture name="LacundaDan up0001" x="0" y="1133" width="1207" height="1133" frameX="0" frameY="0" frameWidth="1207" frameHeight="1133" />
+<SubTexture name="LacundaDan left0000" x="1207" y="1133" width="1207" height="1133" frameX="0" frameY="0" frameWidth="1207" frameHeight="1133" />
+<SubTexture name="LacundaDan left0001" x="2414" y="1133" width="1207" height="1133" frameX="0" frameY="0" frameWidth="1207" frameHeight="1133" />
+<SubTexture name="LacundaDan right0000" x="3621" y="1133" width="1207" height="1133" frameX="0" frameY="0" frameWidth="1207" frameHeight="1133" />
+<SubTexture name="LacundaDan right0001" x="0" y="2266" width="1207" height="1133" frameX="0" frameY="0" frameWidth="1207" frameHeight="1133" />
+</TextureAtlas>
