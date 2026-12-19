@@ -1,8 +1,8 @@
 
 {
-    "id": "week-test",
-    "name": "WEEK TEST",
-    "storyName": "WEEK TEST",
+    "id": "tutorial",
+    "name": "TUTORIAL",
+    "storyName": "TUTORIAL",
     "weekBackground": "stage",
     "unlockAfter": null,
     "songs": [
@@ -10,11 +10,6 @@
             "name": "Tutorial",
             "character": "gf",
             "color": "#9271FD"
-        },
-        {
-            "name": "Lacuna",
-            "character": "LACUNA DAN MAN",
-            "color": "#FFFFFF"
         }
     ],
     "difficulties": [
