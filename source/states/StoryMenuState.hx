@@ -11,9 +11,9 @@ import flixel.text.FlxText.FlxTextAlign;
 import flixel.util.FlxColor;
 
 #if mobile
-import flixel.ui.FlxVirtualPad;
-import flixel.ui.FlxVirtualPad.FlxDPadMode;
-import flixel.ui.FlxVirtualPad.FlxActionMode;
+import ui.FlxVirtualPad;
+import ui.FlxVirtualPad.FlxDPadMode;
+import ui.FlxVirtualPad.FlxActionMode;
 #end
 
 class StoryMenuState extends FlxState
@@ -39,6 +39,13 @@ class StoryMenuState extends FlxState
 
     #if mobile
     var mobilePad:FlxVirtualPad;
+
+    var lastUp:Bool = false;
+    var lastDown:Bool = false;
+    var lastLeft:Bool = false;
+    var lastRight:Bool = false;
+    var lastAccept:Bool = false;
+    var lastBack:Bool = false;
     #end
 
     override public function create():Void
@@ -116,67 +123,15 @@ class StoryMenuState extends FlxState
     }
 
     #if mobile
-function createMobileControls():Void
-{
-    mobilePad = new FlxVirtualPad(
-        FlxDPadMode.FULL,
-        FlxActionMode.A_B_X_Y
-    );
-
-    var margin:Float = 24;
-
-    // D-PAD: default HaxeFlixel size
-    mobilePad.dPad.scale.set(1, 1);
-    mobilePad.dPad.updateHitbox();
-
-    mobilePad.dPad.x = margin;
-    mobilePad.dPad.y =
-        FlxG.height - mobilePad.dPad.height - margin;
-
-    // ACTION BUTTONS: default HaxeFlixel size
-    for (button in [
-        mobilePad.buttonA,
-        mobilePad.buttonB,
-        mobilePad.buttonX,
-        mobilePad.buttonY
-    ])
+    function createMobileControls():Void
     {
-        if (button == null)
-            continue;
-
-        button.scale.set(1, 1);
-        button.updateHitbox();
+        mobilePad = new FlxVirtualPad(
+            FlxDPadMode.FULL,
+            FlxActionMode.A_B
+        );
+        add(mobilePad);
     }
-
-    // Position action buttons on the right side
-    mobilePad.buttonA.x =
-        FlxG.width - mobilePad.buttonA.width - margin;
-
-    mobilePad.buttonA.y =
-        FlxG.height - mobilePad.buttonA.height - margin;
-
-    mobilePad.buttonB.x =
-        mobilePad.buttonA.x;
-
-    mobilePad.buttonB.y =
-        mobilePad.buttonA.y - mobilePad.buttonB.height - 12;
-
-    mobilePad.buttonX.x =
-        mobilePad.buttonA.x - mobilePad.buttonX.width - 12;
-
-    mobilePad.buttonX.y =
-        mobilePad.buttonA.y;
-
-    mobilePad.buttonY.x =
-        mobilePad.buttonX.x;
-
-    mobilePad.buttonY.y =
-        mobilePad.buttonB.y;
-
-    add(mobilePad);
-}
-#end
-
+    #end
 
     function createWeekList():Void
     {
@@ -280,8 +235,12 @@ function createMobileControls():Void
             var emptyBack:Bool = FlxG.keys.justPressed.ESCAPE;
 
             #if mobile
+            var padBackEmpty:Bool = mobilePad.buttonB.pressed;
+
             emptyBack = emptyBack ||
-                mobilePad.buttonB.justPressed;
+                (padBackEmpty && !lastBack);
+
+            lastBack = padBackEmpty;
             #end
 
             if (emptyBack)
@@ -303,14 +262,32 @@ function createMobileControls():Void
         var back:Bool = FlxG.keys.justPressed.ESCAPE;
 
         #if mobile
-        up = up || mobilePad.buttonUp.justPressed;
-        down = down || mobilePad.buttonDown.justPressed;
+        var padUp:Bool = mobilePad.buttonUp.pressed;
+        var padDown:Bool = mobilePad.buttonDown.pressed;
 
-        left = left || mobilePad.buttonLeft.justPressed;
-        right = right || mobilePad.buttonRight.justPressed;
+        var padLeft:Bool = mobilePad.buttonLeft.pressed;
+        var padRight:Bool = mobilePad.buttonRight.pressed;
 
-        accept = accept || mobilePad.buttonA.justPressed;
-        back = back || mobilePad.buttonB.justPressed;
+        var padAccept:Bool = mobilePad.buttonA.pressed;
+        var padBack:Bool = mobilePad.buttonB.pressed;
+
+        up = up || (padUp && !lastUp);
+        down = down || (padDown && !lastDown);
+
+        left = left || (padLeft && !lastLeft);
+        right = right || (padRight && !lastRight);
+
+        accept = accept || (padAccept && !lastAccept);
+        back = back || (padBack && !lastBack);
+
+        lastUp = padUp;
+        lastDown = padDown;
+
+        lastLeft = padLeft;
+        lastRight = padRight;
+
+        lastAccept = padAccept;
+        lastBack = padBack;
         #end
 
         if (up)
@@ -364,7 +341,7 @@ function createMobileControls():Void
         var difficulties:Array<String> =
             weeks[curWeek].difficulties;
 
-        if (difficulties.length == 0)
+        if (difficulties == null || difficulties.length == 0)
             return;
 
         curDifficulty += change;
@@ -411,7 +388,8 @@ function createMobileControls():Void
                 song.name.toUpperCase() + "\n";
         }
 
-        if (week.difficulties.length > 0)
+        if (week.difficulties != null &&
+            week.difficulties.length > 0)
         {
             if (curDifficulty >= week.difficulties.length ||
                 curDifficulty < 0)
@@ -426,6 +404,7 @@ function createMobileControls():Void
         }
         else
         {
+            curDifficulty = 0;
             difficultyText.text = "NO DIFFICULTIES";
         }
     }
@@ -437,7 +416,7 @@ function createMobileControls():Void
 
         var week:SaxeWeek = weeks[curWeek];
 
-        if (week.songs.length == 0)
+        if (week.songs == null || week.songs.length == 0)
         {
             trace("This week has no songs.");
             return;
@@ -452,7 +431,8 @@ function createMobileControls():Void
 
         trace("Selected week: " + week.fileName);
 
-        if (week.difficulties.length > 0)
+        if (week.difficulties != null &&
+            week.difficulties.length > 0)
         {
             trace(
                 "Difficulty: " +
@@ -460,6 +440,7 @@ function createMobileControls():Void
             );
         }
 
+        
         FlxG.switchState(
             () -> new PlayState("tutorial")
         );
