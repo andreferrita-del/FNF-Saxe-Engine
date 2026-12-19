@@ -220,8 +220,9 @@ if (stageName == null || stageName.length == 0)
     stageName = "stage";
 
 stageManager = new StageManager(this);
+add(stageManager);
 
-stageManager.loadStage(stageName);
+stageManager.loadStage(SONG.stage);
 
 if (stageManager.cameraZoom > 0)
     camGame.zoom = stageManager.cameraZoom;
