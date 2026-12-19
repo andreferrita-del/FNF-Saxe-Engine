@@ -4,8 +4,6 @@ package scripting;
 import PlayState;
 import characters.Character;
 import flixel.FlxCamera;
-import flixel.FlxSprite;
-import flixel.math.FlxPoint;
 
 class SXCGameAPI
 {
@@ -121,16 +119,16 @@ class SXCGameAPI
 
         register(interpreter, "getSongName", 0, 0, function(args)
         {
-            if (state.SONG == null)
+            if (PlayState.SONG == null)
                 return SXCValue.VString("");
 
-            return SXCValue.VString(state.SONG.song);
+            return SXCValue.VString(PlayState.SONG.song);
         });
 
         register(interpreter, "getSongBPM", 0, 0, function(args)
         {
             return SXCValue.VNumber(
-                state.SONG == null ? 0 : state.SONG.bpm
+                PlayState.SONG == null ? 0 : PlayState.SONG.bpm
             );
         });
 
@@ -335,10 +333,12 @@ class SXCGameAPI
             var char = character(state, string(args[0]));
 
             if (char != null)
+            {
                 char.setGraphicSize(
                     Std.int(char.frameWidth * number(args[1])),
                     Std.int(char.frameHeight * number(args[2]))
                 );
+            }
 
             return SXCValue.VNull;
         });
@@ -592,7 +592,7 @@ class SXCGameAPI
             var x = number(args[1]);
             var y = number(args[2]);
 
-            var point:FlxPoint = switch (name)
+            var position = switch (name)
             {
                 case "bf", "boyfriend", "player":
                     state.stageManager.boyfriendPosition;
@@ -607,10 +607,10 @@ class SXCGameAPI
                     null;
             };
 
-            if (point != null)
+            if (position != null)
             {
-                point.x = x;
-                point.y = y;
+                position.x = x;
+                position.y = y;
             }
 
             return SXCValue.VNull;
@@ -665,13 +665,13 @@ class SXCGameAPI
         register(interpreter, "printGameState", 0, 0, function(args)
         {
             trace(
-    "SXC GAME | Song: " +
-    (PlayState.SONG == null ? "none" : PlayState.SONG.song) +
-    " | Health: " + state.health +
-    " | Score: " + state.songScore +
-    " | Combo: " + state.combo +
-    " | Misses: " + state.songMisses
-);
+                "SXC GAME | Song: " +
+                (PlayState.SONG == null ? "none" : PlayState.SONG.song) +
+                " | Health: " + state.health +
+                " | Score: " + state.songScore +
+                " | Combo: " + state.combo +
+                " | Misses: " + state.songMisses
+            );
 
             return SXCValue.VNull;
         });
