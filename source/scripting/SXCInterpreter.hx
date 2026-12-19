@@ -13,6 +13,28 @@ class SXCInterpreter
         registerBuiltins();
     }
 
+    
+public function callGlobal(name:String, args:Array<SXCValue> = null):SXCValue
+{
+    if (args == null)
+        args = [];
+
+    var value = environment.get(name);
+
+    return switch (value)
+    {
+        case VFunction(fn):
+            callFunction(fn, args);
+
+        case VNative(native):
+            native.call(args);
+
+        default:
+            throw 'SXC: "$name" is not callable.';
+    };
+}
+
+
     // --------------------------------------------------
     // BUILT-IN FUNCTIONS
     // --------------------------------------------------
