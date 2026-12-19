@@ -1,7 +1,9 @@
 
 package scripting;
 
-using StringTools;
+import scripting.SXCToken.SXCTokenType;
+import scripting.SXCToken.SXCTokenType.*;
+import scripting.SXCValue;
 
 class SXCLexer
 {
@@ -13,6 +15,7 @@ class SXCLexer
 
     private var line:Int = 1;
     private var column:Int = 1;
+    private var startLine:Int = 1;
     private var startColumn:Int = 1;
 
     public function new(source:String)
@@ -20,19 +23,26 @@ class SXCLexer
         this.source = source;
     }
 
+    // --------------------------------------------------
+    // SCANNING
+    // --------------------------------------------------
+
     public function scanTokens():Array<SXCToken>
     {
         tokens = [];
 
         start = 0;
         current = 0;
+
         line = 1;
         column = 1;
 
         while (!isAtEnd())
         {
             start = current;
+            startLine = line;
             startColumn = column;
+
             scanToken();
         }
 
@@ -47,38 +57,80 @@ class SXCLexer
         return tokens;
     }
 
+    // --------------------------------------------------
+    // TOKEN SCANNING
+    // --------------------------------------------------
+
     private function scanToken():Void
     {
         var c = advance();
 
         switch (c)
         {
-            case "(": addToken(LEFT_PAREN);
-            case ")": addToken(RIGHT_PAREN);
-            case "{": addToken(LEFT_BRACE);
-            case "}": addToken(RIGHT_BRACE);
-            case "[": addToken(LEFT_BRACKET);
-            case "]": addToken(RIGHT_BRACKET);
-            case ",": addToken(COMMA);
-            case ".": addToken(DOT);
-            case ";": addToken(SEMICOLON);
+            case "(":
+                addToken(LEFT_PAREN);
 
-            case "+": addToken(PLUS);
-            case "-": addToken(MINUS);
-            case "*": addToken(MULTIPLY);
-            case "%": addToken(MODULO);
+            case ")":
+                addToken(RIGHT_PAREN);
+
+            case "{":
+                addToken(LEFT_BRACE);
+
+            case "}":
+                addToken(RIGHT_BRACE);
+
+            case "[":
+                addToken(LEFT_BRACKET);
+
+            case "]":
+                addToken(RIGHT_BRACKET);
+
+            case ",":
+                addToken(COMMA);
+
+            case ".":
+                addToken(DOT);
+
+            case ";":
+                addToken(SEMICOLON);
+
+            // Arithmetic operators
+
+            case "+":
+                addToken(PLUS);
+
+            case "-":
+                addToken(MINUS);
+
+            case "*":
+                addToken(MULTIPLY);
+
+            case "%":
+                addToken(MODULO);
+
+            // Comparison operators
 
             case "!":
-                addToken(match("=") ? NOT_EQUAL : NOT);
+                addToken(
+                    match("=") ? NOT_EQUAL : NOT
+                );
 
             case "=":
-                addToken(match("=") ? EQUAL : ASSIGN);
+                addToken(
+                    match("=") ? EQUAL : ASSIGN
+                );
 
             case ">":
-                addToken(match("=") ? GREATER_EQUAL : GREATER);
+                addToken(
+                    match("=") ? GREATER_EQUAL : GREATER
+                );
 
             case "<":
-                addToken(match("=") ? LESS_EQUAL : LESS);
+                addToken(
+                    match("=") ? LESS_EQUAL : LESS
+                );
+
+            // Logical operators
 
             case "&":
                 if (match("&"))
@@ -92,11 +144,18 @@ class SXCLexer
                 else
                     reportError("Expected '|' after '|'.");
 
+            // Division and comments
+
             case "/":
                 if (match("/"))
                 {
-                    while (peek() != "\n" && !isAtEnd())
+                    while (
+                        peek() != "\n"
+                        && !isAtEnd()
+                    )
+                    {
                         advance();
+                    }
                 }
                 else if (match("*"))
                 {
@@ -107,6 +166,8 @@ class SXCLexer
                     addToken(DIVIDE);
                 }
 
+            // Whitespace
+
             case " ", "\r", "\t":
                 // Ignore whitespace.
 
@@ -114,24 +175,43 @@ class SXCLexer
                 line++;
                 column = 1;
 
+            // Strings
+
             case "\"", "'":
                 string(c);
 
+            // Numbers and identifiers
+
             default:
                 if (isDigit(c))
+                {
                     number();
+                }
                 else if (isAlpha(c))
+                {
                     identifier();
+                }
                 else
-                    reportError("Unexpected character: " + c);
+                {
+                    reportError(
+                        "Unexpected character: " + c
+                    );
+                }
         }
     }
+
+    // --------------------------------------------------
+    // COMMENTS
+    // --------------------------------------------------
 
     private function blockComment():Void
     {
         while (!isAtEnd())
         {
-            if (peek() == "*" && peekNext() == "/")
+            if (
+                peek() == "*"
+                && peekNext() == "/"
+            )
             {
                 advance();
                 advance();
@@ -148,11 +228,18 @@ class SXCLexer
         reportError("Unterminated block comment.");
     }
 
+    // --------------------------------------------------
+    // STRINGS
+    // --------------------------------------------------
+
     private function string(quote:String):Void
     {
         var value = "";
 
-        while (!isAtEnd() && peek() != quote)
+        while (
+            !isAtEnd()
+            && peek() != quote
+        )
         {
             var c = advance();
 
@@ -171,12 +258,27 @@ class SXCLexer
 
                 switch (escaped)
                 {
-                    case "n": value += "\n";
-                    case "t": value += "\t";
-                    case "r": value += "\r";
-                    case "\"": value += "\"";
-                    case "'": value += "'";
-                    case "\\": value += "\\";
+                    case "n":
+                        value += "\n";
+
+                    case "t":
+                        value += "\t";
+
+                    case "r":
+                        value += "\r";
+
+                    case "\"":
+                        value += "\"";
+
+                    case "'":
+                        value += "'";
+
+                    case "\\":
+                        value += "\\";
+
+                    case "0":
+                        value += "\0";
+
                     default:
                         value += "\\" + escaped;
                 }
@@ -195,15 +297,25 @@ class SXCLexer
 
         advance();
 
-        addToken(STRING, VString(value));
+        addToken(
+            STRING,
+            SXCValue.VString(value)
+        );
     }
+
+    // --------------------------------------------------
+    // NUMBERS
+    // --------------------------------------------------
 
     private function number():Void
     {
         while (isDigit(peek()))
             advance();
 
-        if (peek() == "." && isDigit(peekNext()))
+        if (
+            peek() == "."
+            && isDigit(peekNext())
+        )
         {
             advance();
 
@@ -215,8 +327,15 @@ class SXCLexer
             source.substring(start, current)
         );
 
-        addToken(NUMBER, VNumber(value));
+        addToken(
+            NUMBER,
+            SXCValue.VNumber(value)
+        );
     }
+
+    // --------------------------------------------------
+    // IDENTIFIERS AND KEYWORDS
+    // --------------------------------------------------
 
     private function identifier():Void
     {
@@ -226,34 +345,45 @@ class SXCLexer
         var text = source.substring(start, current);
 
         var type:SXCTokenType = switch (text)
-        
-var type:SXCTokenType = switch (text)
-{
-    case "var": VAR;
-    case "const": CONST;
-    case "function": FUNCTION;
-    case "return": RETURN;
-    case "if": IF;
-    case "else": ELSE;
-    case "while": WHILE;
-    case "for": FOR;
-    case "true": TRUE;
-    case "false": FALSE;
-    case "null": NULL;
-    default: IDENTIFIER;
-};
+        {
+            case "var": VAR;
+            case "const": CONST;
+            case "function": FUNCTION;
+            case "return": RETURN;
 
+            case "if": IF;
+            case "else": ELSE;
+            case "while": WHILE;
+            case "for": FOR;
+
+            case "true": TRUE;
+            case "false": FALSE;
+            case "null": NULL;
+
+            default: IDENTIFIER;
+        };
 
         var literal:SXCValue = switch (type)
         {
-            case TRUE: VBool(true);
-            case FALSE: VBool(false);
-            case NULL: VNull;
-            default: null;
+            case TRUE:
+                SXCValue.VBool(true);
+
+            case FALSE:
+                SXCValue.VBool(false);
+
+            case NULL:
+                SXCValue.VNull;
+
+            default:
+                null;
         };
 
         addToken(type, literal);
     }
+
+    // --------------------------------------------------
+    // TOKEN CREATION
+    // --------------------------------------------------
 
     private function addToken(
         type:SXCTokenType,
@@ -266,22 +396,31 @@ var type:SXCTokenType = switch (text)
             type,
             text,
             literal,
-            line,
+            startLine,
             startColumn
         ));
     }
 
+    // --------------------------------------------------
+    // CHARACTER HELPERS
+    // --------------------------------------------------
+
     private function advance():String
     {
         var c = source.charAt(current);
+
         current++;
         column++;
+
         return c;
     }
 
     private function match(expected:String):Bool
     {
-        if (isAtEnd() || peek() != expected)
+        if (isAtEnd())
+            return false;
+
+        if (peek() != expected)
             return false;
 
         advance();
@@ -309,6 +448,10 @@ var type:SXCTokenType = switch (text)
         return current >= source.length;
     }
 
+    // --------------------------------------------------
+    // CHARACTER VALIDATION
+    // --------------------------------------------------
+
     private function isDigit(c:String):Bool
     {
         return c >= "0" && c <= "9";
@@ -316,9 +459,11 @@ var type:SXCTokenType = switch (text)
 
     private function isAlpha(c:String):Bool
     {
-        return (c >= "a" && c <= "z")
-            || (c >= "A" && c <= "Z")
-            || c == "_";
+        return (
+            c >= "a" && c <= "z"
+        ) || (
+            c >= "A" && c <= "Z"
+        ) || c == "_";
     }
 
     private function isAlphaNumeric(c:String):Bool
@@ -326,11 +471,15 @@ var type:SXCTokenType = switch (text)
         return isAlpha(c) || isDigit(c);
     }
 
+    // --------------------------------------------------
+    // ERRORS
+    // --------------------------------------------------
+
     private function reportError(message:String):Void
     {
         trace(
             "SXC Lexer Error [" +
-            line + ":" + startColumn +
+            startLine + ":" + startColumn +
             "] " + message
         );
     }
