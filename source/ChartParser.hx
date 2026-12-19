@@ -8,42 +8,158 @@ import Song.SaxeBPMChange;
 
 class ChartParser
 {
-    static function getString(data:Dynamic, field:String, fallback:String):String
+    static function getString(
+        data:Dynamic,
+        field:String,
+        fallback:String
+    ):String
     {
-        var value = Reflect.field(data, field);
-        return value == null ? fallback : Std.string(value);
+        if (data == null)
+            return fallback;
+
+        var value:Dynamic = Reflect.field(data, field);
+
+        if (value == null)
+            return fallback;
+
+        return Std.isOfType(value, String)
+            ? cast value
+            : Std.string(value);
     }
 
-    static function getFloat(data:Dynamic, field:String, fallback:Float):Float
+    static function getFloat(
+        data:Dynamic,
+        field:String,
+        fallback:Float
+    ):Float
     {
-        var value = Reflect.field(data, field);
-        if (value == null) return fallback;
+        if (data == null)
+            return fallback;
 
-        var result = Std.parseFloat(Std.string(value));
-        return Math.isNaN(result) ? fallback : result;
+        var value:Dynamic = Reflect.field(data, field);
+
+        if (value == null)
+            return fallback;
+
+        if (Std.isOfType(value, Float) || Std.isOfType(value, Int))
+        {
+            var number:Float = value;
+            return Math.isNaN(number) ? fallback : number;
+        }
+
+        if (Std.isOfType(value, String))
+        {
+            var parsed = Std.parseFloat(cast value);
+            return Math.isNaN(parsed) ? fallback : parsed;
+        }
+
+        return fallback;
     }
 
-    static function getInt(data:Dynamic, field:String, fallback:Int):Int
+    static function getInt(
+        data:Dynamic,
+        field:String,
+        fallback:Int
+    ):Int
     {
-        var value = Reflect.field(data, field);
-        if (value == null) return fallback;
+        if (data == null)
+            return fallback;
 
-        var result = Std.parseInt(Std.string(value));
-        return result == null ? fallback : result;
+        var value:Dynamic = Reflect.field(data, field);
+
+        if (value == null)
+            return fallback;
+
+        if (Std.isOfType(value, Int))
+            return cast value;
+
+        if (Std.isOfType(value, Float))
+        {
+            var number:Float = value;
+
+            if (!Math.isNaN(number) && Math.isFinite(number))
+                return Std.int(number);
+
+            return fallback;
+        }
+
+        if (Std.isOfType(value, String))
+        {
+            var parsed = Std.parseInt(cast value);
+            return parsed == null ? fallback : parsed;
+        }
+
+        return fallback;
     }
 
-    static function getBool(data:Dynamic, key:String, defaultValue:Bool):Bool
-   {
-    if (data == null)
-        return defaultValue;
+    static function getBool(
+        data:Dynamic,
+        key:String,
+        defaultValue:Bool
+    ):Bool
+    {
+        if (data == null)
+            return defaultValue;
 
-    var value:Dynamic = Reflect.field(data, key);
+        var value:Dynamic = Reflect.field(data, key);
 
-    if (value == null)
-        return defaultValue;
+        if (value == null)
+            return defaultValue;
 
-    return value == true;
-   }
+        return value == true;
+    }
+
+    static function sortNotesIfNeeded(
+        notes:Array<SaxeNote>
+    ):Void
+    {
+        var needsSort = false;
+
+        for (i in 1...notes.length)
+        {
+            if (notes[i].time < notes[i - 1].time)
+            {
+                needsSort = true;
+                break;
+            }
+        }
+
+        if (needsSort)
+        {
+            notes.sort(function(a, b)
+            {
+                if (a.time < b.time) return -1;
+                if (a.time > b.time) return 1;
+                return 0;
+            });
+        }
+    }
+
+    static function sortBPMChangesIfNeeded(
+        changes:Array<SaxeBPMChange>
+    ):Void
+    {
+        var needsSort = false;
+
+        for (i in 1...changes.length)
+        {
+            if (changes[i].time < changes[i - 1].time)
+            {
+                needsSort = true;
+                break;
+            }
+        }
+
+        if (needsSort)
+        {
+            changes.sort(function(a, b)
+            {
+                if (a.time < b.time) return -1;
+                if (a.time > b.time) return 1;
+                return 0;
+            });
+        }
+    }
 
     public static function parse(rawJson:String):SwagSong
     {
@@ -57,6 +173,9 @@ class ChartParser
         {
             throw "Saxe Chart: invalid json: " + Std.string(e);
         }
+
+        if (data == null)
+            throw "Saxe Chart: empty chart data.";
 
         var bpm = getFloat(data, "bpm", 100);
 
@@ -93,12 +212,7 @@ class ChartParser
             notes.push(note);
         }
 
-        notes.sort(function(a, b)
-        {
-            if (a.time < b.time) return -1;
-            if (a.time > b.time) return 1;
-            return 0;
-        });
+        sortNotesIfNeeded(notes);
 
         var bpmChanges:Array<SaxeBPMChange> = [];
         var rawChanges:Array<Dynamic> = Reflect.field(data, "bpmChanges");
@@ -120,12 +234,7 @@ class ChartParser
             }
         }
 
-        bpmChanges.sort(function(a, b)
-        {
-            if (a.time < b.time) return -1;
-            if (a.time > b.time) return 1;
-            return 0;
-        });
+        sortBPMChangesIfNeeded(bpmChanges);
 
         var events:Array<Dynamic> = Reflect.field(data, "events");
 
