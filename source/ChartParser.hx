@@ -6,10 +6,6 @@ import Song.SwagSong;
 import Song.SaxeNote;
 import Song.SaxeBPMChange;
 
-/**
- * Incremental JSON reader.
- * Reads one JSON value at a time instead of parsing the entire document.
- */
 class SaxeJSONReader
 {
     public var source:String;
@@ -68,8 +64,7 @@ class SaxeJSONReader
             if (c == 34)
             {
                 position++;
-                var raw = source.substring(start, position);
-                return cast Json.parse(raw);
+                return cast Json.parse(source.substring(start, position));
             }
 
             position++;
@@ -78,9 +73,6 @@ class SaxeJSONReader
         throw "Saxe JSON: unterminated string.";
     }
 
-    /**
-     * Extracts one complete JSON value without parsing its contents.
-     */
     public function readRawValue():String
     {
         skipWhitespace();
@@ -199,18 +191,18 @@ class SaxeJSONReader
 
 class ChartParser
 {
-    static inline function field(data:Dynamic, key:String):Dynamic
+    static function field(data:Dynamic, key:String):Dynamic
     {
         return data == null ? null : Reflect.field(data, key);
     }
 
-    static inline function getString(
+    static function getString(
         data:Dynamic,
         key:String,
         fallback:String
     ):String
     {
-        var value = field(data, key);
+        var value:Dynamic = field(data, key);
 
         if (value == null)
             return fallback;
@@ -227,7 +219,7 @@ class ChartParser
         fallback:Float
     ):Float
     {
-        var value = field(data, key);
+        var value:Dynamic = field(data, key);
 
         if (value == null)
             return fallback;
@@ -250,13 +242,13 @@ class ChartParser
         return Math.isFinite(result) ? result : fallback;
     }
 
-    static inline function getInt(
+    static function getInt(
         data:Dynamic,
         key:String,
         fallback:Int
     ):Int
     {
-        var value = field(data, key);
+        var value:Dynamic = field(data, key);
 
         if (value == null)
             return fallback;
@@ -268,9 +260,10 @@ class ChartParser
         {
             var number:Float = value;
 
-            return Math.isFinite(number)
-                ? Std.int(number)
-                : fallback;
+            if (!Math.isFinite(number))
+                return fallback;
+
+            return Std.int(number);
         }
 
         if (Std.isOfType(value, String))
@@ -282,13 +275,13 @@ class ChartParser
         return fallback;
     }
 
-    static inline function getBool(
+    static function getBool(
         data:Dynamic,
         key:String,
         fallback:Bool
     ):Bool
     {
-        var value = field(data, key);
+        var value:Dynamic = field(data, key);
 
         if (value == null)
             return fallback;
@@ -350,7 +343,10 @@ class ChartParser
 
         reader.expect("[");
 
-        if (reader.hasMore() && reader.source.charAt(reader.position) == "]")
+        reader.skipWhitespace();
+
+        if (reader.position < reader.length &&
+            reader.source.charAt(reader.position) == "]")
         {
             reader.position++;
             return result;
@@ -358,7 +354,7 @@ class ChartParser
 
         while (true)
         {
-            var raw = reader.readValue();
+            var raw:Dynamic = reader.readValue();
 
             if (raw != null)
             {
@@ -400,14 +396,18 @@ class ChartParser
     }
 
     static function readBPMChanges(
-        reader:SaxeJSONReader
+        reader:SaxeJSONReader,
+        defaultBpm:Float
     ):Array<SaxeBPMChange>
     {
         var result:Array<SaxeBPMChange> = [];
 
         reader.expect("[");
 
-        if (reader.hasMore() && reader.source.charAt(reader.position) == "]")
+        reader.skipWhitespace();
+
+        if (reader.position < reader.length &&
+            reader.source.charAt(reader.position) == "]")
         {
             reader.position++;
             return result;
@@ -415,16 +415,14 @@ class ChartParser
 
         while (true)
         {
-            var raw = reader.readValue();
+            var raw:Dynamic = reader.readValue();
 
             if (raw != null)
             {
                 var changeTime = getFloat(raw, "time", 0);
+                var changeBpm = getFloat(raw, "bpm", defaultBpm);
 
-                // Zero is used as a temporary marker when BPM is omitted.
-                var changeBpm = getFloat(raw, "bpm", 0);
-
-                if (changeTime < 0 || (changeBpm != 0 && changeBpm <= 0))
+                if (changeBpm <= 0 || changeTime < 0)
                     throw "Saxe Chart: invalid BPM change.";
 
                 result.push({
@@ -499,10 +497,10 @@ class ChartParser
                         notes = readNotes(reader);
 
                     case "bpmChanges":
-                        bpmChanges = readBPMChanges(reader);
+                        bpmChanges = readBPMChanges(reader, bpm);
 
                     case "events":
-                        var rawEvents = reader.readValue();
+                        var rawEvents:Dynamic = reader.readValue();
 
                         if (rawEvents != null)
                         {
@@ -604,13 +602,6 @@ class ChartParser
 
         if (!Math.isFinite(bpm) || bpm <= 0)
             throw "Saxe Chart: BPM needs to be greater than zero.";
-
-        // Resolve BPM values omitted from individual changes.
-        for (change in bpmChanges)
-        {
-            if (change.bpm == 0)
-                change.bpm = bpm;
-        }
 
         sortNotesIfNeeded(notes);
         sortBPMChangesIfNeeded(bpmChanges);
