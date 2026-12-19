@@ -323,23 +323,23 @@ class SXCInterpreter
     // --------------------------------------------------
 
     private function callFunction(
-        function:SXCFunction,
+        fn:SXCFunction,
         arguments:Array<SXCValue>
     ):SXCValue
     {
-        if (arguments.length != function.arity())
+        if (arguments.length != fn.arity())
         {
-            throw 'SXC: Function "${function.name}" expects ' +
-                function.arity() + ' arguments.';
+            throw 'SXC: Function "${fn.name}" expects ' +
+                fn.arity() + ' arguments.';
         }
 
         var functionEnvironment =
-            function.closure.createChild();
+            fn.closure.createChild();
 
-        for (i in 0...function.parameters.length)
+        for (i in 0...fn.parameters.length)
         {
             functionEnvironment.define(
-                function.parameters[i],
+                fn.parameters[i],
                 arguments[i]
             );
         }
@@ -347,7 +347,7 @@ class SXCInterpreter
         try
         {
             executeBlock(
-                function.body,
+                fn.body,
                 functionEnvironment
             );
         }
@@ -383,14 +383,12 @@ class SXCInterpreter
             case Grouping(expression):
                 evaluate(expression);
 
-            // Corrected: operator -> op
             case Unary(op, right):
                 evaluateUnary(
                     op.type,
                     evaluate(right)
                 );
 
-            // Corrected: operator -> op
             case Binary(left, op, right):
                 evaluateBinary(
                     evaluate(left),
@@ -398,7 +396,6 @@ class SXCInterpreter
                     evaluate(right)
                 );
 
-            // Corrected: operator -> op
             case Logical(left, op, right):
                 var leftValue = evaluate(left);
 
@@ -449,11 +446,11 @@ class SXCInterpreter
     // --------------------------------------------------
 
     private function evaluateUnary(
-        operator:SXCTokenType,
+        opType:SXCTokenType,
         right:SXCValue
     ):SXCValue
     {
-        return switch (operator)
+        return switch (opType)
         {
             case MINUS:
                 SXCValue.VNumber(
@@ -469,15 +466,15 @@ class SXCInterpreter
     }
 
     private function evaluateBinary(
-        operatorLeft:SXCValue,
-        operator:SXCTokenType,
-        operatorRight:SXCValue
+        leftValue:SXCValue,
+        opType:SXCTokenType,
+        rightValue:SXCValue
     ):SXCValue
     {
-        return switch (operator)
+        return switch (opType)
         {
             case PLUS:
-                switch ([operatorLeft, operatorRight])
+                switch ([leftValue, rightValue])
                 {
                     case [VNumber(a), VNumber(b)]:
                         VNumber(a + b);
@@ -498,10 +495,10 @@ class SXCInterpreter
             case MINUS, MULTIPLY, DIVIDE, MODULO,
                  GREATER, GREATER_EQUAL, LESS, LESS_EQUAL:
 
-                var a = requireNumber(operatorLeft);
-                var b = requireNumber(operatorRight);
+                var a = requireNumber(leftValue);
+                var b = requireNumber(rightValue);
 
-                switch (operator)
+                switch (opType)
                 {
                     case MINUS: VNumber(a - b);
                     case MULTIPLY: VNumber(a * b);
@@ -527,10 +524,10 @@ class SXCInterpreter
                 };
 
             case EQUAL:
-                VBool(valuesEqual(operatorLeft, operatorRight));
+                VBool(valuesEqual(leftValue, rightValue));
 
             case NOT_EQUAL:
-                VBool(!valuesEqual(operatorLeft, operatorRight));
+                VBool(!valuesEqual(leftValue, rightValue));
 
             default:
                 throw "SXC: Unknown binary operator.";
