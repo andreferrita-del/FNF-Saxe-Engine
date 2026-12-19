@@ -1,3 +1,4 @@
+
 package states;
 
 using StringTools;
@@ -29,9 +30,12 @@ class FreeplayState extends FlxState
     private var infoText:FlxText;
     private var difficultyText:FlxText;
     private var helpText:FlxText;
+    private var botplayText:FlxText;
 
     private var curSelected:Int = 0;
     private var curDifficulty:Int = 0;
+
+    private var botplayEnabled:Bool = false;
 
     private var difficulties:Array<String> = ["Normal"];
 
@@ -57,6 +61,7 @@ class FreeplayState extends FlxState
         createSongList();
         createInformation();
         createHelpText();
+        createBotplayText();
 
         #if mobile
         createMobileControls();
@@ -214,7 +219,7 @@ class FreeplayState extends FlxState
             0,
             FlxG.height - 35,
             FlxG.width,
-            "UP/DOWN: SELECT    LEFT/RIGHT: DIFFICULTY    ENTER: PLAY    ESC: BACK",
+            "UP/DOWN: SELECT    LEFT/RIGHT: DIFFICULTY    Y: BOTPLAY    ENTER: PLAY    ESC: BACK",
             14
         );
 
@@ -228,12 +233,47 @@ class FreeplayState extends FlxState
         add(helpText);
     }
 
+    private function createBotplayText():Void
+    {
+        botplayText = new FlxText(
+            0,
+            FlxG.height - 75,
+            FlxG.width,
+            "",
+            22
+        );
+
+        botplayText.setFormat(
+            null,
+            22,
+            FlxColor.WHITE,
+            CENTER,
+            FlxTextBorderStyle.OUTLINE,
+            FlxColor.BLACK
+        );
+
+        add(botplayText);
+
+        updateBotplayText();
+    }
+
+    private function updateBotplayText():Void
+    {
+        botplayText.text = botplayEnabled
+            ? "BOTPLAY: ON"
+            : "BOTPLAY: OFF";
+
+        botplayText.color = botplayEnabled
+            ? FlxColor.LIME
+            : FlxColor.RED;
+    }
+
     #if mobile
     private function createMobileControls():Void
     {
         mobilePad = new FlxVirtualPad(
             FlxDPadMode.UP_DOWN,
-            FlxActionMode.A_B
+            FlxActionMode.A_B_X
         );
 
         add(mobilePad);
@@ -365,6 +405,12 @@ class FreeplayState extends FlxState
         difficultyText.text = "< " + difficulties[curDifficulty] + " >";
     }
 
+    private function toggleBotplay():Void
+    {
+        botplayEnabled = !botplayEnabled;
+        updateBotplayText();
+    }
+
     private function selectSong():Void
     {
         if (songs.length == 0)
@@ -375,10 +421,12 @@ class FreeplayState extends FlxState
         trace("Song: " + song.songName);
         trace("Week: " + song.weekName);
         trace("Difficulty: " + difficulties[curDifficulty]);
+        trace("Botplay: " + botplayEnabled);
 
-        FlxG.switchState(
-            () -> new PlayState(song.songName)
-        );
+        var playState = new PlayState(song.songName);
+        playState.cpuControlled = botplayEnabled;
+
+        FlxG.switchState(() -> playState);
     }
 
     private function goBack():Void
@@ -409,24 +457,26 @@ class FreeplayState extends FlxState
         var accept = FlxG.keys.justPressed.ENTER;
         var back = FlxG.keys.justPressed.ESCAPE;
 
+        var toggle = FlxG.keys.justPressed.Y;
+
         #if mobile
         var padUp:Bool = mobilePad.buttonUp.pressed;
         var padDown:Bool = mobilePad.buttonDown.pressed;
 
-        var padAccept:Bool = mobilePad.buttonA.pressed;
-        var padBack:Bool = mobilePad.buttonB.pressed;
+        var padAccept:Bool = mobilePad.buttonA.justPressed;
+        var padBack:Bool = mobilePad.buttonB.justPressed;
+        var padToggle:Bool = mobilePad.buttonX.justPressed;
 
         up = up || (padUp && !lastUp);
         down = down || (padDown && !lastDown);
 
-        accept = accept || (padAccept && !lastAccept);
-        back = back || (padBack && !lastBack);
+        accept = accept || padAccept;
+        back = back || padBack;
+
+        toggle = toggle || padToggle;
 
         lastUp = padUp;
         lastDown = padDown;
-
-        lastAccept = padAccept;
-        lastBack = padBack;
         #end
 
         if (up)
@@ -443,6 +493,9 @@ class FreeplayState extends FlxState
 
         if (FlxG.mouse.wheel != 0)
             changeSelection(-FlxG.mouse.wheel);
+
+        if (toggle)
+            toggleBotplay();
 
         if (accept)
             selectSong();
