@@ -2,6 +2,7 @@
 package scripting;
 
 import haxe.io.Path;
+import opengl.util.Assets;
 import states.PlayState;
 
 #if sys
@@ -47,127 +48,129 @@ class SXCManager
         }
     }
 
-    public function executeFile(path:String):Bool
+    
+public function executeFile(path:String):Bool
+{
+    try
     {
+        var source:String = null;
+
+        // First try packaged OpenFL assets.
+        if (Assets.exists(path))
+        {
+            source = Assets.getText(path);
+        }
+
+        // Then try the regular filesystem.
         #if sys
-        if (!FileSystem.exists(path))
+        else if (FileSystem.exists(path) && !FileSystem.isDirectory(path))
         {
-            lastError = "SXC: File not found: " + path;
-            trace(lastError);
-            return false;
+            source = File.getContent(path);
         }
-
-        if (Path.extension(path).toLowerCase() != "sxc")
-        {
-            lastError = "SXC: Invalid script extension.";
-            trace(lastError);
-            return false;
-        }
-
-        try
-        {
-            var success = executeString(File.getContent(path));
-
-            if (success && loadedScripts.indexOf(path) == -1)
-                loadedScripts.push(path);
-
-            return success;
-        }
-        catch (error:Dynamic)
-        {
-            lastError = Std.string(error);
-            trace("SXC File Error: " + lastError);
-            return false;
-        }
-        #else
-        lastError = "SXC: File loading requires a sys target.";
-        return false;
         #end
+
+        if (source == null)
+        {
+            trace("SXC: Script not found: " + path);
+            return false;
+        }
+
+        executeString(source);
+        loadedScripts.push(path);
+
+        trace("SXC: Loaded " + path);
+        return true;
+    }
+    catch (e:Dynamic)
+    {
+        lastError = Std.string(e);
+        trace("SXC File Error [" + path + "]: " + lastError);
+        return false;
+    }
+}
+
+public function executeDirectory(directory:String):Int
+{
+    var scripts:Array<String> = [];
+
+    var normalized:String = directory;
+    if (!StringTools.endsWith(normalized, "/"))
+        normalized += "/";
+
+    // Search scripts included in the compiled assets.
+    try
+    {
+        for (assetPath in Assets.list())
+        {
+            if (!StringTools.startsWith(assetPath, normalized))
+                continue;
+
+            var relative:String = assetPath.substr(normalized.length);
+
+            // Only direct children of this directory.
+            if (relative.indexOf("/") >= 0)
+                continue;
+
+            if (StringTools.endsWith(relative.toLowerCase(), ".sxc"))
+                scripts.push(assetPath);
+        }
+    }
+    catch (e:Dynamic)
+    {
+        trace("SXC: Could not list packaged assets.");
     }
 
-    public function executeDirectory(directory:String):Int
+    // Search loose files on desktop or accessible filesystem.
+    #if sys
+    if (FileSystem.exists(directory) && FileSystem.isDirectory(directory))
     {
-        #if sys
-        if (!FileSystem.exists(directory))
-        {
-            trace("SXC: Script directory not found: " + directory);
-            return 0;
-        }
-
-        if (!FileSystem.isDirectory(directory))
-        {
-            trace("SXC: Path is not a directory: " + directory);
-            return 0;
-        }
-
-        var files:Array<String> = [];
-
         for (file in FileSystem.readDirectory(directory))
         {
-            var fullPath = Path.join([directory, file]);
+            var fullPath = normalized + file;
 
-            if (!FileSystem.isDirectory(fullPath)
-                && Path.extension(file).toLowerCase() == "sxc")
-            {
-                files.push(fullPath);
-            }
+            if (FileSystem.isDirectory(fullPath))
+                continue;
+
+            if (!StringTools.endsWith(file.toLowerCase(), ".sxc"))
+                continue;
+
+            if (scripts.indexOf(fullPath) == -1)
+                scripts.push(fullPath);
         }
-
-        // Execute scripts in alphabetical order.
-        files.sort(function(a:String, b:String):Int
-        {
-            var nameA = Path.withoutDirectory(a).toLowerCase();
-            var nameB = Path.withoutDirectory(b).toLowerCase();
-
-            return Reflect.compare(nameA, nameB);
-        });
-
-        var successCount:Int = 0;
-
-        trace("SXC: Found " + files.length + " scripts in " + directory);
-
-        for (file in files)
-        {
-            trace("SXC: Loading " + Path.withoutDirectory(file));
-
-            if (executeFile(file))
-            {
-                successCount++;
-            }
-            else
-            {
-                trace("SXC: Failed to load " + file);
-            }
-        }
-
-        trace(
-            "SXC: Loaded " + successCount +
-            " of " + files.length + " scripts."
-        );
-
-        return successCount;
-        #else
-        lastError = "SXC: Directory loading requires a sys target.";
-        return 0;
-        #end
     }
+    #end
 
-    public function executeSongScripts(songName:String):Int
+    scripts.sort(function(a:String, b:String):Int
     {
-        if (songName == null || songName.length == 0)
-        {
-            lastError = "SXC: Invalid song name.";
-            return 0;
-        }
+        return Reflect.compare(
+            Path.withoutDirectory(a).toLowerCase(),
+            Path.withoutDirectory(b).toLowerCase()
+        );
+    });
 
-        var folderName = Song.formatToSongPath(songName);
+    var loaded:Int = 0;
 
-        var directory = "assets/data/scripts/" + folderName;
-
-        trace("SXC: Loading song scripts for " + songName);
-
-        return executeDirectory(directory);
+    for (script in scripts)
+    {
+        if (executeFile(script))
+            loaded++;
     }
+
+    trace("SXC: " + loaded + " scripts loaded from " + directory);
+
+    return loaded;
+}
+
+public function executeSongScripts(songName:String):Int
+{
+    if (songName == null || songName.length == 0)
+        return 0;
+
+    var folderName:String = Song.formatToSongPath(songName);
+    var directory:String = "assets/data/scripts/" + folderName;
+
+    return executeDirectory(directory);
+}
 
     public function call(
     name:String,
