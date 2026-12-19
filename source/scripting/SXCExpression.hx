@@ -13,19 +13,19 @@ enum SXCExpression
     Assign(name:String, value:SXCExpression);
 
     // Unary operations: -value, !condition
-    Unary(operator:SXCToken, right:SXCExpression);
+    Unary(op:SXCToken, right:SXCExpression);
 
     // Binary operations: a + b, a > b
     Binary(
         left:SXCExpression,
-        operator:SXCToken,
+        op:SXCToken,
         right:SXCExpression
     );
 
     // Logical operations: a && b, a || b
     Logical(
         left:SXCExpression,
-        operator:SXCToken,
+        op:SXCToken,
         right:SXCExpression
     );
 
