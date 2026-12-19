@@ -430,7 +430,7 @@ class SXCLexer
     private function peek():String
     {
         if (isAtEnd())
-            return "\0";
+            return "\x00";
 
         return source.charAt(current);
     }
