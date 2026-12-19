@@ -290,7 +290,7 @@ trace("Saxe: Loaded Stage: " + stageName);
     add(healthBar);
 }
 
-    function createHealthIcons():Void
+    /*function createHealthIcons():Void
 {
     iconP1 = new FlxSprite();
     iconP2 = new FlxSprite();
@@ -327,7 +327,7 @@ trace("Saxe: Loaded Stage: " + stageName);
 
     add(iconP1);
     add(iconP2);
-}
+}*/
 
 /*function loadHealthIcon(
     icon:FlxSprite,
@@ -380,7 +380,7 @@ trace("Saxe: Loaded Stage: " + stageName);
         iconP2Character = character;
 }*/
 
-function loadHealthIcon(
+/*function loadHealthIcon(
     icon:FlxSprite,
     character:String,
     isPlayer:Bool
@@ -456,9 +456,9 @@ public function changeHealthIcon(
         iconP2.setGraphicSize(75, 75);
         iconP2.updateHitbox();
     }
-}
+}*/
 
-    function beatHit():Void
+   /* function beatHit():Void
 {
     if (iconP1 != null)
     {
@@ -499,9 +499,9 @@ public function changeHealthIcon(
             {ease: FlxEase.quadOut}
         );
     }
-}
+}*/
 
-function updateHealthIcons():Void
+/*function updateHealthIcons():Void
 {
     if (healthBar == null || iconP1 == null || iconP2 == null)
         return;
@@ -519,7 +519,7 @@ function updateHealthIcons():Void
     iconP1.updateHitbox();
     iconP2.updateHitbox();
 
-    var iconOffset:Int = 26;
+    var iconOffset:Int = 26;*/
 
     var healthPercent:Float = FlxMath.remapToRange(
         healthBar.percent,
@@ -529,7 +529,7 @@ function updateHealthIcons():Void
         0
     ) * 0.01;
 
-    iconP1.x = healthBar.x +
+ /*   iconP1.x = healthBar.x +
         (healthBar.width * healthPercent) - iconOffset;
 
     iconP2.x = healthBar.x +
@@ -549,7 +549,7 @@ function updateHealthIcons():Void
     {
         iconP2.animation.curAnim.curFrame =
             healthBar.percent > 80 ? 1 : 0;
-    }
+    }*/
 }
 
 
@@ -933,7 +933,6 @@ public function updateCameraFollow(elapsed:Float):Void
         songTxt.cameras = [camHUD];
 
         createHealthBar();
-createHealthIcons();
 
         #if mobile
 createMobileArrows();
@@ -1356,7 +1355,7 @@ function updateCharactersBeat():Void
     healthTxt.text =
         "Health: " + Math.round(health * 50) + "%";
 
-    updateHealthIcons();
+    //updateHealthIcons();
 }
 
     function checkGameOver():Void
