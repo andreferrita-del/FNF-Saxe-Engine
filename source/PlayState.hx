@@ -49,15 +49,15 @@ class PlayState extends FlxState
     public var songSpeed:Float = 1;
     public var spawnTime:Float = 2000;
 
-    // Countdown system
-public var countdownTimer:FlxTimer;
+    // Countdown system (not inclused broooo)
+/*public var countdownTimer:FlxTimer;
 public var countdownText:FlxText;
 
 public var countdownStep:Int = 0;
 public var countdownActive:Bool = false;
 
 public var countdownEnabled:Bool = true;
-public var countdownInterval:Float = 0.7;
+public var countdownInterval:Float = 0.7;*/
 
     public var health:Float = 1;
     public var combo:Int = 0;
@@ -130,7 +130,14 @@ public var iconP2:FlxSprite;
 
 private var iconP1BaseScale:Float = 1;
 private var iconP2BaseScale:Float = 1;
+// Countdown system
+public var countdownTimer:FlxTimer;
+public var countdownSprite:FlxSprite;
 
+public var countdownStep:Int = 0;
+public var countdownActive:Bool = false;
+public var countdownEnabled:Bool = true;
+public var countdownInterval:Float = 0.7;
     #if mobile
 var mobileButtons:Array<FlxButton> = [];
 
@@ -153,7 +160,7 @@ var mobileColors:Array<FlxColor> = [
     ];
 
     public var background:FlxSprite;
-
+    
     var laneKeys:Array<FlxKey> = [
         FlxKey.LEFT,
         FlxKey.DOWN,
@@ -193,15 +200,6 @@ var mobileColors:Array<FlxColor> = [
 
         songSpeed = SONG.speed;
 
-        // 
-background = new FlxSprite();
-background.makeGraphic(
-    FlxG.width,
-    FlxG.height,
-    FlxColor.fromRGB(25, 25, 35)
-);
-add(background);
-
 var stageName:String = SONG.stage;
 
 if (stageName == null || stageName.length == 0)
@@ -238,21 +236,173 @@ trace("Saxe: Loaded Stage: " + stageName);
         sxc.executeSongScripts(SONG.song);
         sxc.call("onCreate");
 
-        startedCountdown = true;
-        generatedMusic = true;
+        startedCountdown = false;
+generatedMusic = false;
 
-        var musicPath = "assets/data/songs/" +
-            Song.formatToSongPath(SONG.song) + ".ogg";
-
-        try
-        {
-            FlxG.sound.playMusic(musicPath, 1, false);
-        }
-        catch (e:Dynamic)
-        {
-            trace("Saxe: " + musicPath + "  Bruh, Not Loaded (bimbimbambam)");
-        }
+startCountdown();
     }
+
+    function startCountdown():Void
+{
+    if (countdownActive || startedCountdown)
+        return;
+
+    if (!countdownEnabled)
+    {
+        finishCountdown();
+        return;
+    }
+
+    countdownActive = true;
+    countdownStep = 0;
+
+    startedCountdown = false;
+    generatedMusic = false;
+
+    countdownInterval = 60 / SONG.bpm;
+
+    if (countdownInterval <= 0)
+        countdownInterval = 0.7;
+
+    countdownTimer = new FlxTimer();
+
+    showCountdownImage("ready");
+    playCountdownSound("intro3");
+
+    countdownTimer.start(
+        countdownInterval,
+        function(timer:FlxTimer)
+        {
+            countdownStep++;
+
+            switch (countdownStep)
+            {
+                case 1:
+                    showCountdownImage("set");
+                    playCountdownSound("intro2");
+
+                case 2:
+                    showCountdownImage("go");
+                    playCountdownSound("intro1");
+
+                case 3:
+                    playCountdownSound("introGo");
+                    finishCountdown();
+            }
+        },
+        3
+    );
+}
+
+function showCountdownImage(name:String):Void
+{
+    if (countdownSprite != null)
+    {
+        FlxTween.cancelTweensOf(countdownSprite);
+        FlxTween.cancelTweensOf(countdownSprite.scale);
+
+        remove(countdownSprite, true);
+        countdownSprite.destroy();
+        countdownSprite = null;
+    }
+
+    var path:String = "assets/images/play/" + name + ".png";
+
+    if (!Assets.exists(path))
+    {
+        trace("Saxe Countdown: Image not found: " + path);
+        return;
+    }
+
+    countdownSprite = new FlxSprite();
+
+    countdownSprite.loadGraphic(Assets.getBitmapData(path));
+    countdownSprite.updateHitbox();
+
+    countdownSprite.screenCenter();
+    countdownSprite.scrollFactor.set(0, 0);
+    countdownSprite.cameras = [camHUD];
+
+    countdownSprite.alpha = 0;
+    countdownSprite.scale.set(1.3, 1.3);
+
+    add(countdownSprite);
+
+    FlxTween.tween(
+        countdownSprite,
+        {alpha: 1},
+        0.15,
+        {ease: FlxEase.quadOut}
+    );
+
+    FlxTween.tween(
+        countdownSprite.scale,
+        {x: 1, y: 1},
+        0.25,
+        {ease: FlxEase.backOut}
+    );
+}
+
+function playCountdownSound(name:String):Void
+{
+    var path:String = "assets/sound/intro/" + name + ".ogg";
+
+    if (!Assets.exists(path))
+    {
+        trace("Saxe Countdown: Sound not found: " + path);
+        return;
+    }
+
+    try
+    {
+        FlxG.sound.play(path);
+    }
+    catch (e:Dynamic)
+    {
+        trace("Saxe Countdown sound error: " + e);
+    }
+}
+
+function finishCountdown():Void
+{
+    countdownActive = false;
+
+    if (countdownTimer != null)
+    {
+        countdownTimer.cancel();
+        countdownTimer = null;
+    }
+
+    if (countdownSprite != null)
+    {
+        FlxTween.cancelTweensOf(countdownSprite);
+        FlxTween.cancelTweensOf(countdownSprite.scale);
+
+        remove(countdownSprite, true);
+        countdownSprite.destroy();
+        countdownSprite = null;
+    }
+
+    Conductor.songPosition = 0;
+    Conductor.lastSongPos = 0;
+
+    startedCountdown = true;
+    generatedMusic = true;
+
+    var musicPath:String =
+        "assets/data/songs/" +
+        Song.formatToSongPath(SONG.song) + ".ogg";
+
+    try
+    {
+        FlxG.sound.playMusic(musicPath, 1, false);
+    }
+    catch (e:Dynamic)
+    {
+        trace("Saxe: Could not load song: " + musicPath);
+        trace(e);
+    }
+}
 
     function cameraBeat():Void
 {
@@ -1295,9 +1445,6 @@ function updateCharactersBeat():Void
     if (Conductor.stepCrochet <= 0)
         return;
 
-    if (sxc != null)
-    sxc.call("onBeatHit");
-
     var beatLength = Conductor.stepCrochet * 4;
 
     curBeat = Std.int(
@@ -1308,47 +1455,37 @@ function updateCharactersBeat():Void
         return;
 
     lastBeat = curBeat;
+
+    if (sxc != null && startedCountdown)
+        sxc.call("onBeatHit");
+
     cameraBeat();
-    
+
     #if EROTJENAKAISBDEKRVEISMAUAGDODBSOSSOSBODDM
     beatHit();
     #end
 
-    if (gf != null)
-    {
-        if (
-            gf.animation.curAnim == null ||
-            !StringTools.startsWith(gf.animation.curAnim.name, "sing")
-        )
-        {
-            gf.dance();
-        }
-    }
+    if (
+        gf != null &&
+        (gf.animation.curAnim == null ||
+        !StringTools.startsWith(gf.animation.curAnim.name, "sing"))
+    )
+        gf.dance();
 
-    if (dad != null)
-    {
-        if (
-            dad.animation.curAnim == null ||
-            !StringTools.startsWith(dad.animation.curAnim.name, "sing")
-        )
-        {
-            dad.dance();
-        }
-    }
+    if (
+        dad != null &&
+        (dad.animation.curAnim == null ||
+        !StringTools.startsWith(dad.animation.curAnim.name, "sing"))
+    )
+        dad.dance();
 
-    if (boyfriend != null)
-    {
-        
-        if (
-            boyfriend.animation.curAnim == null ||
-            !StringTools.startsWith(boyfriend.animation.curAnim.name, "sing")
-        )
-        {
-            boyfriend.dance();
-        }
-    }
+    if (
+        boyfriend != null &&
+        (boyfriend.animation.curAnim == null ||
+        !StringTools.startsWith(boyfriend.animation.curAnim.name, "sing"))
+    )
+        boyfriend.dance();
 }
-
     function noteMiss(note:Note):Void
     {
         if (note.wasGoodHit)
@@ -1434,60 +1571,79 @@ function updateCharactersBeat():Void
 }
 
     override public function update(elapsed:Float):Void
+{
+    if (
+        FlxG.sound.music != null
+        && generatedMusic
+        && !endingSong
+    )
     {
-        if (
-            FlxG.sound.music != null
-            && generatedMusic
-            && !endingSong
-        )
-        {
-            Conductor.lastSongPos = Conductor.songPosition;
-            Conductor.songPosition = FlxG.sound.music.time;
-        }
-
-        updateBPM();
-
-        super.update(elapsed);
-
-        if (sxc != null)
-            sxc.call("onUpdate", [SXCValue.VNumber(elapsed)]);
-
-        updateCameraBeat(elapsed);
-
-        updateCameraFollow(elapsed);
-
-        updateCharactersBeat();
-        
-        updateSXCStep();
-        
-        updateBoyfriendDance(elapsed);
-
-        if (FlxG.keys.justPressed.ESCAPE)
-        {
-            FlxG.sound.music.stop();
-            FlxG.switchState(() -> new MainMenuState());
-            return;
-        }
-
-        if (endingSong)
-            return;
-
-        spawnNotes();
-        updateNotePositions();
-        updateInputs();
-        #if mobile
-updateMobileArrows();
-#end
-        updateOpponentNotes();
-        updateMisses();
-        updateHUD();
-        checkGameOver();
-        checkSongEnd();
+        Conductor.lastSongPos = Conductor.songPosition;
+        Conductor.songPosition = FlxG.sound.music.time;
     }
+
+    updateBPM();
+
+    super.update(elapsed);
+
+    // ESC can cancel the countdown.
+    if (FlxG.keys.justPressed.ESCAPE)
+    {
+        if (FlxG.sound.music != null)
+            FlxG.sound.music.stop();
+
+        if (countdownTimer != null)
+        {
+            countdownTimer.cancel();
+            countdownTimer = null;
+        }
+
+        FlxG.switchState(() -> new MainMenuState());
+        return;
+    }
+
+    // Wait until the countdown finishes.
+    if (countdownActive)
+    {
+        updateCameraFollow(elapsed);
+        return;
+    }
+
+    if (sxc != null)
+        sxc.call("onUpdate", [SXCValue.VNumber(elapsed)]);
+
+    updateCameraBeat(elapsed);
+    updateCameraFollow(elapsed);
+
+    updateCharactersBeat();
+    updateSXCStep();
+    updateBoyfriendDance(elapsed);
+
+    if (endingSong)
+        return;
+
+    spawnNotes();
+    updateNotePositions();
+    updateInputs();
+
+    #if mobile
+    updateMobileArrows();
+    #end
+
+    updateOpponentNotes();
+    updateMisses();
+    updateHUD();
+    checkGameOver();
+    checkSongEnd();
+}
 
     function updateSXCStep():Void
 {
-    if (sxc == null || Conductor.stepCrochet <= 0)
+    if (
+        sxc == null ||
+        !startedCountdown ||
+        Conductor.stepCrochet <= 0
+    )
         return;
 
     var currentStep:Int = Std.int(
@@ -1538,6 +1694,21 @@ if (camFollowPos != null)
     camOther = null;
 
     sxc = null;
+
+       if (countdownTimer != null)
+{
+    countdownTimer.cancel();
+    countdownTimer = null;
+}
+
+if (countdownSprite != null)
+{
+    FlxTween.cancelTweensOf(countdownSprite);
+    FlxTween.cancelTweensOf(countdownSprite.scale);
+
+    countdownSprite.destroy();
+    countdownSprite = null;
+}
 
     super.destroy();
    }
