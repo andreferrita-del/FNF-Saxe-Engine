@@ -13,27 +13,28 @@ class SXCInterpreter
         registerBuiltins();
     }
 
-    
-public function callGlobal(name:String, args:Array<SXCValue> = null):SXCValue
-{
-    if (args == null)
-        args = [];
-
-    var value = environment.get(name);
-
-    return switch (value)
+    public function callGlobal(
+        name:String,
+        args:Array<SXCValue> = null
+    ):SXCValue
     {
-        case VFunction(fn):
-            callFunction(fn, args);
+        if (args == null)
+            args = [];
 
-        case VNative(native):
-            native.call(args);
+        var value = environment.get(name);
 
-        default:
-            throw 'SXC: "$name" is not callable.';
-    };
-}
+        return switch (value)
+        {
+            case VFunction(fn):
+                callFunction(fn, args);
 
+            case VNative(native):
+                native.call(args);
+
+            default:
+                throw 'SXC: "$name" is not callable.';
+        };
+    }
 
     // --------------------------------------------------
     // BUILT-IN FUNCTIONS
@@ -87,7 +88,7 @@ public function callGlobal(name:String, args:Array<SXCValue> = null):SXCValue
         {
             return switch (args[0])
             {
-                case SXCValue.VString(value):
+                case VString(value):
                     SXCValue.VNumber(value.length);
 
                 default:
@@ -301,11 +302,10 @@ public function callGlobal(name:String, args:Array<SXCValue> = null):SXCValue
     ):Void
     {
         var previous = environment;
+        environment = blockEnvironment;
 
         try
         {
-            environment = blockEnvironment;
-
             for (statement in statements)
                 execute(statement);
         }
@@ -383,23 +383,26 @@ public function callGlobal(name:String, args:Array<SXCValue> = null):SXCValue
             case Grouping(expression):
                 evaluate(expression);
 
-            case Unary(operator, right):
+            // Corrected: operator -> op
+            case Unary(op, right):
                 evaluateUnary(
-                    operator.type,
+                    op.type,
                     evaluate(right)
                 );
 
-            case Binary(left, operator, right):
+            // Corrected: operator -> op
+            case Binary(left, op, right):
                 evaluateBinary(
                     evaluate(left),
-                    operator.type,
+                    op.type,
                     evaluate(right)
                 );
 
-            case Logical(left, operator, right):
+            // Corrected: operator -> op
+            case Logical(left, op, right):
                 var leftValue = evaluate(left);
 
-                if (operator.type == SXCTokenType.OR)
+                if (op.type == SXCTokenType.OR)
                 {
                     if (isTruthy(leftValue))
                         leftValue;
@@ -423,8 +426,8 @@ public function callGlobal(name:String, args:Array<SXCValue> = null):SXCValue
 
                 switch (functionValue)
                 {
-                    case VFunction(function):
-                        callFunction(function, values);
+                    case VFunction(fn):
+                        callFunction(fn, values);
 
                     case VNative(native):
                         native.call(values);
@@ -466,15 +469,15 @@ public function callGlobal(name:String, args:Array<SXCValue> = null):SXCValue
     }
 
     private function evaluateBinary(
-        left:SXCValue,
+        operatorLeft:SXCValue,
         operator:SXCTokenType,
-        right:SXCValue
+        operatorRight:SXCValue
     ):SXCValue
     {
         return switch (operator)
         {
             case PLUS:
-                switch ([left, right])
+                switch ([operatorLeft, operatorRight])
                 {
                     case [VNumber(a), VNumber(b)]:
                         VNumber(a + b);
@@ -495,8 +498,8 @@ public function callGlobal(name:String, args:Array<SXCValue> = null):SXCValue
             case MINUS, MULTIPLY, DIVIDE, MODULO,
                  GREATER, GREATER_EQUAL, LESS, LESS_EQUAL:
 
-                var a = requireNumber(left);
-                var b = requireNumber(right);
+                var a = requireNumber(operatorLeft);
+                var b = requireNumber(operatorRight);
 
                 switch (operator)
                 {
@@ -524,10 +527,10 @@ public function callGlobal(name:String, args:Array<SXCValue> = null):SXCValue
                 };
 
             case EQUAL:
-                VBool(valuesEqual(left, right));
+                VBool(valuesEqual(operatorLeft, operatorRight));
 
             case NOT_EQUAL:
-                VBool(!valuesEqual(left, right));
+                VBool(!valuesEqual(operatorLeft, operatorRight));
 
             default:
                 throw "SXC: Unknown binary operator.";
@@ -611,8 +614,8 @@ public function callGlobal(name:String, args:Array<SXCValue> = null):SXCValue
             case VBool(boolean):
                 boolean ? "true" : "false";
 
-            case VFunction(function):
-                '<function ${function.name}>';
+            case VFunction(fn):
+                '<function ${fn.name}>';
 
             case VNative(native):
                 '<native ${native.name}>';
