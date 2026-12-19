@@ -4,7 +4,7 @@
     "scale": 1,
     "flipX": true,
     "antialiasing": true,
-    "position": [-190, 430],
+    "position": [0, 0],
     "cameraPosition": [0, 0],
     "animations": [
         {
