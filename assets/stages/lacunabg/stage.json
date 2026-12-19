@@ -1,0 +1,45 @@
+
+{
+    "name": "lacunabg",
+    "cameraZoom": 0.3,
+    "background": "",
+
+    "objects": [
+        {
+            "name": "lacunabg",
+            "image": "lacunabg",
+            "x": -2400,
+            "y": -1000,
+            "scrollX": 0.5,
+            "scrollY": 0.5,
+            "scale": 4.0,
+            "antialiasing": true,
+
+            "shaders": [
+                {
+                    "name": "GlitchShader",
+                    "values": {
+                        "uSpeed": 3.0,
+                        "uFrequency": 5.0,
+                        "uWaveAmplitude": 0.1
+                    }
+                }
+            ]
+        }
+    ],
+
+    "boyfriend": {
+        "x": -100,
+        "y": 300
+    },
+
+    "girlfriend": {
+        "x": -3000,
+        "y": 3000
+    },
+
+    "opponent": {
+        "x": -500,
+        "y": 100
+    }
+}
