@@ -147,6 +147,26 @@ class SXCParser
         return statements;
     }
 
+    
+private function returnStatement():SXCStatement
+{
+    var value:SXCExpression = null;
+
+    if (!check(SEMICOLON))
+        value = expression();
+
+    consume(
+        SEMICOLON,
+        "Expected ';' after return."
+    );
+
+    if (value == null)
+        value = Literal(SXCValue.VNull);
+
+    return Return(value);
+}
+
+
     private function expressionStatement():SXCStatement
     {
         var expr = expression();
