@@ -37,6 +37,18 @@ class PlayState extends FlxState
     public var lastBeat:Int = -1;
 
     public var unspawnIndex:Int = 0;
+    
+    private var chartNoteIndex:Int = 0;
+    
+    private var activeSustains:Array<{
+    var head:Note;
+    var previous:Note;
+    var nextTime:Float;
+    var endTime:Float;
+    var lane:Int;
+    var mustPress:Bool;
+    var noteType:String;
+}> = [];
 
     public static var STRUM_X:Float = 42;
     public static var STRUM_X_MIDDLESCROLL:Float = -278;
@@ -1003,83 +1015,81 @@ public function updateCameraFollow(elapsed:Float):Void
     FlxG.camera = camGame;
   }
 
-    function generateSong():Void
+    
+function generateSong():Void
+{
+    chartNoteIndex = 0;
+    unspawnIndex = 0;
+
+    unspawnNotes = [];
+    activeSustains = [];
+
+    if (SONG.notes == null)
+        return;
+
+    trace(
+        "Saxe: Chart prepared with " +
+        SONG.notes.length +
+        " chart notes."
+    );
+}
+
+                    
+function spawnSustainNotes(limit:Float):Void
+{
+    if (Conductor.stepCrochet <= 0)
+        return;
+
+    var i = activeSustains.length - 1;
+
+    while (i >= 0)
     {
-        unspawnNotes = [];
-        unspawnIndex = 0;
+        var sustainData = activeSustains[i];
 
-        for (chartNote in SONG.notes)
+        while (
+            sustainData.nextTime <= sustainData.endTime
+            && sustainData.nextTime < limit
+        )
         {
-            var previous:Note = null;
-
-            var head = new Note(
-                chartNote.time,
-                chartNote.lane,
-                null,
-                false,
-                chartNote.mustPress
+            var sustain = new Note(
+                sustainData.nextTime,
+                sustainData.lane,
+                sustainData.previous,
+                true,
+                sustainData.mustPress
             );
 
-            head.noteType = chartNote.type;
-            head.sustainLength = chartNote.sustain;
+            sustain.noteType = sustainData.noteType;
+            sustain.parent = sustainData.head;
 
             var receptor = getReceptor(
-                chartNote.mustPress,
-                chartNote.lane
+                sustainData.mustPress,
+                sustainData.lane
             );
 
             if (receptor != null)
             {
-                head.x = receptor.x +
-                    (receptor.width - head.width) / 2;
+                sustain.x = receptor.x +
+                    (receptor.width - sustain.width) / 2;
             }
 
-            unspawnNotes.push(head);
-            previous = head;
+            sustain.cameras = [camHUD];
 
-            if (chartNote.sustain > 0)
-            {
-                var sustainTime = chartNote.time +
-                    Conductor.stepCrochet;
+            sustainData.head.tail.push(sustain);
+            notes.add(sustain);
 
-                var endTime = chartNote.time +
-                    chartNote.sustain;
+            sustainData.previous = sustain;
 
-                while (sustainTime <= endTime)
-                {
-                    var sustain = new Note(
-                        sustainTime,
-                        chartNote.lane,
-                        previous,
-                        true,
-                        chartNote.mustPress
-                    );
-
-                    sustain.noteType = chartNote.type;
-                    sustain.parent = head;
-
-                    if (receptor != null)
-                    {
-                        sustain.x = receptor.x +
-                            (receptor.width - sustain.width) / 2;
-                    }
-
-                    head.tail.push(sustain);
-                    unspawnNotes.push(sustain);
-
-                    previous = sustain;
-                    sustainTime += Conductor.stepCrochet;
-                }
-            }
+            sustainData.nextTime += Conductor.stepCrochet;
         }
 
-        unspawnNotes.sort(function(a, b)
-        {
-            if (a.strumTime < b.strumTime) return -1;
-            if (a.strumTime > b.strumTime) return 1;
-            return 0;
-        });
+        if (sustainData.nextTime > sustainData.endTime)
+            activeSustains.splice(i, 1);
+
+        i--;
     }
+}
+
 
     function createHUD():Void
     {
@@ -1155,35 +1165,70 @@ createMobileArrows();
         return group.members[lane];
     }
 
-    function spawnNotes():Void
+    
+function spawnNotes():Void
 {
-    var currentTime = Conductor.songPosition;
-    var limit = currentTime + spawnTime;
-    var total = unspawnNotes.length;
+    if (SONG == null || SONG.notes == null)
+        return;
 
-    while (unspawnIndex < total)
+    var limit = Conductor.songPosition + spawnTime;
+    var total = SONG.notes.length;
+
+    while (chartNoteIndex < total)
     {
-        var note = unspawnNotes[unspawnIndex];
+        var chartNote = SONG.notes[chartNoteIndex];
 
-        if (note == null)
-        {
-            unspawnIndex++;
-            continue;
-        }
-
-        if (note.strumTime >= limit)
+        if (chartNote.time >= limit)
             break;
 
-        unspawnIndex++;
+        chartNoteIndex++;
 
-        if (!note.exists)
-            continue;
+        var head = new Note(
+            chartNote.time,
+            chartNote.lane,
+            null,
+            false,
+            chartNote.mustPress
+        );
 
-        note.spawned = true;
-        note.cameras = [camHUD];
-        notes.add(note);
+        head.noteType = chartNote.type;
+        head.sustainLength = chartNote.sustain;
+
+        var receptor = getReceptor(
+            chartNote.mustPress,
+            chartNote.lane
+        );
+
+        if (receptor != null)
+        {
+            head.x = receptor.x +
+                (receptor.width - head.width) / 2;
+        }
+
+        head.cameras = [camHUD];
+
+        notes.add(head);
+
+        if (
+            chartNote.sustain > 0
+            && Conductor.stepCrochet > 0
+        )
+        {
+            activeSustains.push({
+                head: head,
+                previous: head,
+                nextTime: chartNote.time + Conductor.stepCrochet,
+                endTime: chartNote.time + chartNote.sustain,
+                lane: chartNote.lane,
+                mustPress: chartNote.mustPress,
+                noteType: chartNote.type
+            });
+        }
     }
+
+    spawnSustainNotes(limit);
 }
+
 
     function updateNotePositions():Void
     {
@@ -1581,6 +1626,10 @@ function updateCharactersBeat():Void
         notes.clear();
         unspawnNotes = [];
 
+        activeSustains = [];
+        chartNoteIndex = SONG.notes.length;
+        unspawnIndex = 0;
+
         FlxG.switchState(
             () -> new characters.GameOverState(
                 boyfriend.x,
@@ -1611,6 +1660,10 @@ function updateCharactersBeat():Void
 
     notes.clear();
     unspawnNotes = [];
+
+    activeSustains = [];
+    chartNoteIndex = SONG.notes.length;
+    unspawnIndex = 0;
 
     FlxG.switchState(() -> new states.FreeplayState());
 }
