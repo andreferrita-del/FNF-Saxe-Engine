@@ -521,13 +521,13 @@ public function changeHealthIcon(
 
     var iconOffset:Int = 26;*/
 
-    var healthPercent:Float = FlxMath.remapToRange(
+   /* var healthPercent:Float = FlxMath.remapToRange(
         healthBar.percent,
         0,
         100,
         100,
         0
-    ) * 0.01;
+    ) * 0.01;*/
 
  /*   iconP1.x = healthBar.x +
         (healthBar.width * healthPercent) - iconOffset;
@@ -550,7 +550,7 @@ public function changeHealthIcon(
         iconP2.animation.curAnim.curFrame =
             healthBar.percent > 80 ? 1 : 0;
     }*/
-}
+/*}*/
 
 
 #if mobile
