@@ -36,6 +36,8 @@ class PlayState extends FlxState
     public var curBeat:Int = -1;
     public var lastBeat:Int = -1;
 
+    public var unspawnIndex:Int = 0;
+
     public static var STRUM_X:Float = 42;
     public static var STRUM_X_MIDDLESCROLL:Float = -278;
 
@@ -1004,6 +1006,7 @@ public function updateCameraFollow(elapsed:Float):Void
     function generateSong():Void
     {
         unspawnNotes = [];
+        unspawnIndex:Int = 0;
 
         for (chartNote in SONG.notes)
         {
@@ -1153,23 +1156,34 @@ createMobileArrows();
     }
 
     function spawnNotes():Void
+{
+    var currentTime = Conductor.songPosition;
+    var limit = currentTime + spawnTime;
+    var total = unspawnNotes.length;
+
+    while (unspawnIndex < total)
     {
-        while (
-            unspawnNotes.length > 0
-            && unspawnNotes[0].strumTime -
-                Conductor.songPosition < spawnTime
-        )
+        var note = unspawnNotes[unspawnIndex];
+
+        if (note == null)
         {
-            var note = unspawnNotes.shift();
-
-            if (note == null)
-                continue;
-
-            note.spawned = true;
-            notes.add(note);
-            note.cameras = [camHUD];
+            unspawnIndex++;
+            continue;
         }
+
+        if (note.strumTime >= limit)
+            break;
+
+        unspawnIndex++;
+
+        if (!note.exists)
+            continue;
+
+        note.spawned = true;
+        note.cameras = [camHUD];
+        notes.add(note);
     }
+}
 
     function updateNotePositions():Void
     {
