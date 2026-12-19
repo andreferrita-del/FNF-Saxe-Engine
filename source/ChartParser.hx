@@ -221,7 +221,7 @@ class ChartParser
         return Std.string(value);
     }
 
-    static inline function getFloat(
+    static function getFloat(
         data:Dynamic,
         key:String,
         fallback:Float
