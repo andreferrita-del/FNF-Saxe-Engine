@@ -5,6 +5,7 @@ import scripting.SXCToken.SXCTokenType;
 import scripting.SXCToken.SXCTokenType.*;
 import scripting.SXCExpression;
 import scripting.SXCStatement;
+import scripting.SXCValue;
 
 class SXCParser
 {
@@ -16,6 +17,10 @@ class SXCParser
         this.tokens = tokens;
     }
 
+    // --------------------------------------------------
+    // PARSING
+    // --------------------------------------------------
+
     public function parse():Array<SXCStatement>
     {
         var statements:Array<SXCStatement> = [];
@@ -25,6 +30,10 @@ class SXCParser
 
         return statements;
     }
+
+    // --------------------------------------------------
+    // DECLARATIONS
+    // --------------------------------------------------
 
     private function declaration():SXCStatement
     {
@@ -42,13 +51,20 @@ class SXCParser
 
     private function varDeclaration(isConstant:Bool):SXCStatement
     {
-        var name = consume(IDENTIFIER, "Expected variable name.");
+        var name = consume(
+            IDENTIFIER,
+            "Expected variable name."
+        );
+
         var initializer:SXCExpression = null;
 
         if (match([ASSIGN]))
             initializer = expression();
 
-        consume(SEMICOLON, "Expected ';' after declaration.");
+        consume(
+            SEMICOLON,
+            "Expected ';' after declaration."
+        );
 
         if (isConstant)
         {
@@ -63,9 +79,15 @@ class SXCParser
 
     private function functionDeclaration():SXCStatement
     {
-        var name = consume(IDENTIFIER, "Expected function name.");
+        var name = consume(
+            IDENTIFIER,
+            "Expected function name."
+        );
 
-        consume(LEFT_PAREN, "Expected '(' after function name.");
+        consume(
+            LEFT_PAREN,
+            "Expected '(' after function name."
+        );
 
         var parameters:Array<String> = [];
 
@@ -73,28 +95,45 @@ class SXCParser
         {
             do
             {
+                if (parameters.length >= 255)
+                    throw error(peek(), "Too many parameters.");
+
                 parameters.push(
-                    consume(IDENTIFIER, "Expected parameter name.").lexeme
+                    consume(
+                        IDENTIFIER,
+                        "Expected parameter name."
+                    ).lexeme
                 );
             }
             while (match([COMMA]));
         }
 
-        consume(RIGHT_PAREN, "Expected ')' after parameters.");
-        consume(LEFT_BRACE, "Expected '{' before function body.");
+        consume(
+            RIGHT_PAREN,
+            "Expected ')' after parameters."
+        );
+
+        consume(
+            LEFT_BRACE,
+            "Expected '{' before function body."
+        );
 
         var body = blockContents();
 
         return Function(name.lexeme, parameters, body);
     }
 
+    // --------------------------------------------------
+    // STATEMENTS
+    // --------------------------------------------------
+
     private function statement():SXCStatement
     {
         if (match([IF]))
             return ifStatement();
-        
+
         if (match([RETURN]))
-           return returnStatement();
+            return returnStatement();
 
         if (match([WHILE]))
             return whileStatement();
@@ -107,11 +146,17 @@ class SXCParser
 
     private function ifStatement():SXCStatement
     {
-        consume(LEFT_PAREN, "Expected '(' after if.");
+        consume(
+            LEFT_PAREN,
+            "Expected '(' after if."
+        );
 
         var condition = expression();
 
-        consume(RIGHT_PAREN, "Expected ')' after condition.");
+        consume(
+            RIGHT_PAREN,
+            "Expected ')' after condition."
+        );
 
         var thenBranch = statement();
         var elseBranch:SXCStatement = null;
@@ -124,11 +169,17 @@ class SXCParser
 
     private function whileStatement():SXCStatement
     {
-        consume(LEFT_PAREN, "Expected '(' after while.");
+        consume(
+            LEFT_PAREN,
+            "Expected '(' after while."
+        );
 
         var condition = expression();
 
-        consume(RIGHT_PAREN, "Expected ')' after condition.");
+        consume(
+            RIGHT_PAREN,
+            "Expected ')' after condition."
+        );
 
         var body = statement();
 
@@ -142,48 +193,59 @@ class SXCParser
         while (!check(RIGHT_BRACE) && !isAtEnd())
             statements.push(declaration());
 
-        consume(RIGHT_BRACE, "Expected '}' after block.");
+        consume(
+            RIGHT_BRACE,
+            "Expected '}' after block."
+        );
 
         return statements;
     }
 
-    
-private function returnStatement():SXCStatement
-{
-    var value:SXCExpression = null;
+    private function returnStatement():SXCStatement
+    {
+        var value:SXCExpression;
 
-    if (!check(SEMICOLON))
-        value = expression();
+        if (!check(SEMICOLON))
+            value = expression();
+        else
+            value = Literal(SXCValue.VNull);
 
-    consume(
-        SEMICOLON,
-        "Expected ';' after return."
-    );
+        consume(
+            SEMICOLON,
+            "Expected ';' after return."
+        );
 
-    if (value == null)
-        value = Literal(SXCValue.VNull);
-
-    return Return(value);
-}
-
+        return Return(value);
+    }
 
     private function expressionStatement():SXCStatement
     {
         var expr = expression();
 
-        consume(SEMICOLON, "Expected ';' after expression.");
+        consume(
+            SEMICOLON,
+            "Expected ';' after expression."
+        );
 
         return Expression(expr);
     }
+
+    // --------------------------------------------------
+    // EXPRESSIONS
+    // --------------------------------------------------
 
     private function expression():SXCExpression
     {
         return assignment();
     }
 
+    // --------------------------------------------------
+    // ASSIGNMENT
+    // --------------------------------------------------
+
     private function assignment():SXCExpression
     {
-        var expr = or();
+        var expr = logicalOr();
 
         if (match([ASSIGN]))
         {
@@ -199,42 +261,53 @@ private function returnStatement():SXCStatement
                     Set(object, name, value);
 
                 default:
-                    throw error(equals, "Invalid assignment target.");
+                    throw error(
+                        equals,
+                        "Invalid assignment target."
+                    );
             };
         }
 
         return expr;
     }
 
-    private function or():SXCExpression
+    // --------------------------------------------------
+    // LOGICAL OPERATORS
+    // --------------------------------------------------
+
+    private function logicalOr():SXCExpression
     {
-        var expr = and();
+        var expr = logicalAnd();
 
         while (match([OR]))
         {
-            var operator = previous();
-            var right = and();
+            var op = previous();
+            var right = logicalAnd();
 
-            expr = Logical(expr, operator, right);
+            expr = Logical(expr, op, right);
         }
 
         return expr;
     }
 
-    private function and():SXCExpression
+    private function logicalAnd():SXCExpression
     {
         var expr = equality();
 
         while (match([AND]))
         {
-            var operator = previous();
+            var op = previous();
             var right = equality();
 
-            expr = Logical(expr, operator, right);
+            expr = Logical(expr, op, right);
         }
 
         return expr;
     }
+
+    // --------------------------------------------------
+    // EQUALITY
+    // --------------------------------------------------
 
     private function equality():SXCExpression
     {
@@ -242,14 +315,18 @@ private function returnStatement():SXCStatement
 
         while (match([EQUAL, NOT_EQUAL]))
         {
-            var operator = previous();
+            var op = previous();
             var right = comparison();
 
-            expr = Binary(expr, operator, right);
+            expr = Binary(expr, op, right);
         }
 
         return expr;
     }
+
+    // --------------------------------------------------
+    // COMPARISON
+    // --------------------------------------------------
 
     private function comparison():SXCExpression
     {
@@ -262,14 +339,18 @@ private function returnStatement():SXCStatement
             LESS_EQUAL
         ]))
         {
-            var operator = previous();
+            var op = previous();
             var right = term();
 
-            expr = Binary(expr, operator, right);
+            expr = Binary(expr, op, right);
         }
 
         return expr;
     }
+
+    // --------------------------------------------------
+    // TERM
+    // --------------------------------------------------
 
     private function term():SXCExpression
     {
@@ -277,14 +358,18 @@ private function returnStatement():SXCStatement
 
         while (match([PLUS, MINUS]))
         {
-            var operator = previous();
+            var op = previous();
             var right = factor();
 
-            expr = Binary(expr, operator, right);
+            expr = Binary(expr, op, right);
         }
 
         return expr;
     }
+
+    // --------------------------------------------------
+    // FACTOR
+    // --------------------------------------------------
 
     private function factor():SXCExpression
     {
@@ -292,27 +377,35 @@ private function returnStatement():SXCStatement
 
         while (match([MULTIPLY, DIVIDE, MODULO]))
         {
-            var operator = previous();
+            var op = previous();
             var right = unary();
 
-            expr = Binary(expr, operator, right);
+            expr = Binary(expr, op, right);
         }
 
         return expr;
     }
 
+    // --------------------------------------------------
+    // UNARY
+    // --------------------------------------------------
+
     private function unary():SXCExpression
     {
         if (match([NOT, MINUS]))
         {
-            var operator = previous();
+            var op = previous();
             var right = unary();
 
-            return Unary(operator, right);
+            return Unary(op, right);
         }
 
         return call();
     }
+
+    // --------------------------------------------------
+    // FUNCTION CALLS AND PROPERTIES
+    // --------------------------------------------------
 
     private function call():SXCExpression
     {
@@ -342,7 +435,9 @@ private function returnStatement():SXCStatement
         return expr;
     }
 
-    private function finishCall(callee:SXCExpression):SXCExpression
+    private function finishCall(
+        callee:SXCExpression
+    ):SXCExpression
     {
         var arguments:Array<SXCExpression> = [];
 
@@ -350,26 +445,36 @@ private function returnStatement():SXCStatement
         {
             do
             {
+                if (arguments.length >= 255)
+                    throw error(peek(), "Too many arguments.");
+
                 arguments.push(expression());
             }
             while (match([COMMA]));
         }
 
-        consume(RIGHT_PAREN, "Expected ')' after arguments.");
+        consume(
+            RIGHT_PAREN,
+            "Expected ')' after arguments."
+        );
 
         return Call(callee, arguments);
     }
 
+    // --------------------------------------------------
+    // PRIMARY EXPRESSIONS
+    // --------------------------------------------------
+
     private function primary():SXCExpression
     {
         if (match([FALSE]))
-            return Literal(VBool(false));
+            return Literal(SXCValue.VBool(false));
 
         if (match([TRUE]))
-            return Literal(VBool(true));
+            return Literal(SXCValue.VBool(true));
 
         if (match([NULL]))
-            return Literal(VNull);
+            return Literal(SXCValue.VNull);
 
         if (match([NUMBER, STRING]))
             return Literal(previous().literal);
@@ -381,13 +486,23 @@ private function returnStatement():SXCStatement
         {
             var expr = expression();
 
-            consume(RIGHT_PAREN, "Expected ')' after expression.");
+            consume(
+                RIGHT_PAREN,
+                "Expected ')' after expression."
+            );
 
             return Grouping(expr);
         }
 
-        throw error(peek(), "Expected expression.");
+        throw error(
+            peek(),
+            "Expected expression."
+        );
     }
+
+    // --------------------------------------------------
+    // TOKEN HELPERS
+    // --------------------------------------------------
 
     private function match(types:Array<SXCTokenType>):Bool
     {
@@ -437,6 +552,12 @@ private function returnStatement():SXCStatement
 
     private function peek():SXCToken
     {
+        if (tokens.length == 0)
+            throw "SXC Parser Error: Empty token list.";
+
+        if (current >= tokens.length)
+            return tokens[tokens.length - 1];
+
         return tokens[current];
     }
 
