@@ -277,7 +277,7 @@ class SXCLexer
                         value += "\\";
 
                     case "0":
-                        value += "\0";
+                        value += "\x00";
 
                     default:
                         value += "\\" + escaped;
