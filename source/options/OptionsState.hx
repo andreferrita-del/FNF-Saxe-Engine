@@ -7,15 +7,15 @@ import mobile.options.MobileOptionsSubState;
 import flixel.FlxG;
 import flixel.FlxSprite;
 import flixel.FlxState;
+import flixel.FlxCamera;
 import flixel.text.FlxText;
 import flixel.util.FlxColor;
 import flixel.group.FlxGroup.FlxTypedGroup;
-import flixel.input.keyboard.FlxKey;
 
 #if mobile
-import flixel.ui.FlxVirtualPad;
-import flixel.ui.FlxVirtualPad.FlxDPadMode;
-import flixel.ui.FlxVirtualPad.FlxActionMode;
+import ui.FlxVirtualPad;
+import ui.FlxVirtualPad.FlxDPadMode;
+import ui.FlxVirtualPad.FlxActionMode;
 #end
 
 class OptionsState extends FlxState
@@ -30,12 +30,20 @@ class OptionsState extends FlxState
     ];
 
     var curSelected:Int = 0;
+
     var grpOptions:FlxTypedGroup<Alphabet>;
+
     var background:FlxSprite;
     var description:FlxText;
 
     #if mobile
     var mobilePad:FlxVirtualPad;
+    var mobileCamera:FlxCamera;
+
+    var lastUp:Bool = false;
+    var lastDown:Bool = false;
+    var lastAccept:Bool = false;
+    var lastBack:Bool = false;
     #end
 
     override public function create():Void
@@ -49,13 +57,24 @@ class OptionsState extends FlxState
         background.color = 0xFF202020;
         background.setGraphicSize(FlxG.width, FlxG.height);
         background.updateHitbox();
+
         add(background);
 
         var title = new FlxText(
-            0, 35, FlxG.width, "OPTIONS", 42
+            0,
+            35,
+            FlxG.width,
+            "OPTIONS",
+            42
         );
 
-        title.setFormat(null, 42, FlxColor.WHITE, CENTER);
+        title.setFormat(
+            null,
+            42,
+            FlxColor.WHITE,
+            CENTER
+        );
+
         add(title);
 
         grpOptions = new FlxTypedGroup<Alphabet>();
@@ -64,71 +83,93 @@ class OptionsState extends FlxState
         for (i in 0...options.length)
         {
             var item = new Alphabet(
-                0, 130 + i * 75, options[i], true
+                0,
+                130 + i * 75,
+                options[i],
+                true
             );
 
             item.isMenuItem = true;
             item.targetY = i;
+
             grpOptions.add(item);
         }
 
         description = new FlxText(
-            40, FlxG.height - 75,
-            FlxG.width - 80, "", 18
+            40,
+            FlxG.height - 75,
+            FlxG.width - 80,
+            "",
+            18
         );
 
-        description.setFormat(null, 18, FlxColor.WHITE, CENTER);
+        description.setFormat(
+            null,
+            18,
+            FlxColor.WHITE,
+            CENTER
+        );
+
         add(description);
+
+        changeSelection(0);
 
         #if mobile
         createMobileControls();
         #end
-
-        changeSelection(0);
     }
 
-    
-#if mobile
-function createMobileControls():Void
-{
-    mobilePad = new FlxVirtualPad(
-        FlxDPadMode.UP_DOWN,
-        FlxActionMode.A_B
-    );
+    #if mobile
+    function createMobileControls():Void
+    {
+        mobileCamera = new FlxCamera();
 
-    var margin:Float = 24;
+        mobileCamera.bgColor = FlxColor.TRANSPARENT;
 
-    // D-PAD: default HaxeFlixel size
-    mobilePad.dPad.scale.set(1, 1);
-    mobilePad.dPad.updateHitbox();
+        FlxG.cameras.add(mobileCamera, false);
 
-    mobilePad.dPad.x = margin;
-    mobilePad.dPad.y =
-        FlxG.height - mobilePad.dPad.height - margin;
+        FlxG.cameras.setDefaultDrawTarget(mobileCamera, false);
 
-    // BUTTON A
-    mobilePad.buttonA.scale.set(1, 1);
-    mobilePad.buttonA.updateHitbox();
+        mobilePad = new FlxVirtualPad(
+            FlxDPadMode.UP_DOWN,
+            FlxActionMode.A_B
+        );
 
-    mobilePad.buttonA.x =
-        FlxG.width - mobilePad.buttonA.width - margin;
+        var margin:Float = 24;
 
-    mobilePad.buttonA.y =
-        FlxG.height - mobilePad.buttonA.height - margin;
+        mobilePad.dPad.scale.set(1, 1);
+        mobilePad.dPad.updateHitbox();
 
-    // BUTTON B
-    mobilePad.buttonB.scale.set(1, 1);
-    mobilePad.buttonB.updateHitbox();
+        mobilePad.dPad.x = margin;
 
-    mobilePad.buttonB.x = mobilePad.buttonA.x;
+        mobilePad.dPad.y =
+            FlxG.height - mobilePad.dPad.height - margin;
 
-    mobilePad.buttonB.y =
-        mobilePad.buttonA.y - mobilePad.buttonB.height - 15;
+        mobilePad.buttonA.scale.set(1, 1);
+        mobilePad.buttonA.updateHitbox();
 
-    add(mobilePad);
-}
-#end
+        mobilePad.buttonA.x =
+            FlxG.width - mobilePad.buttonA.width - margin;
 
+        mobilePad.buttonA.y =
+            FlxG.height - mobilePad.buttonA.height - margin;
+
+        mobilePad.buttonB.scale.set(1, 1);
+        mobilePad.buttonB.updateHitbox();
+
+        mobilePad.buttonB.x = mobilePad.buttonA.x;
+
+        mobilePad.buttonB.y =
+            mobilePad.buttonA.y -
+            mobilePad.buttonB.height - 15;
+
+        mobilePad.cameras = [mobileCamera];
+
+        mobilePad.scrollFactor.set(0, 0);
+
+        add(mobilePad);
+    }
+    #end
 
     function changeSelection(change:Int):Void
     {
@@ -148,6 +189,7 @@ function createMobileControls():Void
                 continue;
 
             item.targetY = i - curSelected;
+
             item.alpha = i == curSelected ? 1 : 0.6;
         }
 
@@ -171,7 +213,9 @@ function createMobileControls():Void
                 openSubState(new ControlsSubState());
 
             case 1:
-                FlxG.switchState(() -> new NoteOffsetState());
+                FlxG.switchState(
+                    () -> new NoteOffsetState()
+                );
 
             case 2:
                 openSubState(new GraphicsSettingsSubState());
@@ -203,11 +247,23 @@ function createMobileControls():Void
             FlxG.keys.justPressed.BACKSPACE;
 
         #if mobile
-        up = up || mobilePad.buttonUp.justPressed;
-        down = down || mobilePad.buttonDown.justPressed;
+        var padUp = mobilePad.buttonUp.pressed;
+        var padDown = mobilePad.buttonDown.pressed;
 
-        accept = accept || mobilePad.buttonA.justPressed;
-        back = back || mobilePad.buttonB.justPressed;
+        var padAccept = mobilePad.buttonA.pressed;
+        var padBack = mobilePad.buttonB.pressed;
+
+        up = up || (padUp && !lastUp);
+        down = down || (padDown && !lastDown);
+
+        accept = accept || (padAccept && !lastAccept);
+        back = back || (padBack && !lastBack);
+
+        lastUp = padUp;
+        lastDown = padDown;
+
+        lastAccept = padAccept;
+        lastBack = padBack;
         #end
 
         if (up)
@@ -220,6 +276,23 @@ function createMobileControls():Void
             openSelected();
 
         if (back)
-            FlxG.switchState(() -> new MainMenuState());
+        {
+            FlxG.switchState(
+                () -> new MainMenuState()
+            );
+        }
+    }
+
+    override public function destroy():Void
+    {
+        #if mobile
+        if (mobileCamera != null)
+        {
+            FlxG.cameras.remove(mobileCamera, true);
+            mobileCamera = null;
+        }
+        #end
+
+        super.destroy();
     }
 }
