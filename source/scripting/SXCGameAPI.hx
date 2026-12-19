@@ -1,7 +1,7 @@
 
 package scripting;
 
-import states.PlayState;
+import PlayState;
 import characters.Character;
 import flixel.FlxCamera;
 import flixel.FlxSprite;
@@ -665,13 +665,13 @@ class SXCGameAPI
         register(interpreter, "printGameState", 0, 0, function(args)
         {
             trace(
-                "SXC GAME | Song: " +
-                (state.SONG == null ? "none" : state.SONG.song) +
-                " | Health: " + state.health +
-                " | Score: " + state.songScore +
-                " | Combo: " + state.combo +
-                " | Misses: " + state.songMisses
-            );
+    "SXC GAME | Song: " +
+    (PlayState.SONG == null ? "none" : PlayState.SONG.song) +
+    " | Health: " + state.health +
+    " | Score: " + state.songScore +
+    " | Combo: " + state.combo +
+    " | Misses: " + state.songMisses
+);
 
             return SXCValue.VNull;
         });
