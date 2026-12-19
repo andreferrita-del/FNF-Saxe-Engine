@@ -102,7 +102,7 @@ public var defaultHudZoom:Float = 1;
 
     public var stageManager:StageManager;
 
-    public var cpuControlled:Bool = false;
+    public var cpuControlled:Bool = true;
     public var practiceMode:Bool = false;
 
     public var generatedMusic:Bool = false;
