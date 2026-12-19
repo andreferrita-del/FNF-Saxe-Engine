@@ -2,6 +2,7 @@
 package scripting;
 
 import haxe.io.Path;
+import states.PlayState;
 
 #if sys
 import sys.FileSystem;
@@ -11,13 +12,17 @@ import sys.io.File;
 class SXCManager
 {
     public var interpreter:SXCInterpreter;
-
     public var lastError:String = "";
     public var loadedScripts:Array<String> = [];
 
     public function new()
     {
         interpreter = new SXCInterpreter();
+    }
+
+    public function installGameplayAPI(playState:PlayState):Void
+    {
+        SXCGameAPI.install(interpreter, playState);
     }
 
     public function executeString(source:String):Bool
@@ -28,19 +33,16 @@ class SXCManager
         {
             var lexer = new SXCLexer(source);
             var tokens = lexer.scanTokens();
-
             var parser = new SXCParser(tokens);
             var statements = parser.parse();
 
             interpreter.interpret(statements);
-
             return true;
         }
         catch (error:Dynamic)
         {
             lastError = Std.string(error);
             trace("SXC Runtime Error: " + lastError);
-
             return false;
         }
     }
@@ -50,7 +52,7 @@ class SXCManager
         #if sys
         if (!FileSystem.exists(path))
         {
-            lastError = 'SXC: File not found: $path';
+            lastError = "SXC: File not found: " + path;
             trace(lastError);
             return false;
         }
@@ -58,13 +60,10 @@ class SXCManager
         if (Path.extension(path).toLowerCase() != "sxc")
         {
             lastError = "SXC: Invalid script extension.";
-            trace(lastError);
             return false;
         }
 
-        var source = File.getContent(path);
-
-        var success = executeString(source);
+        var success = executeString(File.getContent(path));
 
         if (success && loadedScripts.indexOf(path) == -1)
             loadedScripts.push(path);
@@ -72,9 +71,25 @@ class SXCManager
         return success;
         #else
         lastError = "SXC: File loading requires a sys target.";
-        trace(lastError);
         return false;
         #end
+    }
+
+    public function call(
+        name:String,
+        args:Array<SXCValue> = null
+    ):SXCValue
+    {
+        try
+        {
+            return interpreter.callGlobal(name, args);
+        }
+        catch (error:Dynamic)
+        {
+            lastError = Std.string(error);
+            trace("SXC Callback Error: " + lastError);
+            return SXCValue.VNull;
+        }
     }
 
     public function getVariable(name:String):SXCValue
@@ -82,19 +97,12 @@ class SXCManager
         return interpreter.environment.get(name);
     }
 
-    public function setVariable(
-        name:String,
-        value:SXCValue
-    ):Void
+    public function setVariable(name:String, value:SXCValue):Void
     {
         if (interpreter.environment.exists(name))
-        {
             interpreter.environment.assign(name, value);
-        }
         else
-        {
             interpreter.environment.define(name, value);
-        }
     }
 
     public function reset():Void
