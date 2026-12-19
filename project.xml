@@ -1,3 +1,4 @@
+
 <?xml version="1.0" encoding="utf-8"?>
 <project>
     <app title="Saxe Engine" file="SaxeEngine"
@@ -17,8 +18,25 @@
     <window if="mobile" fullscreen="true" />
 
     <source path="source" />
+
     <assets path="assets" />
 
+    <!-- Stages -->
+    <assets path="assets/stages"
+            library="Stage_assets" />
+
+    <!-- Songs -->
+    <assets path="assets/songs"
+            library="Song" />
+
+    <!-- Game data -->
+    <assets path="assets/data" />
+
+    <!-- Scripts -->
+    <assets path="assets/data/scripts"
+            library="Script_assets" />
+
     <haxelib name="flixel" />
+
     <define name="FLX_NO_DEBUG" />
 </project>
