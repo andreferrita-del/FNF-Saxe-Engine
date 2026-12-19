@@ -9,4 +9,5 @@ enum SXCValue
     VBool(value:Bool);
 
     VFunction(value:SXCFunction);
+    VNative(value:SXCNativeFunction);
 }
