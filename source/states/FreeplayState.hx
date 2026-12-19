@@ -236,9 +236,6 @@ class FreeplayState extends FlxState
             FlxActionMode.A_B
         );
 
-        // O próprio FlxVirtualPad define a posição dos controles.
-        // Não reposicionar os botões aqui.
-
         add(mobilePad);
     }
     #end
@@ -419,15 +416,11 @@ class FreeplayState extends FlxState
         var padAccept:Bool = mobilePad.buttonA.pressed;
         var padBack:Bool = mobilePad.buttonB.pressed;
 
-        // Detecta somente o início do toque.
-
         up = up || (padUp && !lastUp);
         down = down || (padDown && !lastDown);
 
         accept = accept || (padAccept && !lastAccept);
         back = back || (padBack && !lastBack);
-
-        // Guarda o estado para detectar o próximo toque.
 
         lastUp = padUp;
         lastDown = padDown;
