@@ -8,11 +8,11 @@
         {
             "name": "lacunabg",
             "image": "lacunabg",
-            "x": -2400,
-            "y": -1000,
+            "x": -2800,
+            "y": -1300,
             "scrollX": 0.5,
             "scrollY": 0.5,
-            "scale": 4.0,
+            "scale": 4.3,
             "antialiasing": true,
 
             "shaders": [
