@@ -1,3 +1,4 @@
+
 package scripting;
 
 enum SXCValue
@@ -6,4 +7,6 @@ enum SXCValue
     VNumber(value:Float);
     VString(value:String);
     VBool(value:Bool);
+
+    VFunction(value:SXCFunction);
 }
