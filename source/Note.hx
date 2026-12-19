@@ -3,13 +3,15 @@ package;
 
 import flixel.FlxSprite;
 import flixel.graphics.frames.FlxAtlasFrames;
-import flixel.util.FlxColor;
 
 using StringTools;
 
 class Note extends FlxSprite
 {
     public static var swagWidth:Float = 160 * 0.7;
+
+    // Shared atlas cache.
+    static var atlasCache:Map<String, FlxAtlasFrames> = new Map();
 
     public var strumTime:Float = 0;
     public var mustPress:Bool = true;
@@ -101,8 +103,8 @@ class Note extends FlxSprite
 
         scrollFactor.set();
 
-        if (noteData < 0 || noteData > 3)
-            noteData = 0;
+        if (this.noteData < 0 || this.noteData > 3)
+            this.noteData = 0;
 
         reloadNote();
 
@@ -149,24 +151,14 @@ class Note extends FlxSprite
 
     public function reloadNote():Void
     {
-        var atlasLoaded = false;
+        var atlas = getCachedAtlas(texture);
 
-        try
+        if (atlas != null)
         {
-            frames = FlxAtlasFrames.fromSparrow(
-                "assets/images/" + texture + ".png",
-                "assets/images/" + texture + ".xml"
-            );
-
+            frames = atlas;
             loadAnimations();
-            atlasLoaded = true;
         }
-        catch (e:Dynamic)
-        {
-            atlasLoaded = false;
-        }
-
-        if (!atlasLoaded)
+        else
         {
             makeGraphic(112, 112, colors[noteData]);
 
@@ -183,24 +175,55 @@ class Note extends FlxSprite
             scale.y = 1;
     }
 
-    function loadAnimations():Void
+    static function getCachedAtlas(textureName:String):FlxAtlasFrames
     {
-        var direction = getDirection();
+        if (atlasCache.exists(textureName))
+            return atlasCache.get(textureName);
 
-        animation.addByPrefix(
+        var atlas:FlxAtlasFrames = null;
+
+        try
+        {
+            atlas = FlxAtlasFrames.fromSparrow(
+                "assets/images/" + textureName + ".png",
+                "assets/images/" + textureName + ".xml"
+            );
+        }
+        catch (e:Dynamic)
+        {
+            atlas = null;
+        }
+
+        if (atlas != null)
+            atlasCache.set(textureName, atlas);
+
+        return atlas;
+    }
+
+    static function loadAnimationsFor(
+        sprite:Note,
+        direction:String
+    ):Void
+    {
+        sprite.animation.addByPrefix(
             direction + "Scroll",
             direction + "0"
         );
 
-        animation.addByPrefix(
+        sprite.animation.addByPrefix(
             direction + "holdend",
             direction + " hold end"
         );
 
-        animation.addByPrefix(
+        sprite.animation.addByPrefix(
             direction + "hold",
             direction + " hold piece"
         );
+    }
+
+    function loadAnimations():Void
+    {
+        loadAnimationsFor(this, getDirection());
     }
 
     public function setMultSpeed(value:Float):Void
@@ -285,5 +308,10 @@ class Note extends FlxSprite
 
         if (tooLate && !inEditor && alpha > 0.3)
             alpha = 0.3;
+    }
+
+    public static function clearAtlasCache():Void
+    {
+        atlasCache.clear();
     }
 }
