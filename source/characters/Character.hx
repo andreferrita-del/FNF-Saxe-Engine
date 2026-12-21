@@ -11,6 +11,7 @@ typedef CharacterAnimation =
 {
     var name:String;
     var prefix:String;
+    @:optional var singDuration:Float;
     @:optional var fps:Int;
     @:optional var loop:Bool;
     @:optional var indices:Array<Int>;
@@ -26,6 +27,7 @@ typedef CharacterConfig =
     @:optional var antialiasing:Bool;
     @:optional var position:Array<Float>;
     @:optional var cameraPosition:Array<Float>;
+    @:optional var singDuration:Float;
     @:optional var animations:Array<CharacterAnimation>;
 }
 
@@ -66,6 +68,9 @@ class Character extends FlxSprite
     {
         curCharacter = character;
 
+        // Padrão: 1 segundo.
+        singDuration = 1.0;
+
         var basePath = "assets/data/characters/" + character + "/";
         var jsonPath = basePath + "character.json";
 
@@ -83,6 +88,20 @@ class Character extends FlxSprite
             {
                 trace("Saxe Character: Invalid character configuration.");
                 return;
+            }
+
+            // Sing Duration
+            // Se não existir, for zero ou negativo, mantém 1 segundo.
+            if (
+                config.singDuration != null &&
+                config.singDuration > 0
+            )
+            {
+                singDuration = config.singDuration;
+            }
+            else
+            {
+                singDuration = 1.0;
             }
 
             var imagePath = basePath + config.image + ".png";
@@ -106,10 +125,14 @@ class Character extends FlxSprite
             }
 
             if (config.scale != null && config.scale > 0)
+            {
                 scale.set(config.scale, config.scale);
+            }
 
             if (config.flipX != null)
+            {
                 flipX = config.flipX;
+            }
 
             antialiasing = config.antialiasing == null
                 ? true
@@ -126,7 +149,10 @@ class Character extends FlxSprite
                 y += characterOffset.y;
             }
 
-            if (config.cameraPosition != null && config.cameraPosition.length >= 2)
+            if (
+                config.cameraPosition != null &&
+                config.cameraPosition.length >= 2
+            )
             {
                 cameraPosition.set(
                     config.cameraPosition[0],
@@ -138,8 +164,14 @@ class Character extends FlxSprite
             {
                 for (anim in config.animations)
                 {
-                    if (anim == null || anim.name == null || anim.prefix == null)
+                    if (
+                        anim == null ||
+                        anim.name == null ||
+                        anim.prefix == null
+                    )
+                    {
                         continue;
+                    }
 
                     var fps = anim.fps == null || anim.fps <= 0
                         ? 24
@@ -149,7 +181,10 @@ class Character extends FlxSprite
                         ? false
                         : anim.loop;
 
-                    if (anim.indices != null && anim.indices.length > 0)
+                    if (
+                        anim.indices != null &&
+                        anim.indices.length > 0
+                    )
                     {
                         animation.addByIndices(
                             anim.name,
@@ -176,7 +211,12 @@ class Character extends FlxSprite
 
             dance();
 
-            trace("Saxe Character: Successfully loaded: " + character);
+            trace(
+                "Saxe Character: Successfully loaded: " +
+                character +
+                " | Sing Duration: " +
+                singDuration
+            );
         }
         catch (e:Dynamic)
         {
@@ -191,8 +231,13 @@ class Character extends FlxSprite
         frame:Int = 0
     ):Void
     {
-        if (animName == null || animation.getByName(animName) == null)
+        if (
+            animName == null ||
+            animation.getByName(animName) == null
+        )
+        {
             return;
+        }
 
         animation.play(
             animName,
@@ -207,8 +252,13 @@ class Character extends FlxSprite
             {
                 if (anim.name == animName)
                 {
-                    var offsetX = anim.offsetX == null ? 0 : anim.offsetX;
-                    var offsetY = anim.offsetY == null ? 0 : anim.offsetY;
+                    var offsetX = anim.offsetX == null
+                        ? 0
+                        : anim.offsetX;
+
+                    var offsetY = anim.offsetY == null
+                        ? 0
+                        : anim.offsetY;
 
                     offset.set(offsetX, offsetY);
 
@@ -218,7 +268,9 @@ class Character extends FlxSprite
         }
 
         if (StringTools.startsWith(animName, "sing"))
+        {
             holdTimer = 0;
+        }
     }
 
     public function dance():Void
@@ -235,7 +287,9 @@ class Character extends FlxSprite
         }
 
         if (animation.getByName("idle") != null)
+        {
             playAnim("idle");
+        }
     }
 
     override public function update(elapsed:Float):Void
@@ -243,10 +297,14 @@ class Character extends FlxSprite
         super.update(elapsed);
 
         if (animation.curAnim == null)
+        {
             return;
+        }
 
         if (!StringTools.startsWith(animation.curAnim.name, "sing"))
+        {
             return;
+        }
 
         if (holdTimer < singDuration)
         {

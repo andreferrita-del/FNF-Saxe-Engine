@@ -86,7 +86,7 @@ class TitleState extends FlxState
     function createCharacters():Void
     {
         // GF DANCE
-        gfDance = new FlxSprite(512, 40);
+        gfDance = new FlxSprite(5129, 40);
 
         gfDance.frames = FlxAtlasFrames.fromSparrow(
             "assets/images/menu-title/gfDanceTitle.png",
@@ -123,7 +123,7 @@ class TitleState extends FlxState
         add(gfDance);
 
         // LOGO
-        logo = new FlxSprite(-150, -100);
+        logo = new FlxSprite(250, 50);
 
         logo.frames = FlxAtlasFrames.fromSparrow(
             "assets/images/menu-title/logoBumpin.png",
@@ -218,7 +218,7 @@ class TitleState extends FlxState
                 {
                     onComplete: function(tween:FlxTween)
                     {
-                        creditText.text = "A FRIDAY NIGHT FUNKIN' INSPIRED ENGINE";
+                        creditText.text = "A Dave And Bambi Engine";
 
                         FlxTween.tween(
                             creditText,
