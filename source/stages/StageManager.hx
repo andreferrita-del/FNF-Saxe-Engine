@@ -2,7 +2,6 @@
 package stages;
 
 import flixel.FlxBasic;
-import flixel.FlxG;
 import flixel.FlxState;
 import flixel.FlxSprite;
 import flixel.system.FlxAssets.FlxShader;
@@ -84,6 +83,11 @@ class StageManager extends FlxBasic
 
         this.state = state;
 
+        resetPositions();
+    }
+
+    function resetPositions():Void
+    {
         boyfriendPosition = {x: 770, y: 100};
         opponentPosition = {x: 100, y: 100};
         girlfriendPosition = {x: 400, y: 130};
@@ -93,15 +97,20 @@ class StageManager extends FlxBasic
     {
         clearStage();
 
+        config = null;
+        cameraZoom = 1.0;
+        resetPositions();
+
         stageName = name == null || name.trim() == ""
             ? "stage"
-            : name;
+            : name.trim();
 
-        var path = "assets/stages/" + stageName + "/stage.json";
+        var path:String =
+            "assets/stages/" + stageName + "/stage.json";
 
         if (!Assets.exists(path))
         {
-            trace("Stage not found: " + path);
+            trace("Saxe Stage: Stage not found: " + path);
             loadDefaultStage();
             return;
         }
@@ -110,33 +119,30 @@ class StageManager extends FlxBasic
         {
             var raw:Dynamic = Json.parse(Assets.getText(path));
 
+            if (raw == null)
+                throw "Invalid stage JSON.";
+
+            config = cast raw;
+
             cameraZoom = getFloat(raw, "cameraZoom", 1.0);
 
-            if (Reflect.hasField(raw, "boyfriend"))
-            {
-                boyfriendPosition = readPosition(
-                    Reflect.field(raw, "boyfriend"),
-                    boyfriendPosition
-                );
-            }
+            if (cameraZoom <= 0)
+                cameraZoom = 1.0;
 
-            if (Reflect.hasField(raw, "opponent"))
-            {
-                opponentPosition = readPosition(
-                    Reflect.field(raw, "opponent"),
-                    opponentPosition
-                );
-            }
+            boyfriendPosition = readPosition(
+                Reflect.field(raw, "boyfriend"),
+                boyfriendPosition
+            );
 
-            if (Reflect.hasField(raw, "girlfriend"))
-            {
-                girlfriendPosition = readPosition(
-                    Reflect.field(raw, "girlfriend"),
-                    girlfriendPosition
-                );
-            }
+            opponentPosition = readPosition(
+                Reflect.field(raw, "opponent"),
+                opponentPosition
+            );
 
-            FlxG.camera.zoom = cameraZoom;
+            girlfriendPosition = readPosition(
+                Reflect.field(raw, "girlfriend"),
+                girlfriendPosition
+            );
 
             var objects:Dynamic = Reflect.field(raw, "objects");
 
@@ -148,20 +154,32 @@ class StageManager extends FlxBasic
                 }
             }
 
-            trace("Loaded stage: " + stageName);
+            trace(
+                "Saxe Stage: Loaded " +
+                stageName +
+                " | Zoom: " +
+                cameraZoom
+            );
         }
         catch (e:Dynamic)
         {
-            trace("Stage loading error: " + e);
+            trace("Saxe Stage Error: " + e);
+
             clearStage();
             loadDefaultStage();
         }
     }
 
-    function readPosition(data:Dynamic, fallback:StagePosition):StagePosition
+    function readPosition(
+        data:Dynamic,
+        fallback:StagePosition
+    ):StagePosition
     {
         if (data == null)
-            return fallback;
+            return {
+                x: fallback.x,
+                y: fallback.y
+            };
 
         return {
             x: getFloat(data, "x", fallback.x),
@@ -169,7 +187,11 @@ class StageManager extends FlxBasic
         };
     }
 
-    function getFloat(data:Dynamic, field:String, fallback:Float):Float
+    function getFloat(
+        data:Dynamic,
+        field:String,
+        fallback:Float
+    ):Float
     {
         if (data == null || !Reflect.hasField(data, field))
             return fallback;
@@ -179,12 +201,16 @@ class StageManager extends FlxBasic
         if (value == null)
             return fallback;
 
-        var result = Std.parseFloat(Std.string(value));
+        var result:Float = Std.parseFloat(Std.string(value));
 
         return Math.isFinite(result) ? result : fallback;
     }
 
-    function getString(data:Dynamic, field:String, fallback:String):String
+    function getString(
+        data:Dynamic,
+        field:String,
+        fallback:String
+    ):String
     {
         if (data == null || !Reflect.hasField(data, field))
             return fallback;
@@ -194,7 +220,11 @@ class StageManager extends FlxBasic
         return value == null ? fallback : Std.string(value);
     }
 
-    function getBool(data:Dynamic, field:String, fallback:Bool):Bool
+    function getBool(
+        data:Dynamic,
+        field:String,
+        fallback:Bool
+    ):Bool
     {
         if (data == null || !Reflect.hasField(data, field))
             return fallback;
@@ -212,29 +242,43 @@ class StageManager extends FlxBasic
 
     function addStageObject(data:Dynamic):Void
     {
-        if (data == null)
+        if (data == null || state == null)
             return;
 
-        var objectName = getString(data, "name", "object");
-        var image = getString(data, "image", "");
+        var objectName:String =
+            getString(data, "name", "object");
+
+        var image:String =
+            getString(data, "image", "");
 
         if (image == "")
             return;
 
-        var imagePath = "assets/stages/" + stageName + "/" + image + ".png";
+        var imagePath:String =
+            "assets/stages/" +
+            stageName +
+            "/" +
+            image +
+            ".png";
+
+        if (!Assets.exists(imagePath))
+        {
+            trace("Saxe Stage: Image not found: " + imagePath);
+            return;
+        }
 
         var sprite = new FlxSprite(
             getFloat(data, "x", 0),
             getFloat(data, "y", 0)
         );
 
-        if (Assets.exists(imagePath))
+        try
         {
             sprite.loadGraphic(imagePath);
         }
-        else
+        catch (e:Dynamic)
         {
-            trace("Stage image not found: " + imagePath);
+            trace("Saxe Stage: Failed to load " + imagePath);
             sprite.destroy();
             return;
         }
@@ -244,19 +288,28 @@ class StageManager extends FlxBasic
             getFloat(data, "scrollY", 1)
         );
 
-        var scale = getFloat(data, "scale", 1.0);
+        var objectScale:Float =
+            getFloat(data, "scale", 1.0);
 
-        sprite.scale.set(scale, scale);
+        if (objectScale <= 0)
+            objectScale = 1.0;
+
+        sprite.scale.set(objectScale, objectScale);
         sprite.updateHitbox();
 
-        sprite.antialiasing = getBool(data, "antialiasing", true);
+        sprite.antialiasing =
+            getBool(data, "antialiasing", true);
 
         state.add(sprite);
         sprites.push(sprite);
 
-        var shaderData:Dynamic = Reflect.field(data, "shaders");
+        var shaderData:Dynamic =
+            Reflect.field(data, "shaders");
 
-        if (shaderData != null && Std.isOfType(shaderData, Array))
+        if (
+            shaderData != null &&
+            Std.isOfType(shaderData, Array)
+        )
         {
             loadObjectShaders(
                 objectName,
@@ -274,11 +327,11 @@ class StageManager extends FlxBasic
     {
         for (shaderData in shaderList)
         {
-            var shaderName = getString(
-                shaderData,
-                "name",
-                ""
-            );
+            if (shaderData == null)
+                continue;
+
+            var shaderName:String =
+                getString(shaderData, "name", "");
 
             var shader:FlxShader = null;
 
@@ -291,15 +344,34 @@ class StageManager extends FlxBasic
                     shader = new FlagEffect();
 
                 default:
-                    trace("Unknown stage shader: " + shaderName);
+                    trace(
+                        "Saxe Stage: Unknown shader: " +
+                        shaderName
+                    );
             }
 
             if (shader == null)
                 continue;
 
-            var values:Dynamic = Reflect.field(shaderData, "values");
+            // Aceita parâmetros diretamente no shader.
+            applyShaderValues(shader, shaderData);
 
-            applyShaderValues(shader, values);
+            // Também aceita parâmetros dentro de "values".
+            var values:Dynamic =
+                Reflect.field(shaderData, "values");
+
+            if (values != null)
+                applyShaderValues(shader, values);
+
+            // FlxSprite possui apenas um shader ativo por vez.
+            if (sprite.shader != null)
+            {
+                trace(
+                    "Saxe Stage: Multiple shaders on object '" +
+                    objectName +
+                    "'. The last shader replaces the previous one."
+                );
+            }
 
             sprite.shader = shader;
 
@@ -311,7 +383,10 @@ class StageManager extends FlxBasic
         }
     }
 
-    function applyShaderValues(shader:FlxShader, values:Dynamic):Void
+    function applyShaderValues(
+        shader:FlxShader,
+        values:Dynamic
+    ):Void
     {
         if (values == null)
             return;
@@ -321,10 +396,14 @@ class StageManager extends FlxBasic
             var glitch:GlitchShader = cast shader;
 
             if (Reflect.hasField(values, "uSpeed"))
-                glitch.setSpeed(getFloat(values, "uSpeed", 0.3));
+                glitch.setSpeed(
+                    getFloat(values, "uSpeed", 0.3)
+                );
 
             if (Reflect.hasField(values, "uFrequency"))
-                glitch.setFrequency(getFloat(values, "uFrequency", 5.0));
+                glitch.setFrequency(
+                    getFloat(values, "uFrequency", 5.0)
+                );
 
             if (Reflect.hasField(values, "uWaveAmplitude"))
                 glitch.setWaveAmplitude(
@@ -336,10 +415,14 @@ class StageManager extends FlxBasic
             var flag:FlagEffect = cast shader;
 
             if (Reflect.hasField(values, "uSpeed"))
-                flag.setSpeed(getFloat(values, "uSpeed", 2.0));
+                flag.setSpeed(
+                    getFloat(values, "uSpeed", 2.0)
+                );
 
             if (Reflect.hasField(values, "uFrequency"))
-                flag.setFrequency(getFloat(values, "uFrequency", 10.0));
+                flag.setFrequency(
+                    getFloat(values, "uFrequency", 10.0)
+                );
 
             if (Reflect.hasField(values, "uWaveAmplitude"))
                 flag.setWaveAmplitude(
@@ -357,9 +440,14 @@ class StageManager extends FlxBasic
     {
         for (entry in shaders)
         {
-            if (entry.objectName != objectName ||
-                entry.shaderName != shaderName)
+            if (
+                entry.objectName != objectName ||
+                entry.shaderName != shaderName ||
+                entry.shader == null
+            )
+            {
                 continue;
+            }
 
             if (Std.isOfType(entry.shader, GlitchShader))
             {
@@ -375,6 +463,12 @@ class StageManager extends FlxBasic
 
                     case "uWaveAmplitude":
                         glitch.setWaveAmplitude(value);
+
+                    default:
+                        trace(
+                            "Saxe Stage: Unknown parameter: " +
+                            parameterName
+                        );
                 }
             }
             else if (Std.isOfType(entry.shader, FlagEffect))
@@ -391,6 +485,12 @@ class StageManager extends FlxBasic
 
                     case "uWaveAmplitude":
                         flag.setWaveAmplitude(value);
+
+                    default:
+                        trace(
+                            "Saxe Stage: Unknown parameter: " +
+                            parameterName
+                        );
                 }
             }
         }
@@ -418,13 +518,11 @@ class StageManager extends FlxBasic
 
     function loadDefaultStage():Void
     {
+        config = null;
         cameraZoom = 1.0;
+        resetPositions();
 
-        boyfriendPosition = {x: 770, y: 100};
-        opponentPosition = {x: 100, y: 100};
-        girlfriendPosition = {x: 400, y: 130};
-
-        FlxG.camera.zoom = cameraZoom;
+        trace("Saxe Stage: Using default stage positions.");
     }
 
     public function clearStage():Void
@@ -473,9 +571,6 @@ class GlitchShader extends FlxShader
 
         vec2 sineWave(vec2 pt)
         {
-            float x = 0.0;
-            float y = 0.0;
-
             float safeX = max(abs(pt.x), 0.001);
             float safeY = max(abs(pt.y), 0.001);
 
@@ -490,7 +585,7 @@ class GlitchShader extends FlxShader
             pt.x += offsetX;
             pt.y += offsetY;
 
-            return vec2(pt.x + x, pt.y + y);
+            return pt;
         }
 
         void main()
@@ -543,16 +638,13 @@ class FlagEffect extends FlxShader
 
         vec2 sineWave(vec2 pt)
         {
-            float x = 0.0;
-            float y = 0.0;
-
-            y = sin(
+            float y = sin(
                 pt.y * uFrequency +
                 10.0 * pt.x +
                 uTime * uSpeed
             ) * uWaveAmplitude;
 
-            x = sin(
+            float x = sin(
                 pt.x * uFrequency +
                 5.0 * pt.y +
                 uTime * uSpeed

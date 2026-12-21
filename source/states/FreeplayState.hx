@@ -4,8 +4,11 @@ package states;
 using StringTools;
 
 import flixel.FlxG;
+import openfl.utils.Assets;
 import flixel.FlxState;
 import flixel.FlxSprite;
+import flixel.tweens.FlxTween;
+import flixel.tweens.FlxEase;
 import flixel.text.FlxText;
 import flixel.util.FlxColor;
 import flixel.group.FlxGroup.FlxTypedGroup;
@@ -26,6 +29,8 @@ class FreeplayState extends FlxState
     private var songGroup:FlxTypedGroup<FlxText>;
 
     private var background:FlxSprite;
+    private var backgroundTween:FlxTween;
+
     private var titleText:FlxText;
     private var infoText:FlxText;
     private var difficultyText:FlxText;
@@ -39,13 +44,15 @@ class FreeplayState extends FlxState
 
     private var difficulties:Array<String> = ["Normal"];
 
+    private var songTweens:Array<FlxTween> = [];
+
+    private var songSpacing:Float = 55;
+    private var selectedY:Float = 350;
+
     #if mobile
     private var mobilePad:FlxVirtualPad;
-
     private var lastUp:Bool = false;
     private var lastDown:Bool = false;
-    private var lastAccept:Bool = false;
-    private var lastBack:Bool = false;
     #end
 
     override public function create():Void
@@ -73,26 +80,117 @@ class FreeplayState extends FlxState
             showEmptyMessage();
     }
 
+    // 
+    private function parseSongColor(value:Dynamic):Int
+    {
+        if (value == null)
+            return FlxColor.WHITE;
+
+        var colorString:String = StringTools.trim(Std.string(value));
+
+        if (colorString == "")
+            return FlxColor.WHITE;
+
+        if (colorString.startsWith("#"))
+            colorString = colorString.substr(1);
+        else if (colorString.startsWith("0x"))
+            colorString = colorString.substr(2);
+
+        var rgb:Null<Int> = Std.parseInt("0x" + colorString);
+
+        if (rgb == null)
+            return FlxColor.WHITE;
+
+        return 0xFF000000 | (rgb & 0xFFFFFF);
+    }
+
+    private function createBackground():Void
+    {
+        background = new FlxSprite();
+
+        var backgroundPath:String = "assets/images/menu-ui/menuDesat.png";
+
+        if (Assets.exists(backgroundPath))
+        {
+            background.loadGraphic(backgroundPath);
+            background.setGraphicSize(FlxG.width, FlxG.height);
+            background.updateHitbox();
+        }
+        else
+        {
+            trace("Freeplay background not found: " + backgroundPath);
+
+            background.makeGraphic(
+                FlxG.width,
+                FlxG.height,
+                FlxColor.WHITE
+            );
+        }
+
+        background.color = FlxColor.WHITE;
+        background.alpha = 1;
+        background.scrollFactor.set(0, 0);
+        background.cameras = [FlxG.camera];
+
+        add(background);
+    }
+
+    private function smoothBackgroundColor(targetColor:Int):Void
+    {
+        if (background == null)
+            return;
+
+        if (backgroundTween != null)
+        {
+            backgroundTween.cancel();
+            backgroundTween = null;
+        }
+
+        backgroundTween = FlxTween.color(
+            background,
+            1.0,
+            background.color,
+            targetColor,
+            {
+                ease: FlxEase.sineInOut,
+                onComplete: function(tween:FlxTween)
+                {
+                    backgroundTween = null;
+                }
+            }
+        );
+    }
+
     private function loadWeeks():Void
     {
         weeks = SaxeWeek.loadAll();
         songs = [];
 
+        trace("Freeplay: " + weeks.length + " weeks found.");
+
         for (weekIndex in 0...weeks.length)
         {
             var week:SaxeWeek = weeks[weekIndex];
 
-            if (week == null || week.songs == null)
+            if (week == null)
                 continue;
+
+            if (!week.freeplay)
+                continue;
+
+            if (week.songs == null)
+                continue;
+
+            trace("Freeplay: Loading week: " + week.weekName);
 
             for (song in week.songs)
             {
-                if (song == null || song.name == null)
+                if (song == null || song.name == null || song.name == "")
                     continue;
 
-                var character = song.character;
+                var character:String = song.character;
 
-                if (character == null || character.length == 0)
+                if (character == null || character == "")
                     character = "bf";
 
                 songs.push(new FreeplaySong(
@@ -100,24 +198,14 @@ class FreeplayState extends FlxState
                     character,
                     weekIndex,
                     week.weekName,
-                    song.color
+                    parseSongColor(song.color)
                 ));
+
+                trace("Freeplay: Song loaded: " + song.name);
             }
         }
-    }
 
-    private function createBackground():Void
-    {
-        background = new FlxSprite();
-
-        background.loadGraphic("assets/images/menu-ui/menuDesat.png");
-        background.setGraphicSize(FlxG.width, FlxG.height);
-        background.updateHitbox();
-
-        background.antialiasing = true;
-        background.color = FlxColor.fromRGB(146, 113, 253);
-
-        add(background);
+        trace("Freeplay: Total songs loaded: " + songs.length);
     }
 
     private function createHeader():Void
@@ -151,7 +239,7 @@ class FreeplayState extends FlxState
         {
             var songText = new FlxText(
                 80,
-                125 + (i * 55),
+                selectedY + (i * songSpacing),
                 650,
                 songs[i].songName,
                 30
@@ -300,6 +388,40 @@ class FreeplayState extends FlxState
         add(emptyText);
     }
 
+    private function updateSongPositions():Void
+    {
+        if (songGroup == null)
+            return;
+
+        for (tween in songTweens)
+        {
+            if (tween != null)
+                tween.cancel();
+        }
+
+        songTweens = [];
+
+        for (item in songGroup.members)
+        {
+            if (item == null)
+                continue;
+
+            var targetY:Float =
+                selectedY + ((item.ID - curSelected) * songSpacing);
+
+            var tween = FlxTween.tween(
+                item,
+                {y: targetY},
+                0.35,
+                {
+                    ease: FlxEase.quadOut
+                }
+            );
+
+            songTweens.push(tween);
+        }
+    }
+
     private function changeSelection(
         change:Int = 0,
         updateDifficulty:Bool = true
@@ -316,9 +438,9 @@ class FreeplayState extends FlxState
         if (curSelected >= songs.length)
             curSelected = 0;
 
-        var selectedSong = songs[curSelected];
+        var selectedSong:FreeplaySong = songs[curSelected];
 
-        background.color = selectedSong.color;
+        smoothBackgroundColor(selectedSong.color);
 
         for (item in songGroup.members)
         {
@@ -341,9 +463,13 @@ class FreeplayState extends FlxState
             "\nCHARACTER: " + selectedSong.character;
 
         if (updateDifficulty)
+        {
+            curDifficulty = 0;
             loadDifficulties();
+        }
 
         updateDifficultyText();
+        updateSongPositions();
     }
 
     private function loadDifficulties():Void
@@ -353,22 +479,24 @@ class FreeplayState extends FlxState
         if (curSelected < 0 || curSelected >= songs.length)
             return;
 
-        var weekIndex = songs[curSelected].week;
+        var weekIndex:Int = songs[curSelected].week;
 
         if (weekIndex < 0 || weekIndex >= weeks.length)
             return;
 
-        var week = weeks[weekIndex];
+        var week:SaxeWeek = weeks[weekIndex];
 
         if (week.difficulties == null || week.difficulties.length == 0)
             return;
 
-        var parsed:Array<String> = week.difficulties;
         var result:Array<String> = [];
 
-        for (difficulty in parsed)
+        for (difficulty in week.difficulties)
         {
-            var value = StringTools.trim(difficulty);
+            if (difficulty == null)
+                continue;
+
+            var value:String = StringTools.trim(difficulty);
 
             if (value.length > 0)
                 result.push(value);
@@ -376,6 +504,16 @@ class FreeplayState extends FlxState
 
         if (result.length > 0)
             difficulties = result;
+
+        var defaultDifficulty:String = week.defaultDifficulty;
+
+        if (defaultDifficulty != null)
+        {
+            var defaultIndex:Int = difficulties.indexOf(defaultDifficulty);
+
+            if (defaultIndex >= 0)
+                curDifficulty = defaultIndex;
+        }
 
         if (curDifficulty >= difficulties.length)
             curDifficulty = 0;
@@ -416,7 +554,7 @@ class FreeplayState extends FlxState
         if (songs.length == 0)
             return;
 
-        var song = songs[curSelected];
+        var song:FreeplaySong = songs[curSelected];
 
         trace("Song: " + song.songName);
         trace("Week: " + song.weekName);
@@ -448,16 +586,16 @@ class FreeplayState extends FlxState
             return;
         }
 
-        var up = FlxG.keys.justPressed.UP;
-        var down = FlxG.keys.justPressed.DOWN;
+        var up:Bool = FlxG.keys.justPressed.UP;
+        var down:Bool = FlxG.keys.justPressed.DOWN;
 
-        var left = FlxG.keys.justPressed.LEFT;
-        var right = FlxG.keys.justPressed.RIGHT;
+        var left:Bool = FlxG.keys.justPressed.LEFT;
+        var right:Bool = FlxG.keys.justPressed.RIGHT;
 
-        var accept = FlxG.keys.justPressed.ENTER;
-        var back = FlxG.keys.justPressed.ESCAPE;
+        var accept:Bool = FlxG.keys.justPressed.ENTER;
+        var back:Bool = FlxG.keys.justPressed.ESCAPE;
 
-        var toggle = FlxG.keys.justPressed.Y;
+        var toggle:Bool = FlxG.keys.justPressed.Y;
 
         #if mobile
         var padUp:Bool = mobilePad.buttonUp.pressed;
@@ -472,7 +610,6 @@ class FreeplayState extends FlxState
 
         accept = accept || padAccept;
         back = back || padBack;
-
         toggle = toggle || padToggle;
 
         lastUp = padUp;
@@ -502,6 +639,25 @@ class FreeplayState extends FlxState
 
         if (back)
             goBack();
+    }
+
+    override public function destroy():Void
+    {
+        if (backgroundTween != null)
+        {
+            backgroundTween.cancel();
+            backgroundTween = null;
+        }
+
+        for (tween in songTweens)
+        {
+            if (tween != null)
+                tween.cancel();
+        }
+
+        songTweens = [];
+
+        super.destroy();
     }
 }
 

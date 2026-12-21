@@ -39,6 +39,8 @@ class PlayState extends FlxState
     public var unspawnIndex:Int = 0;
     
     private var chartNoteIndex:Int = 0;
+
+    public var eventLoader:EventLoader;
     
     private var activeSustains:Array<{
     var head:Note;
@@ -203,8 +205,13 @@ var mobileColors:Array<FlxColor> = [
 
         createCameras();
 
-        if (SONG == null)
-            SONG = Song.loadFromJson(songNaming);
+        if (songNaming == null || songNaming.trim().length == 0)
+    throw "Saxe: Invalid song name!";
+
+SONG = Song.loadFromJson(songNaming);
+
+trace("[Saxe] Current song: " + SONG.song);
+trace("[Saxe] Requested song: " + songNaming);
 
         Conductor.mapBPMChanges(SONG);
         Conductor.changeBPM(SONG.bpm);
@@ -222,28 +229,38 @@ if (stageName == null || stageName.length == 0)
 stageManager = new StageManager(this);
 add(stageManager);
 
-stageManager.loadStage(SONG.stage);
+stageManager.loadStage(stageName);
 
 if (stageManager.cameraZoom > 0)
     camGame.zoom = stageManager.cameraZoom;
 
-    defaultCamZoom = camGame.zoom;
-    defaultHudZoom = camHUD.zoom;
+defaultCamZoom = camGame.zoom;
+defaultHudZoom = camHUD.zoom;
+
 
 trace("Saxe: Loaded Stage: " + stageName);
         
         createCharacters();
 
-        camFollow = FlxPoint.get();
-        camFollowPos = FlxPoint.get();
+camFollow = FlxPoint.get();
+camFollowPos = FlxPoint.get();
 
-        moveCameraToCharacter(dad);
-        camFollowPos.copyFrom(camFollow);
+if (SONG.song.toLowerCase() == "tutorial")
+    moveCameraToCharacter(gf);
+else
+    moveCameraToCharacter(dad);
+
+camFollowPos.copyFrom(camFollow);
+
 
         createReceptors();
-        createGroups();
-        generateSong();
-        createHUD();
+createGroups();
+
+generateSong();
+createHUD();
+
+eventLoader = new EventLoader(this);
+eventLoader.load(SONG.song);
         
         sxc = new SXCManager();
         
@@ -450,34 +467,35 @@ function finishCountdown():Void
     }
 }
 
-    function cameraBeat():Void
+    
+function cameraBeat():Void
 {
-    if (!cameraBeatEnabled)
+    if (!cameraBeatEnabled || camGame == null || camHUD == null)
         return;
 
     camGame.zoom += cameraBeatZoom;
     camHUD.zoom += hudBeatZoom;
 }
-    function updateCameraBeat(elapsed:Float):Void
-{
-    if (!cameraBeatEnabled)
-        return;
 
-    var lerpAmount:Float = 1 - Math.exp(-3.5 * elapsed);
+function updateCameraBeat(elapsed:Float):Void
+{
+    if (!cameraBeatEnabled || camGame == null || camHUD == null)
+        return;
 
     camGame.zoom = FlxMath.lerp(
         camGame.zoom,
         defaultCamZoom,
-        lerpAmount
+        1 - Math.exp(-5 * elapsed)
     );
 
     camHUD.zoom = FlxMath.lerp(
         camHUD.zoom,
         defaultHudZoom,
-        lerpAmount
+        1 - Math.exp(-5 * elapsed)
     );
 }
 
+ 
     function createHealthBar():Void
 {
     var barWidth:Int = Std.int(FlxG.width * 0.6);
@@ -945,30 +963,43 @@ function createReceptors():Void
     add(strumLineNotes);
 }
     
+
 public function moveCameraToCharacter(character:Character):Void
 {
-    if (!cameraEnabled || character == null)
+    if (
+        !cameraEnabled ||
+        character == null ||
+        camFollow == null
+    )
         return;
 
     var midpoint = character.getMidpoint();
 
-    camFollow.set(
-        midpoint.x + character.cameraPosition.x,
-        midpoint.y + character.cameraPosition.y
-    );
+    var offsetX:Float = character.cameraPosition.x;
+    var offsetY:Float = character.cameraPosition.y;
 
-    if (camFollowPos.x == 0 && camFollowPos.y == 0)
-        camFollowPos.copyFrom(camFollow);
+    if (character.isPlayer)
+        offsetX = -offsetX;
+
+    camFollow.set(
+        midpoint.x + offsetX,
+        midpoint.y + offsetY
+    );
 
     midpoint.put();
 }
 
 public function updateCameraFollow(elapsed:Float):Void
 {
-    if (!cameraEnabled || camFollow == null || camFollowPos == null)
+    if (
+        !cameraEnabled ||
+        camFollow == null ||
+        camFollowPos == null ||
+        camGame == null
+    )
         return;
 
-    var lerpAmount = 1 - Math.exp(-cameraLerp * elapsed);
+    var lerpAmount:Float = 1 - Math.exp(-cameraLerp * elapsed);
 
     camFollowPos.x = FlxMath.lerp(
         camFollowPos.x,
@@ -982,7 +1013,7 @@ public function updateCameraFollow(elapsed:Float):Void
         lerpAmount
     );
 
-    var zoom = camGame.zoom;
+    var zoom:Float = camGame.zoom;
 
     if (zoom <= 0)
         zoom = 1;
@@ -1024,7 +1055,7 @@ function generateSong():Void
 
     unspawnNotes = [];
     activeSustains = [];
-
+    
     if (SONG.notes == null)
         return;
 
@@ -1496,16 +1527,11 @@ function spawnNotes():Void
         if (!note.isSustainNote)
    {
     if (SONG.song.toLowerCase() == "tutorial")
-    {
-        playCharacterSing(gf, note.noteData);
-        moveCameraToCharacter(gf);
-        
-    }
-    else
-    {
-        playCharacterSing(dad, note.noteData);
-        moveCameraToCharacter(dad);
-    }
+    moveCameraToCharacter(gf);
+else
+    playCharacterSing(dad, note.noteData);
+    moveCameraToCharacter(dad);
+
 }
 
         if (!note.isSustainNote)
@@ -1514,19 +1540,23 @@ function spawnNotes():Void
             removeNote(note);
     }
 
-    function updateBoyfriendDance(elapsed:Float):Void
+function updateBoyfriendDance(elapsed:Float):Void
 {
-    if (boyfriend == null || boyfriend.animation.curAnim == null)
+    if (
+        boyfriend == null ||
+        boyfriend.animation.curAnim == null
+    )
         return;
 
-    if (StringTools.startsWith(boyfriend.animation.curAnim.name, "sing"))
+    if (StringTools.startsWith(
+        boyfriend.animation.curAnim.name,
+        "sing"
+    ))
     {
-        boyfriend.holdTimer += elapsed;
-
-        if (boyfriend.holdTimer >= 1.0)
+        if (boyfriend.holdTimer >= boyfriend.singDuration)
         {
-            boyfriend.dance();
             boyfriend.holdTimer = 0;
+            boyfriend.dance();
         }
     }
 }
@@ -1651,24 +1681,25 @@ function updateCharactersBeat():Void
     if (music == null || music.length <= 0)
         return;
 
-    // Wait until the song finishes.
     if (music.playing && music.time < music.length - 100)
         return;
 
     endingSong = true;
 
     music.stop();
+    FlxG.sound.music = null;
 
     notes.clear();
     unspawnNotes = [];
-
     activeSustains = [];
-    chartNoteIndex = SONG.notes.length;
+
+    chartNoteIndex = 0;
     unspawnIndex = 0;
 
-    FlxG.switchState(() -> new states.FreeplayState());
+    FlxG.switchState(
+        () -> new states.FreeplayState()
+    );
 }
-
     override public function update(elapsed:Float):Void
 {
     if (
@@ -1735,6 +1766,9 @@ function updateCharactersBeat():Void
     updateBotplayNotes();
     checkGameOver();
     checkSongEnd();
+
+    if (eventLoader != null && startedCountdown && !endingSong)
+    eventLoader.update(Conductor.songPosition);
 }
 
     function updateSXCStep():Void
@@ -1808,6 +1842,11 @@ if (countdownSprite != null)
 
     countdownSprite.destroy();
     countdownSprite = null;
+}
+       if (eventLoader != null)
+{
+    eventLoader.destroy();
+    eventLoader = null;
 }
 
     super.destroy();
