@@ -57,7 +57,7 @@ class PlayState extends FlxState
     public static var STRUM_X:Float = 42;
     public static var STRUM_X_MIDDLESCROLL:Float = -278;
 
-    public var notes:FlxTypedGroup<Note>;
+    public var notes:SaxeNoteGroup;
     public var strumLineNotes:FlxTypedGroup<StrumNote>;
     public var playerStrums:FlxTypedGroup<StrumNote>;
     public var opponentStrums:FlxTypedGroup<StrumNote>;
@@ -929,7 +929,7 @@ function createCharacters():Void
 
     function createGroups():Void
     {
-        notes = new FlxTypedGroup();
+        notes = new SaxeNoteGroup();
         notes.active = false;
         add(notes);
     }
