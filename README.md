@@ -55,6 +55,11 @@ haxelib run lime test Project.xml android
 - Placeholder states
 - Engine configuration
 
+## Large chart performance
+
+- Chart notes are stored as compact fixed-size records instead of one Haxe object per note; visual note sprites are spawned only within the gameplay spawn window.
+- A 9-million-note chart requires about 180 MB for compact note records alone, plus the source JSON, runtime, audio, and graphics. Actual capacity depends on the target device and note density; charts with millions of notes active at the same timestamp cannot be guaranteed to run smoothly.
+
 ## Planned
 
 - PlayState
