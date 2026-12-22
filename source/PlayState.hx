@@ -17,6 +17,7 @@ import flixel.math.FlxMath;
 import flixel.input.keyboard.FlxKey;
 import Song.SwagSong;
 import openfl.utils.Assets;
+import Song.SaxeNote;
 import states.MainMenuState;
 import flixel.FlxCamera;
 import characters.Character;
@@ -51,26 +52,18 @@ class PlayState extends FlxState
     var noteType:String;
 }> = [];
 
-    static inline var MAX_ACTIVE_NOTES_BEFORE_SPAWN_THROTTLE:Int = 512;
-    static inline var MIN_SPAWN_LOOKAHEAD:Float = 50;
-
     public static var STRUM_X:Float = 42;
     public static var STRUM_X_MIDDLESCROLL:Float = -278;
 
-    public var notes:SaxeNoteGroup;
+    public var notes:FlxTypedGroup<Note>;
     public var strumLineNotes:FlxTypedGroup<StrumNote>;
     public var playerStrums:FlxTypedGroup<StrumNote>;
     public var opponentStrums:FlxTypedGroup<StrumNote>;
-    private var activeNotesByLane:Array<Array<Note>> = [
-        [], [], [], [], [], [], [], []
-    ];
 
     public var unspawnNotes:Array<Note> = [];
 
     public var songSpeed:Float = 1;
     public var spawnTime:Float = 2000;
-
-    static inline var MAX_RENDERED_NOTES_PER_FRAME:Int = 64;
 
     // Countdown system (not inclused broooo)
 /*public var countdownTimer:FlxTimer;
@@ -289,31 +282,26 @@ startCountdown();
     if (!generatedMusic || !startedCountdown || endingSong)
         return;
 
-    for (lane in 0...4)
+    var activeNotes = notes.members.copy();
+
+    for (note in activeNotes)
     {
-        var laneNotes = activeNotesByLane[lane];
-        var i = laneNotes.length - 1;
+        if (
+            note == null
+            || !note.exists
+            || !note.mustPress
+            || note.wasGoodHit
+            || note.tooLate
+        )
+            continue;
 
-        while (i >= 0)
-        {
-            var note = laneNotes[i];
+        if (note.strumTime > Conductor.songPosition)
+            continue;
 
-            if (!note.exists || note.wasGoodHit || note.tooLate)
-            {
-                i--;
-                continue;
-            }
+        if (!note.isSustainNote)
+            playReceptorAnimation(note.noteData, "confirm");
 
-            if (note.strumTime <= Conductor.songPosition)
-            {
-                if (!note.isSustainNote)
-                    playReceptorAnimation(note.noteData, "confirm");
-
-                goodNoteHit(note);
-            }
-
-            i--;
-        }
+        goodNoteHit(note);
     }
 }
 
@@ -929,27 +917,9 @@ function createCharacters():Void
 
     function createGroups():Void
     {
-        notes = new SaxeNoteGroup();
-        notes.active = false;
+        notes = new FlxTypedGroup<Note>();
         add(notes);
     }
-
-    function getNoteSpawnLimit(total:Int):Float
-{
-    var now = Conductor.songPosition;
-    var limit = now + spawnTime;
-    var minimumLimit = Math.min(limit, now + MIN_SPAWN_LOOKAHEAD);
-    var availableSlots = MAX_ACTIVE_NOTES_BEFORE_SPAWN_THROTTLE - notes.members.length;
-
-    if (availableSlots <= 0)
-        return minimumLimit;
-
-    var limitingIndex = chartNoteIndex + availableSlots;
-    if (limitingIndex < total)
-        limit = Math.min(limit, SONG.notes.timeAt(limitingIndex));
-
-    return Math.max(limit, minimumLimit);
-}
 
     
 function createReceptors():Void
@@ -1137,13 +1107,8 @@ function spawnSustainNotes(limit:Float):Void
 
             sustain.cameras = [camHUD];
 
-            addActiveNote(sustain);
-
-            if (sustainData.previous != sustainData.head)
-            {
-                sustainData.previous.prevNote = null;
-                sustainData.previous.nextNote = null;
-            }
+            sustainData.head.tail.push(sustain);
+            notes.add(sustain);
 
             sustainData.previous = sustain;
 
@@ -1232,61 +1197,38 @@ createMobileArrows();
         return group.members[lane];
     }
 
-    inline function laneIndex(note:Note):Int
-    {
-        return note.noteData + (note.mustPress ? 0 : 4);
-    }
-
-    function addActiveNote(note:Note):Void
-    {
-        notes.add(note);
-        activeNotesByLane[laneIndex(note)].push(note);
-    }
-
-    function clearActiveNoteLanes():Void
-    {
-        for (lane in 0...activeNotesByLane.length)
-            activeNotesByLane[lane] = [];
-    }
-
     
 function spawnNotes():Void
 {
     if (SONG == null || SONG.notes == null)
         return;
 
-    var limit = getNoteSpawnLimit(SONG.notes.length);
+    var limit = Conductor.songPosition + spawnTime;
     var total = SONG.notes.length;
 
     while (chartNoteIndex < total)
     {
-        var noteIndex = chartNoteIndex;
-        var noteTime = SONG.notes.timeAt(noteIndex);
+        var chartNote = SONG.notes[chartNoteIndex];
 
-        if (noteTime >= limit)
+        if (chartNote.time >= limit)
             break;
 
         chartNoteIndex++;
 
-        var noteLane = SONG.notes.laneAt(noteIndex);
-        var mustPress = SONG.notes.mustPressAt(noteIndex);
-        var sustainLength = SONG.notes.sustainAt(noteIndex);
-        var noteType = SONG.notes.typeAt(noteIndex);
-
         var head = new Note(
-            noteTime,
-            noteLane,
+            chartNote.time,
+            chartNote.lane,
             null,
             false,
-            mustPress
+            chartNote.mustPress
         );
 
-        head.noteType = noteType;
-        head.sustainLength = sustainLength;
+        head.noteType = chartNote.type;
+        head.sustainLength = chartNote.sustain;
 
         var receptor = getReceptor(
-            mustPress,
-            noteLane
+            chartNote.mustPress,
+            chartNote.lane
         );
 
         if (receptor != null)
@@ -1297,21 +1239,21 @@ function spawnNotes():Void
 
         head.cameras = [camHUD];
 
-        addActiveNote(head);
+        notes.add(head);
 
         if (
-            sustainLength > 0
+            chartNote.sustain > 0
             && Conductor.stepCrochet > 0
         )
         {
             activeSustains.push({
                 head: head,
                 previous: head,
-                nextTime: noteTime + Conductor.stepCrochet,
-                endTime: noteTime + sustainLength,
-                lane: noteLane,
-                mustPress: mustPress,
-                noteType: noteType
+                nextTime: chartNote.time + Conductor.stepCrochet,
+                endTime: chartNote.time + chartNote.sustain,
+                lane: chartNote.lane,
+                mustPress: chartNote.mustPress,
+                noteType: chartNote.type
             });
         }
     }
@@ -1320,37 +1262,29 @@ function spawnNotes():Void
 }
 
 
-    function updateNotePositions(elapsed:Float):Void
+    function updateNotePositions():Void
     {
         for (note in notes.members)
         {
             if (note == null || !note.exists)
                 continue;
 
-            note.update(elapsed);
-
             var receptor = getReceptor(
                 note.mustPress,
                 note.noteData
             );
 
-            notes.beginRender();
-            var renderCount = 0;
-
-            renderCount < MAX_RENDERED_NOTES_PER_FRAME;
-
             if (receptor == null)
                 continue;
 
             var distance = (
-    note.strumTime - Conductor.songPosition
-) * scrollSpeed * songSpeed;
-distance = Math.max(0, distance);
+                note.strumTime - Conductor.songPosition
+            ) * scrollSpeed * songSpeed;
 
-if (downScroll)
-    note.y = receptor.y + distance;
-else
-    note.y = receptor.y - distance;
+            if (downScroll)
+                note.y = receptor.y + distance;
+            else
+                note.y = receptor.y - distance;
 
             note.x = receptor.x +
                 (receptor.width - note.width) / 2;
@@ -1445,7 +1379,7 @@ else
         var closest:Note = null;
         var closestDistance:Float = Math.POSITIVE_INFINITY;
 
-        for (note in activeNotesByLane[lane])
+        for (note in notes.members)
         {
             if (
                 note == null
@@ -1480,13 +1414,8 @@ else
 
     function holdLane(lane:Int):Void
     {
-        var laneNotes = activeNotesByLane[lane];
-        var i = laneNotes.length - 1;
-
-        while (i >= 0)
+        for (note in notes.members)
         {
-            var note = laneNotes[i];
-
             if (
                 note == null
                 || !note.exists
@@ -1497,35 +1426,44 @@ else
                 || note.tooLate
                 || !note.canBeHit
             )
-            {
-                i--;
                 continue;
-            }
 
             goodNoteHit(note);
-            i--;
         }
     }
 
-    function updateActiveNoteGameplay():Void
+    function updateOpponentNotes():Void
     {
-        var i = notes.members.length - 1;
-
-        while (i >= 0)
+        for (note in notes.members)
         {
-            var note = notes.members[i];
+            if (
+                note == null
+                || !note.exists
+                || note.mustPress
+                || note.hitByOpponent
+            )
+                continue;
 
-            if (note != null && note.exists)
-            {
-                if (!note.mustPress && !note.hitByOpponent &&
-                    note.strumTime <= Conductor.songPosition)
-                    opponentNoteHit(note);
-                else if (note.mustPress && !note.isSustainNote &&
-                    !note.wasGoodHit && note.tooLate)
-                    noteMiss(note);
-            }
+            if (note.strumTime <= Conductor.songPosition)
+                opponentNoteHit(note);
+        }
+    }
 
-            i--;
+    function updateMisses():Void
+    {
+        for (note in notes.members)
+        {
+            if (
+                note == null
+                || !note.exists
+                || !note.mustPress
+                || note.isSustainNote
+                || note.wasGoodHit
+                || !note.tooLate
+            )
+                continue;
+
+            noteMiss(note);
         }
     }
 
@@ -1688,12 +1626,7 @@ function updateCharactersBeat():Void
 
     function removeNote(note:Note):Void
     {
-        activeNotesByLane[laneIndex(note)].remove(note);
         notes.remove(note, true);
-        note.prevNote = null;
-        note.nextNote = null;
-        note.parent = null;
-        note.destroy();
     }
 
     function updateHUD():Void
@@ -1722,7 +1655,6 @@ function updateCharactersBeat():Void
             FlxG.sound.music.stop();
 
         notes.clear();
-        clearActiveNoteLanes();
         unspawnNotes = [];
 
         activeSustains = [];
@@ -1758,7 +1690,6 @@ function updateCharactersBeat():Void
     FlxG.sound.music = null;
 
     notes.clear();
-    clearActiveNoteLanes();
     unspawnNotes = [];
     activeSustains = [];
 
@@ -1822,14 +1753,15 @@ function updateCharactersBeat():Void
         return;
 
     spawnNotes();
-    updateNotePositions(elapsed);
+    updateNotePositions();
     updateInputs();
 
     #if mobile
     updateMobileArrows();
     #end
 
-    updateActiveNoteGameplay();
+    updateOpponentNotes();
+    updateMisses();
     updateHUD();
     updateBotplayNotes();
     checkGameOver();
@@ -1917,7 +1849,6 @@ if (countdownSprite != null)
     eventLoader = null;
 }
 
-    clearActiveNoteLanes();
     super.destroy();
    }
 }
