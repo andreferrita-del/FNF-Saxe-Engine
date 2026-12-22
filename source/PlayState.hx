@@ -70,7 +70,7 @@ class PlayState extends FlxState
     public var songSpeed:Float = 1;
     public var spawnTime:Float = 2000;
 
-    static inline var MAX_RENDERED_NOTES_PER_FRAME:Int = 54;
+    static inline var MAX_RENDERED_NOTES_PER_FRAME:Int = 64;
 
     // Countdown system (not inclused broooo)
 /*public var countdownTimer:FlxTimer;
