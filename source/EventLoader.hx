@@ -154,7 +154,7 @@ class EventLoader
             case "bf fade":
                 fadeCharacter(PlayState.boyfriend, value1, value2);
 
-            case "Rainbow Eyesores":
+            case "Rainbow Eyesore":
                 rainbowEyesores(value1, value2);
 
             default:
