@@ -9,6 +9,8 @@ import flixel.util.FlxColor;
 import flixel.util.FlxTimer;
 import flixel.tweens.FlxTween;
 import flixel.tweens.FlxEase;
+import flixel.graphics.frames.FlxAtlasFrames;
+import openfl.display.BlendMode;
 
 import characters.Character;
 
@@ -41,6 +43,12 @@ class EventLoader
     private var trailLength:Int = 5;
 
     private var fadeTexts:Array<FlxText> = [];
+
+    // RAINBOW EYESORES
+    public var flashingLights:Bool = true;
+    private var rainbowCore:FlxSprite;
+    private var rainbowTimer:FlxTimer;
+    private var rainbowTween:FlxTween;
 
     public function new(state:PlayState)
     {
@@ -142,8 +150,12 @@ class EventLoader
                 
             case "Opponent Fade":
                 fadeCharacter(PlayState.dad, value1, value2);
+                
             case "bf fade":
                 fadeCharacter(PlayState.boyfriend, value1, value2);
+
+            case "Rainbow Eyesores":
+                rainbowEyesores(value1, value2);
 
             default:
                 trace("EventLoader: Unknown event: " + name);
@@ -223,6 +235,124 @@ private function fadeCharacter(
             ease: FlxEase.linear
         }
     );
+}
+    // --------------------------------------------------
+// RAINBOW EYESORES
+// --------------------------------------------------
+
+private function rainbowEyesores(
+    value1:String,
+    value2:String
+):Void
+{
+    if (!flashingLights)
+    {
+        trace("Rainbow Eyesores disabled to prevent health issues!");
+        return;
+    }
+
+    // Event values
+    var moment:Float = parseFloat(value1, 1);
+    var speed:Float = parseFloat(value2, 1);
+
+    if (moment < 0)
+        moment = 0;
+
+    if (speed <= 0)
+        speed = 1;
+
+    // Clean previous instance
+    if (rainbowTimer != null)
+    {
+        rainbowTimer.cancel();
+        rainbowTimer = null;
+    }
+
+    if (rainbowTween != null)
+    {
+        rainbowTween.cancel();
+        rainbowTween = null;
+    }
+
+    if (rainbowCore != null)
+    {
+        PlayState.remove(rainbowCore, true);
+        rainbowCore.destroy();
+        rainbowCore = null;
+    }
+
+    // Create animated sprite
+    rainbowCore = new FlxSprite();
+
+    rainbowCore.frames = FlxAtlasFrames.fromSparrow(
+        "assets/images/rainbowEyesoresRes/raw/assets.png",
+        "assets/images/rainbowEyesoresRes/raw/assets.xml"
+    );
+
+    // Animation
+    rainbowCore.animation.addByPrefix(
+        "loop",
+        "idle",
+        Std.int(speed * 60),
+        true
+    );
+
+    rainbowCore.animation.play("loop");
+
+    // Scale
+    rainbowCore.scale.set(18, 18);
+    rainbowCore.updateHitbox();
+
+    // Screen center
+    rainbowCore.screenCenter();
+
+    // Camera
+    rainbowCore.scrollFactor.set(0, 0);
+    rainbowCore.cameras = [PlayState.camGame];
+
+    // Blend mode
+    rainbowCore.blend = BlendMode.MULTIPLY;
+
+    // Visible
+    rainbowCore.alpha = 1;
+
+    PlayState.add(rainbowCore);
+
+    // Wait before fading out
+    rainbowTimer = new FlxTimer();
+
+    rainbowTimer.start(moment, function(_)
+    {
+        if (rainbowCore == null)
+            return;
+
+        var fadeDuration:Float = 2 / PlayState.curBpm * 50;
+
+        if (fadeDuration <= 0)
+            fadeDuration = 0.1;
+
+        // Fade out
+        rainbowTween = FlxTween.tween(
+            rainbowCore,
+            {alpha: 0},
+            fadeDuration,
+            {
+                ease: FlxEase.linear,
+                onComplete: function(_)
+                {
+                    if (rainbowCore != null)
+                    {
+                        PlayState.remove(rainbowCore, true);
+                        rainbowCore.destroy();
+                        rainbowCore = null;
+                    }
+
+                    rainbowTween = null;
+                    rainbowTimer = null;
+                }
+            }
+        );
+    });
 }
 
     // --------------------------------------------------
@@ -993,6 +1123,27 @@ private function fadeCharacter(
         fadeTexts = [];
         events = [];
         eventIndex = 0;
+
+        // Rainbow Eyesores cleanup
+
+if (rainbowTimer != null)
+{
+    rainbowTimer.cancel();
+    rainbowTimer = null;
+}
+
+if (rainbowTween != null)
+{
+    rainbowTween.cancel();
+    rainbowTween = null;
+}
+
+if (rainbowCore != null)
+{
+    PlayState.remove(rainbowCore, true);
+    rainbowCore.destroy();
+    rainbowCore = null;
+}
 
         PlayState = null;
     }
