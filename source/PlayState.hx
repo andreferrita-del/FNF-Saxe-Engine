@@ -15,8 +15,10 @@ import flixel.tweens.FlxTween;
 import flixel.tweens.FlxEase;
 import flixel.math.FlxMath;
 import flixel.input.keyboard.FlxKey;
+import openfl.utils.Application;
 import Song.SwagSong;
 import openfl.utils.Assets;
+import openfl.system.Capabilities;
 import Song.SaxeNote;
 import states.MainMenuState;
 import flixel.FlxCamera;
@@ -270,6 +272,25 @@ eventLoader.load(SONG.song);
 
         startedCountdown = false;
 generatedMusic = false;
+
+        var versionText = new FlxText(
+    12,
+    FlxG.height - 30,
+    FlxG.width,
+    "Saxe Engine " + Application.current.meta.get("version")
+);
+
+versionText.setFormat(
+    null,
+    16,
+    0xFFFFFFFF,
+    LEFT
+);
+
+versionText.scrollFactor.set(0, 0);
+versionText.cameras = [camHUD];
+
+add(versionText);
 
 startCountdown();
     }
