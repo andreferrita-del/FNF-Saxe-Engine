@@ -125,8 +125,8 @@ public var defaultHudZoom:Float = 1;
     public var startedCountdown:Bool = false;
     public var endingSong:Bool = false;
 
-    public var downScroll:Bool = false;
-    public var middleScroll:Bool = true;
+    public var downScroll:Bool = true;
+    public var middleScroll:Bool = false;
 
     public var receptorY:Float = 570;
     public var scrollSpeed:Float = 0.45;
@@ -1263,33 +1263,52 @@ function spawnNotes():Void
 
 
     function updateNotePositions():Void
+{
+    for (note in notes.members)
     {
-        for (note in notes.members)
+        if (note == null || !note.exists)
+            continue;
+
+        var receptor = getReceptor(
+            note.mustPress,
+            note.noteData
+        );
+
+        if (receptor == null)
+            continue;
+
+        var distance:Float =
+            (note.strumTime - Conductor.songPosition)
+            * scrollSpeed
+            * songSpeed;
+
+        var targetY:Float;
+
+        if (downScroll)
+            targetY = receptor.y + distance;
+        else
+            targetY = receptor.y - distance;
+
+        if (!note.mustPress)
         {
-            if (note == null || !note.exists)
-                continue;
-
-            var receptor = getReceptor(
-                note.mustPress,
-                note.noteData
-            );
-
-            if (receptor == null)
-                continue;
-
-            var distance = (
-                note.strumTime - Conductor.songPosition
-            ) * scrollSpeed * songSpeed;
-
             if (downScroll)
-                note.y = receptor.y + distance;
+            {
+                if (targetY < receptor.y)
+                    targetY = receptor.y;
+            }
             else
-                note.y = receptor.y - distance;
-
-            note.x = receptor.x +
-                (receptor.width - note.width) / 2;
+            {
+                if (targetY > receptor.y)
+                    targetY = receptor.y;
+            }
         }
+
+        note.y = targetY;
+
+        note.x = receptor.x +
+            (receptor.width - note.width) / 2;
     }
+}
 
     function updateBPM():Void
     {
