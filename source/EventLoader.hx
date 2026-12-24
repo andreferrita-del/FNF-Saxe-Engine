@@ -292,8 +292,8 @@ class EventLoader
         rainbowCore = new FlxSprite();
 
         rainbowCore.frames = FlxAtlasFrames.fromSparrow(
-            "assets/images/rainbowEyesoresRes/raw/assets.png",
-            "assets/images/rainbowEyesoresRes/raw/assets.xml"
+            "assets/images/rainbowEyesoresRes/assets.png",
+            "assets/images/rainbowEyesoresRes/assets.xml"
         );
 
         rainbowCore.animation.addByPrefix(
