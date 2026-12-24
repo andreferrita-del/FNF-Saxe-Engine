@@ -1292,7 +1292,8 @@ function spawnNotes():Void
     spawnSustainNotes(limit);
 }
 
-    function updateNotePositions():Void
+ 
+function updateNotePositions():Void
 {
     for (note in notes.members)
     {
@@ -1315,16 +1316,18 @@ function spawnNotes():Void
         var targetY:Float;
 
         if (!downScroll)
+        {
             targetY = receptor.y + distance;
+
+            if (!note.mustPress)
+                targetY = Math.max(targetY, receptor.y);
+        }
         else
+        {
             targetY = receptor.y - distance;
 
-        if (!note.mustPress)
-        {
-            if (!downScroll)
+            if (!note.mustPress)
                 targetY = Math.min(targetY, receptor.y);
-            else
-                targetY = Math.max(targetY, receptor.y);
         }
 
         note.y = targetY;
