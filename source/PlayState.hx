@@ -959,11 +959,11 @@ function createReceptors():Void
 
     if (downScroll)
     {
-        strumY = FlxG.height - 100;
+        strumY = FlxG.height - 50;
     }
     else
     {
-        strumY = 150;
+        strumY = 50;
     }
 
     for (i in 0...4)
