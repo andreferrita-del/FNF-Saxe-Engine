@@ -36,11 +36,13 @@ class FreeplayState extends FlxState
     private var difficultyText:FlxText;
     private var helpText:FlxText;
     private var botplayText:FlxText;
+    private var downscrollText:FlxText;
 
     private var curSelected:Int = 0;
     private var curDifficulty:Int = 0;
 
     private var botplayEnabled:Bool = false;
+    private var downscrollEnabled:Bool = false;
 
     private var difficulties:Array<String> = ["Normal"];
 
@@ -69,6 +71,7 @@ class FreeplayState extends FlxState
         createInformation();
         createHelpText();
         createBotplayText();
+        createDownscrollText();
 
         #if mobile
         createMobileControls();
@@ -80,7 +83,6 @@ class FreeplayState extends FlxState
             showEmptyMessage();
     }
 
-    // 
     private function parseSongColor(value:Dynamic):Int
     {
         if (value == null)
@@ -307,7 +309,7 @@ class FreeplayState extends FlxState
             0,
             FlxG.height - 35,
             FlxG.width,
-            "UP/DOWN: SELECT    LEFT/RIGHT: DIFFICULTY    Y: BOTPLAY    ENTER: PLAY    ESC: BACK",
+            "UP/DOWN: SELECT    LEFT/RIGHT: DIFFICULTY    Y: DOWNSCROLL    X: BOTPLAY    ENTER: PLAY    ESC: BACK",
             14
         );
 
@@ -354,6 +356,50 @@ class FreeplayState extends FlxState
         botplayText.color = botplayEnabled
             ? FlxColor.LIME
             : FlxColor.RED;
+    }
+
+    private function createDownscrollText():Void
+    {
+        downscrollText = new FlxText(
+            0,
+            FlxG.height - 145,
+            FlxG.width,
+            "",
+            22
+        );
+
+        downscrollText.setFormat(
+            null,
+            22,
+            FlxColor.WHITE,
+            CENTER,
+            FlxTextBorderStyle.OUTLINE,
+            FlxColor.BLACK
+        );
+
+        add(downscrollText);
+
+        updateDownscrollText();
+    }
+
+    private function updateDownscrollText():Void
+    {
+        downscrollText.text = downscrollEnabled
+            ? "DOWNSCROLL: ON"
+            : "DOWNSCROLL: OFF";
+
+        downscrollText.color = downscrollEnabled
+            ? FlxColor.LIME
+            : FlxColor.RED;
+    }
+
+    private function toggleDownscroll():Void
+    {
+        downscrollEnabled = !downscrollEnabled;
+
+        updateDownscrollText();
+
+        trace("Downscroll: " + downscrollEnabled);
     }
 
     #if mobile
@@ -547,6 +593,8 @@ class FreeplayState extends FlxState
     {
         botplayEnabled = !botplayEnabled;
         updateBotplayText();
+
+        trace("Botplay: " + botplayEnabled);
     }
 
     private function selectSong():Void
@@ -560,9 +608,12 @@ class FreeplayState extends FlxState
         trace("Week: " + song.weekName);
         trace("Difficulty: " + difficulties[curDifficulty]);
         trace("Botplay: " + botplayEnabled);
+        trace("Downscroll: " + downscrollEnabled);
 
         var playState = new PlayState(song.songName);
+
         playState.cpuControlled = botplayEnabled;
+        playState.downscroll = downscrollEnabled;
 
         FlxG.switchState(() -> playState);
     }
@@ -595,7 +646,8 @@ class FreeplayState extends FlxState
         var accept:Bool = FlxG.keys.justPressed.ENTER;
         var back:Bool = FlxG.keys.justPressed.ESCAPE;
 
-        var toggle:Bool = FlxG.keys.justPressed.Y;
+        var toggleBot:Bool = FlxG.keys.justPressed.X;
+        var toggleDown:Bool = FlxG.keys.justPressed.Y;
 
         #if mobile
         var padUp:Bool = mobilePad.buttonUp.pressed;
@@ -610,7 +662,8 @@ class FreeplayState extends FlxState
 
         accept = accept || padAccept;
         back = back || padBack;
-        toggle = toggle || padToggle;
+
+        toggleBot = toggleBot || padToggle;
 
         lastUp = padUp;
         lastDown = padDown;
@@ -631,8 +684,11 @@ class FreeplayState extends FlxState
         if (FlxG.mouse.wheel != 0)
             changeSelection(-FlxG.mouse.wheel);
 
-        if (toggle)
+        if (toggleBot)
             toggleBotplay();
+
+        if (toggleDown)
+            toggleDownscroll();
 
         if (accept)
             selectSong();
