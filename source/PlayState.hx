@@ -963,7 +963,7 @@ function createReceptors():Void
     }
     else
     {
-        strumY = 50;
+        strumY = 350;
     }
 
     for (i in 0...4)
