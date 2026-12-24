@@ -63,6 +63,13 @@ class FreeplayState extends FlxState
 
         persistentUpdate = true;
 
+        // Inicializa o sistema de salvamento.
+        FlxG.save.bind("SaxeEngine");
+
+        // Carrega as configurações salvas.
+        botplayEnabled = FlxG.save.data.botplay == true;
+        downscrollEnabled = FlxG.save.data.downScroll == true;
+
         loadWeeks();
 
         createBackground();
@@ -81,6 +88,13 @@ class FreeplayState extends FlxState
             changeSelection(0, false);
         else
             showEmptyMessage();
+    }
+
+    private function saveSettings():Void
+    {
+        FlxG.save.data.botplay = botplayEnabled;
+        FlxG.save.data.downScroll = downscrollEnabled;
+        FlxG.save.flush();
     }
 
     private function parseSongColor(value:Dynamic):Int
@@ -213,20 +227,12 @@ class FreeplayState extends FlxState
     private function createHeader():Void
     {
         titleText = new FlxText(
-            0,
-            25,
-            FlxG.width,
-            "FREEPLAY",
-            42
+            0, 25, FlxG.width, "FREEPLAY", 42
         );
 
         titleText.setFormat(
-            null,
-            42,
-            FlxColor.WHITE,
-            CENTER,
-            FlxTextBorderStyle.OUTLINE,
-            FlxColor.BLACK
+            null, 42, FlxColor.WHITE, CENTER,
+            FlxTextBorderStyle.OUTLINE, FlxColor.BLACK
         );
 
         add(titleText);
@@ -248,16 +254,11 @@ class FreeplayState extends FlxState
             );
 
             songText.setFormat(
-                null,
-                30,
-                FlxColor.WHITE,
-                LEFT,
-                FlxTextBorderStyle.OUTLINE,
-                FlxColor.BLACK
+                null, 30, FlxColor.WHITE, LEFT,
+                FlxTextBorderStyle.OUTLINE, FlxColor.BLACK
             );
 
             songText.ID = i;
-
             songGroup.add(songText);
         }
     }
@@ -265,39 +266,23 @@ class FreeplayState extends FlxState
     private function createInformation():Void
     {
         infoText = new FlxText(
-            0,
-            90,
-            FlxG.width - 40,
-            "",
-            22
+            0, 90, FlxG.width - 40, "", 22
         );
 
         infoText.setFormat(
-            null,
-            22,
-            FlxColor.WHITE,
-            RIGHT,
-            FlxTextBorderStyle.OUTLINE,
-            FlxColor.BLACK
+            null, 22, FlxColor.WHITE, RIGHT,
+            FlxTextBorderStyle.OUTLINE, FlxColor.BLACK
         );
 
         add(infoText);
 
         difficultyText = new FlxText(
-            0,
-            FlxG.height - 110,
-            FlxG.width,
-            "",
-            28
+            0, FlxG.height - 110, FlxG.width, "", 28
         );
 
         difficultyText.setFormat(
-            null,
-            28,
-            FlxColor.WHITE,
-            CENTER,
-            FlxTextBorderStyle.OUTLINE,
-            FlxColor.BLACK
+            null, 28, FlxColor.WHITE, CENTER,
+            FlxTextBorderStyle.OUTLINE, FlxColor.BLACK
         );
 
         add(difficultyText);
@@ -309,15 +294,12 @@ class FreeplayState extends FlxState
             0,
             FlxG.height - 35,
             FlxG.width,
-            "UP/DOWN: SELECT    LEFT/RIGHT: DIFFICULTY    Y: DOWNSCROLL    X: BOTPLAY    ENTER: PLAY    ESC: BACK",
+            "UP/DOWN: SELECT    LEFT/RIGHT: DIFFICULTY    B: DOWNSCROLL    X: BOTPLAY    ENTER: PLAY    ESC: BACK",
             14
         );
 
         helpText.setFormat(
-            null,
-            14,
-            FlxColor.WHITE,
-            CENTER
+            null, 14, FlxColor.WHITE, CENTER
         );
 
         add(helpText);
@@ -326,24 +308,15 @@ class FreeplayState extends FlxState
     private function createBotplayText():Void
     {
         botplayText = new FlxText(
-            0,
-            FlxG.height - 75,
-            FlxG.width,
-            "",
-            22
+            0, FlxG.height - 75, FlxG.width, "", 22
         );
 
         botplayText.setFormat(
-            null,
-            22,
-            FlxColor.WHITE,
-            CENTER,
-            FlxTextBorderStyle.OUTLINE,
-            FlxColor.BLACK
+            null, 22, FlxColor.WHITE, CENTER,
+            FlxTextBorderStyle.OUTLINE, FlxColor.BLACK
         );
 
         add(botplayText);
-
         updateBotplayText();
     }
 
@@ -361,24 +334,15 @@ class FreeplayState extends FlxState
     private function createDownscrollText():Void
     {
         downscrollText = new FlxText(
-            0,
-            FlxG.height - 145,
-            FlxG.width,
-            "",
-            22
+            0, FlxG.height - 145, FlxG.width, "", 22
         );
 
         downscrollText.setFormat(
-            null,
-            22,
-            FlxColor.WHITE,
-            CENTER,
-            FlxTextBorderStyle.OUTLINE,
-            FlxColor.BLACK
+            null, 22, FlxColor.WHITE, CENTER,
+            FlxTextBorderStyle.OUTLINE, FlxColor.BLACK
         );
 
         add(downscrollText);
-
         updateDownscrollText();
     }
 
@@ -397,6 +361,7 @@ class FreeplayState extends FlxState
     {
         downscrollEnabled = !downscrollEnabled;
 
+        saveSettings();
         updateDownscrollText();
 
         trace("Downscroll: " + downscrollEnabled);
@@ -407,7 +372,7 @@ class FreeplayState extends FlxState
     {
         mobilePad = new FlxVirtualPad(
             FlxDPadMode.UP_DOWN,
-            FlxActionMode.A_B_X
+            FlxActionMode.A_B_X_Y
         );
 
         add(mobilePad);
@@ -417,18 +382,12 @@ class FreeplayState extends FlxState
     private function showEmptyMessage():Void
     {
         var emptyText = new FlxText(
-            0,
-            FlxG.height / 2 - 20,
-            FlxG.width,
-            "NO SONGS FOUND",
-            32
+            0, FlxG.height / 2 - 20,
+            FlxG.width, "NO SONGS FOUND", 32
         );
 
         emptyText.setFormat(
-            null,
-            32,
-            FlxColor.WHITE,
-            CENTER
+            null, 32, FlxColor.WHITE, CENTER
         );
 
         add(emptyText);
@@ -459,9 +418,7 @@ class FreeplayState extends FlxState
                 item,
                 {y: targetY},
                 0.35,
-                {
-                    ease: FlxEase.quadOut
-                }
+                {ease: FlxEase.quadOut}
             );
 
             songTweens.push(tween);
@@ -592,6 +549,8 @@ class FreeplayState extends FlxState
     private function toggleBotplay():Void
     {
         botplayEnabled = !botplayEnabled;
+
+        saveSettings();
         updateBotplayText();
 
         trace("Botplay: " + botplayEnabled);
@@ -613,16 +572,14 @@ class FreeplayState extends FlxState
         var playState = new PlayState(song.songName);
 
         playState.cpuControlled = botplayEnabled;
-        playState.downscroll = downscrollEnabled;
+        playState.downScroll = downscrollEnabled;
 
         FlxG.switchState(() -> playState);
     }
 
     private function goBack():Void
     {
-        FlxG.switchState(
-            () -> new MainMenuState()
-        );
+        FlxG.switchState(() -> new MainMenuState());
     }
 
     override public function update(elapsed:Float):Void
@@ -647,7 +604,7 @@ class FreeplayState extends FlxState
         var back:Bool = FlxG.keys.justPressed.ESCAPE;
 
         var toggleBot:Bool = FlxG.keys.justPressed.X;
-        var toggleDown:Bool = FlxG.keys.justPressed.Y;
+        var toggleDown:Bool = FlxG.keys.justPressed.B;
 
         #if mobile
         var padUp:Bool = mobilePad.buttonUp.pressed;
@@ -656,6 +613,7 @@ class FreeplayState extends FlxState
         var padAccept:Bool = mobilePad.buttonA.justPressed;
         var padBack:Bool = mobilePad.buttonB.justPressed;
         var padToggle:Bool = mobilePad.buttonX.justPressed;
+        var padDownscroll:Bool = mobilePad.buttonY.justPressed;
 
         up = up || (padUp && !lastUp);
         down = down || (padDown && !lastDown);
@@ -664,6 +622,7 @@ class FreeplayState extends FlxState
         back = back || padBack;
 
         toggleBot = toggleBot || padToggle;
+        toggleDown = toggleDown || padDownscroll;
 
         lastUp = padUp;
         lastDown = padDown;
