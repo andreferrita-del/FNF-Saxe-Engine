@@ -957,7 +957,7 @@ function createReceptors():Void
 
     var strumY:Float;
 
-    if (!downScroll)
+    if (downScroll)
     {
         strumY = FlxG.height - 150;
     }
@@ -1292,12 +1292,11 @@ function spawnNotes():Void
     spawnSustainNotes(limit);
 }
 
-
     function updateNotePositions():Void
 {
     for (note in notes.members)
     {
-        if (note == null || !note.exists)
+        if (note == null || !note.exists || !note.active)
             continue;
 
         var receptor = getReceptor(
@@ -1322,16 +1321,10 @@ function spawnNotes():Void
 
         if (!note.mustPress)
         {
-            if (downScroll)
-            {
-                if (targetY < receptor.y)
-                    targetY = receptor.y;
-            }
+            if (!downScroll)
+                targetY = Math.min(targetY, receptor.y);
             else
-            {
-                if (targetY > receptor.y)
-                    targetY = receptor.y;
-            }
+                targetY = Math.max(targetY, receptor.y);
         }
 
         note.y = targetY;
