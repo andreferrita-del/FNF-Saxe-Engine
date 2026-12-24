@@ -4,6 +4,7 @@ package states;
 import flixel.FlxG;
 import flixel.FlxState;
 import openfl.system.Capabilities;
+import openfl.utils.Application;
 import flixel.FlxSprite;
 import flixel.group.FlxGroup.FlxTypedGroup;
 import flixel.text.FlxText;
