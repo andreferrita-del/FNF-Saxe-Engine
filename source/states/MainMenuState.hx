@@ -3,6 +3,7 @@ package states;
 
 import flixel.FlxG;
 import flixel.FlxState;
+import openfl.system.Capabilities;
 import flixel.FlxSprite;
 import flixel.group.FlxGroup.FlxTypedGroup;
 import flixel.text.FlxText;
@@ -181,13 +182,12 @@ class MainMenuState extends FlxState
             menuItems.add(item);
         }
 
-        // Version
-        var version = new FlxText(
-            12,
-            FlxG.height - 30,
-            FlxG.width,
-            "Saxe Engine 0.1.0"
-        );
+var version = new FlxText(
+    12,
+    FlxG.height - 30,
+    FlxG.width,
+    "Saxe Engine " + Application.current.meta.get("version")
+);
 
         version.setFormat(
             null,
