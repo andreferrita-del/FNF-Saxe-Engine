@@ -955,18 +955,29 @@ function createReceptors():Void
     var opponentX = (FlxG.width * 0.25) - totalWidth / 2;
     var playerX = (FlxG.width * 0.75) - totalWidth / 2;
 
+    var strumY:Float;
+
+    if (downScroll)
+    {
+        strumY = FlxG.height - 150;
+    }
+    else
+    {
+        strumY = 150;
+    }
+
     for (i in 0...4)
     {
         var opponent = new StrumNote(
             opponentX + laneWidth * i,
-            receptorY,
+            strumY,
             i,
             0
         );
 
         var player = new StrumNote(
             playerX + laneWidth * i,
-            receptorY,
+            strumY,
             i,
             1
         );
@@ -983,7 +994,6 @@ function createReceptors():Void
 
     add(strumLineNotes);
 }
-    
 
 public function moveCameraToCharacter(character:Character):Void
 {
