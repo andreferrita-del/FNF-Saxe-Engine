@@ -959,7 +959,7 @@ function createReceptors():Void
 
     if (downScroll)
     {
-        strumY = FlxG.height - 150;
+        strumY = FlxG.height - 250;
     }
     else
     {
