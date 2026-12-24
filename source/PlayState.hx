@@ -127,7 +127,7 @@ public var defaultHudZoom:Float = 1;
     public var startedCountdown:Bool = false;
     public var endingSong:Bool = false;
 
-    public var downScroll:Bool = true;
+    public var downScroll:Bool = false;
     public var middleScroll:Bool = false;
 
     public var receptorY:Float = 570;
@@ -957,7 +957,7 @@ function createReceptors():Void
 
     var strumY:Float;
 
-    if (downScroll)
+    if (!downScroll)
     {
         strumY = FlxG.height - 150;
     }
@@ -1315,7 +1315,7 @@ function spawnNotes():Void
 
         var targetY:Float;
 
-        if (downScroll)
+        if (!downScroll)
             targetY = receptor.y + distance;
         else
             targetY = receptor.y - distance;
