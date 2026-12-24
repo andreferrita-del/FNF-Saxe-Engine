@@ -1,7 +1,9 @@
+
 package;
 
 import openfl.display.Sprite;
 import flixel.FlxGame;
+import flixel.FlxG;
 import states.TitleState;
 
 class Main extends Sprite
@@ -20,5 +22,8 @@ class Main extends Sprite
             60,
             true
         ));
+
+        FlxG.debugger.visible = true;
+        FlxG.debugger.drawDebug = true;
     }
 }
