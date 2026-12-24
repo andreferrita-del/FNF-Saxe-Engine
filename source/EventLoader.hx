@@ -1,8 +1,10 @@
+
 package;
 
 import flixel.FlxG;
 import flixel.FlxSprite;
 import flixel.text.FlxText;
+import PlayState;
 import EventParser.SaxeEvent;
 import flixel.util.FlxColor;
 import flixel.util.FlxTimer;
@@ -10,7 +12,6 @@ import flixel.tweens.FlxTween;
 import flixel.tweens.FlxEase;
 import flixel.graphics.frames.FlxAtlasFrames;
 import openfl.display.BlendMode;
-
 import characters.Character;
 
 class EventLoader
@@ -47,11 +48,12 @@ class EventLoader
     public var flashingLights:Bool = true;
     private var rainbowCore:FlxSprite;
     private var rainbowTimer:FlxTimer;
-    private var rainbowTween:FlxTween;
+    private var rainbowFadeTimer:FlxTimer;
+    private var rainbowFadeSteps:Int = 0;
 
     public function new(state:PlayState)
     {
-        playState = state;
+        this.playState = state;
         saveReceptorPositions();
     }
 
@@ -87,22 +89,16 @@ class EventLoader
         {
             var event = events[eventIndex];
 
-            if (event == null || songPosition < event.time)
+            if (songPosition < event.time)
                 break;
 
-            if (event.events != null)
+            for (subEvent in event.events)
             {
-                for (subEvent in event.events)
-                {
-                    if (subEvent != null)
-                    {
-                        executeEvent(
-                            subEvent.name,
-                            subEvent.value1,
-                            subEvent.value2
-                        );
-                    }
-                }
+                executeEvent(
+                    subEvent.name,
+                    subEvent.value1,
+                    subEvent.value2
+                );
             }
 
             eventIndex++;
@@ -177,9 +173,6 @@ class EventLoader
     ):Void
     {
         if (animationName == null || animationName.length == 0)
-            return;
-
-        if (characterName == null)
             return;
 
         var character:Character = null;
@@ -260,6 +253,10 @@ class EventLoader
             return;
         }
 
+        if (playState == null)
+            return;
+
+        // Event values
         var moment:Float = parseFloat(value1, 1);
         var speed:Float = parseFloat(value2, 1);
 
@@ -269,33 +266,38 @@ class EventLoader
         if (speed <= 0)
             speed = 1;
 
+        // Clean previous timers
         if (rainbowTimer != null)
         {
             rainbowTimer.cancel();
             rainbowTimer = null;
         }
 
-        if (rainbowTween != null)
+        if (rainbowFadeTimer != null)
         {
-            rainbowTween.cancel();
-            rainbowTween = null;
+            rainbowFadeTimer.cancel();
+            rainbowFadeTimer = null;
         }
 
+        // Clean previous sprite
         if (rainbowCore != null)
         {
-            if (playState != null)
-                playState.remove(rainbowCore, true);
+            playState.remove(rainbowCore, true);
             rainbowCore.destroy();
             rainbowCore = null;
         }
 
+        rainbowFadeSteps = 0;
+
+        // Create animated sprite
         rainbowCore = new FlxSprite();
 
         rainbowCore.frames = FlxAtlasFrames.fromSparrow(
-            "assets/images/rainbowEyesoresRes/assets.png",
-            "assets/images/rainbowEyesoresRes/assets.xml"
+            "assets/images/rainbowEyesoresRes/raw/assets.png",
+            "assets/images/rainbowEyesoresRes/raw/assets.xml"
         );
 
+        // Animation
         rainbowCore.animation.addByPrefix(
             "loop",
             "idle",
@@ -305,50 +307,60 @@ class EventLoader
 
         rainbowCore.animation.play("loop");
 
+        // Scale
         rainbowCore.scale.set(18, 18);
         rainbowCore.updateHitbox();
+
+        // Screen center
         rainbowCore.screenCenter();
 
+        // Camera
         rainbowCore.scrollFactor.set(0, 0);
         rainbowCore.cameras = [playState.camGame];
+
+        // Blend mode
         rainbowCore.blend = BlendMode.MULTIPLY;
+
+        // Visible
         rainbowCore.alpha = 1;
 
         playState.add(rainbowCore);
 
+        // Wait before fading
         rainbowTimer = new FlxTimer();
 
-        rainbowTimer.start(moment, function(_)
+        rainbowTimer.start(moment, function(timer:FlxTimer)
         {
             if (rainbowCore == null || playState == null)
                 return;
 
-            var fadeDuration:Float = (playState.curBpm > 0) ? (2 / playState.curBpm * 50) : 0.5;
+            // Gradual fade using FlxTimer
+            rainbowFadeSteps = 0;
 
-            if (fadeDuration <= 0 || !Math.isFinite(fadeDuration))
-                fadeDuration = 0.1;
+            rainbowFadeTimer = new FlxTimer();
 
-            rainbowTween = FlxTween.tween(
-                rainbowCore,
-                {alpha: 0},
-                fadeDuration,
+            rainbowFadeTimer.start(0.02, function(fadeTimer:FlxTimer)
+            {
+                if (rainbowCore == null || playState == null)
+                    return;
+
+                rainbowFadeSteps++;
+
+                rainbowCore.alpha = Math.max(
+                    0,
+                    1 - (rainbowFadeSteps / 25)
+                );
+
+                if (rainbowFadeSteps >= 25)
                 {
-                    ease: FlxEase.linear,
-                    onComplete: function(_)
-                    {
-                        if (rainbowCore != null)
-                        {
-                            if (playState != null)
-                                playState.remove(rainbowCore, true);
-                            rainbowCore.destroy();
-                            rainbowCore = null;
-                        }
+                    playState.remove(rainbowCore, true);
+                    rainbowCore.destroy();
+                    rainbowCore = null;
 
-                        rainbowTween = null;
-                        rainbowTimer = null;
-                    }
+                    rainbowFadeTimer = null;
+                    rainbowTimer = null;
                 }
-            );
+            }, 25);
         });
     }
 
@@ -356,7 +368,10 @@ class EventLoader
     // HELPERS
     // --------------------------------------------------
 
-    private function parseFloat(value:String, fallback:Float = 0):Float
+    private function parseFloat(
+        value:String,
+        fallback:Float = 0
+    ):Float
     {
         if (value == null || value.length == 0)
             return fallback;
@@ -366,7 +381,10 @@ class EventLoader
         return Math.isNaN(result) ? fallback : result;
     }
 
-    private function parseInt(value:String, fallback:Int = 0):Int
+    private function parseInt(
+        value:String,
+        fallback:Int = 0
+    ):Int
     {
         if (value == null || value.length == 0)
             return fallback;
@@ -521,8 +539,7 @@ class EventLoader
                 ease: FlxEase.linear,
                 onComplete: function(_)
                 {
-                    if (playState != null)
-                        playState.remove(flash, true);
+                    playState.remove(flash, true);
                     flash.destroy();
                 }
             }
@@ -1014,8 +1031,7 @@ class EventLoader
 
             if (oldTrail != null)
             {
-                if (playState != null)
-                    playState.remove(oldTrail, true);
+                playState.remove(oldTrail, true);
                 oldTrail.destroy();
             }
         }
@@ -1044,8 +1060,7 @@ class EventLoader
             {
                 if (trail != null)
                 {
-                    if (playState != null)
-                        playState.remove(trail, true);
+                    playState.remove(trail, true);
                     trail.destroy();
                 }
 
@@ -1067,8 +1082,7 @@ class EventLoader
 
             cancelTween(trail);
 
-            if (playState != null)
-                playState.remove(trail, true);
+            playState.remove(trail, true);
             trail.destroy();
         }
     }
@@ -1081,28 +1095,31 @@ class EventLoader
     {
         active = false;
 
+        // Stop Rainbow timers
         if (rainbowTimer != null)
         {
             rainbowTimer.cancel();
             rainbowTimer = null;
         }
 
-        if (rainbowTween != null)
+        if (rainbowFadeTimer != null)
         {
-            rainbowTween.cancel();
-            rainbowTween = null;
+            rainbowFadeTimer.cancel();
+            rainbowFadeTimer = null;
         }
 
-        if (rainbowCore != null)
-        {
-            if (playState != null)
-                playState.remove(rainbowCore, true);
-            rainbowCore.destroy();
-            rainbowCore = null;
-        }
+        rainbowFadeSteps = 0;
 
         if (playState != null)
         {
+            // Rainbow cleanup
+            if (rainbowCore != null)
+            {
+                playState.remove(rainbowCore, true);
+                rainbowCore.destroy();
+                rainbowCore = null;
+            }
+
             if (cinematicUpper != null)
             {
                 cancelTween(cinematicUpper);
