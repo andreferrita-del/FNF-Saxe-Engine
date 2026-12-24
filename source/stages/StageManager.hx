@@ -9,6 +9,7 @@ import haxe.Json;
 import openfl.utils.Assets;
 
 import shaders.DreamyShader;
+import shaders.VerticalWaveShader;
 
 using StringTools;
 
@@ -106,7 +107,8 @@ class StageManager extends FlxBasic
             ? "stage"
             : name.trim();
 
-        var path:String = "assets/stages/" + stageName + "/stage.json";
+        var path:String =
+            "assets/stages/" + stageName + "/stage.json";
 
         if (!Assets.exists(path))
         {
@@ -325,11 +327,14 @@ class StageManager extends FlxBasic
                 case "GlitchShader":
                     shader = new GlitchShader();
 
-                case "FlagEffect":
+                case "FlagShader":
                     shader = new FlagEffect();
 
                 case "DreamyShader":
                     shader = new DreamyShader();
+
+                case "VerticalWaveShader":
+                    shader = new VerticalWaveShader();
 
                 default:
                     trace("Saxe Stage: Unknown shader: " + shaderName);
@@ -411,6 +416,19 @@ class StageManager extends FlxBasic
             if (Reflect.hasField(values, "uWaveAmplitude"))
                 dreamy.setWaveAmplitude(getFloat(values, "uWaveAmplitude", 0.02));
         }
+        else if (Std.isOfType(shader, VerticalWaveShader))
+        {
+            var wave:VerticalWaveShader = cast shader;
+
+            if (Reflect.hasField(values, "uSpeed"))
+                wave.setSpeed(getFloat(values, "uSpeed", 0.3));
+
+            if (Reflect.hasField(values, "uFrequency"))
+                wave.setFrequency(getFloat(values, "uFrequency", 5.0));
+
+            if (Reflect.hasField(values, "uWaveAmplitude"))
+                wave.setWaveAmplitude(getFloat(values, "uWaveAmplitude", 0.02));
+        }
     }
 
     public function setShaderValue(
@@ -486,6 +504,25 @@ class StageManager extends FlxBasic
                         trace("Saxe Stage: Unknown Dreamy parameter: " + parameterName);
                 }
             }
+            else if (Std.isOfType(entry.shader, VerticalWaveShader))
+            {
+                var wave:VerticalWaveShader = cast entry.shader;
+
+                switch (parameterName)
+                {
+                    case "uSpeed":
+                        wave.setSpeed(value);
+
+                    case "uFrequency":
+                        wave.setFrequency(value);
+
+                    case "uWaveAmplitude":
+                        wave.setWaveAmplitude(value);
+
+                    default:
+                        trace("Saxe Stage: Unknown VerticalWave parameter: " + parameterName);
+                }
+            }
         }
     }
 
@@ -509,6 +546,10 @@ class StageManager extends FlxBasic
             else if (Std.isOfType(entry.shader, DreamyShader))
             {
                 (cast entry.shader:DreamyShader).updateShader(elapsed);
+            }
+            else if (Std.isOfType(entry.shader, VerticalWaveShader))
+            {
+                (cast entry.shader:VerticalWaveShader).updateShader(elapsed);
             }
         }
     }
