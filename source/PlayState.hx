@@ -15,7 +15,7 @@ import flixel.tweens.FlxTween;
 import flixel.tweens.FlxEase;
 import flixel.math.FlxMath;
 import flixel.input.keyboard.FlxKey;
-import openfl.utils.Application;
+import lime.app.Application;
 import Song.SwagSong;
 import openfl.utils.Assets;
 import openfl.system.Capabilities;
