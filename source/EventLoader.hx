@@ -623,7 +623,7 @@ class EventLoader
         else
         {
             // Keep the original upscroll behavior.
-            destinationY = targetY + 100;
+            destinationY = targetY + 50;
         }
 
         FlxTween.tween(
