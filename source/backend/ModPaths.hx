@@ -124,8 +124,7 @@ class ModPaths
         if (!StringTools.endsWith(prefix, "/"))
             prefix += "/";
 
-        var normalizedExtension:String =
-            StringTools.toLowerCase(extension);
+        var normalizedExtension:String = extension.toLowerCase();
 
         // Original engine assets.
         var assets:Array<String> = Assets.list();
@@ -138,7 +137,7 @@ class ModPaths
             if (
                 StringTools.startsWith(normalized, prefix)
                 && StringTools.endsWith(
-                    StringTools.toLowerCase(normalized),
+                    normalized.toLowerCase(),
                     normalizedExtension
                 )
             )
@@ -173,7 +172,7 @@ class ModPaths
                 {
                     if (
                         !StringTools.endsWith(
-                            StringTools.toLowerCase(file),
+                            file.toLowerCase(),
                             normalizedExtension
                         )
                     )
