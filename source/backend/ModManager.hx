@@ -24,49 +24,65 @@ class ModManager
     public static var initialized:Bool = false;
 
     public static function initialize():Void
+    
+public static function initialize():Void
+{
+    if (initialized)
+        return;
+
+    #if android
+    var external = Sys.getEnv("EXTERNAL_STORAGE");
+
+    if (external == null || external == "")
+        external = "/storage/emulated/0";
+
+    modsDirectory = external + "/SaxeMods";
+    #else
+    modsDirectory = Sys.getCwd() + "/SaxeMods";
+    #end
+
+    trace("========== MOD MANAGER DEBUG ==========");
+    trace("Mods directory: " + modsDirectory);
+
+    #if sys
+    try
     {
-        if (initialized)
-            return;
+        trace("Directory exists: " + FileSystem.exists(modsDirectory));
 
-        #if sys
-        try
+        if (!FileSystem.exists(modsDirectory))
         {
-            #if android
-            var external:String = Sys.getEnv("EXTERNAL_STORAGE");
-
-            if (external == null || external == "")
-                external = "/storage/emulated/0";
-
-            modsDirectory = external + "/SaxeMods";
-            #else
-            modsDirectory = Sys.getCwd() + "/SaxeMods";
-            #end
-
-            if (!FileSystem.exists(modsDirectory))
-                FileSystem.createDirectory(modsDirectory);
-
-            if (!FileSystem.isDirectory(modsDirectory))
-            {
-                trace("Saxe Mods: Invalid mods directory.");
-                initialized = true;
-                return;
-            }
-
-            loadMods();
+            trace("Creating SaxeMods directory...");
+            FileSystem.createDirectory(modsDirectory);
         }
-        catch (e:Dynamic)
+
+        trace("Directory exists after check: " + FileSystem.exists(modsDirectory));
+
+        if (FileSystem.exists(modsDirectory))
         {
-            trace("Saxe Mods: Initialization failed: " + e);
-            mods = [];
+            var folders = FileSystem.readDirectory(modsDirectory);
+
+            trace("Entries found: " + folders.length);
+
+            for (folder in folders)
+                trace("Found: " + folder);
         }
-        #else
-        trace("Saxe Mods: Filesystem unavailable on this target.");
-        #end
 
-        initialized = true;
+        loadMods();
 
-        trace("Saxe Mods: " + mods.length + " mods loaded.");
+        trace("Mods successfully loaded: " + mods.length);
     }
+    catch (e:Dynamic)
+    {
+        trace("MOD MANAGER ERROR: " + e);
+    }
+    #else
+    trace("SYS TARGET NOT ENABLED!");
+    #end
+
+    initialized = true;
+
+    trace("=======================================");
+}
 
     public static function loadMods():Void
     {
