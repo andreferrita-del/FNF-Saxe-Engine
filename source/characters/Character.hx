@@ -5,7 +5,13 @@ import flixel.FlxSprite;
 import flixel.graphics.frames.FlxAtlasFrames;
 import flixel.math.FlxPoint;
 import openfl.utils.Assets;
+import openfl.display.BitmapData;
 import haxe.Json;
+import backend.ModPaths;
+
+#if sys
+import sys.FileSystem;
+#end
 
 typedef CharacterAnimation =
 {
@@ -67,14 +73,12 @@ class Character extends FlxSprite
     public function loadCharacter(character:String):Void
     {
         curCharacter = character;
-
-        // Padrão: 1 segundo.
         singDuration = 1.0;
 
         var basePath = "assets/data/characters/" + character + "/";
         var jsonPath = basePath + "character.json";
 
-        if (!Assets.exists(jsonPath))
+        if (!ModPaths.exists(jsonPath))
         {
             trace("Saxe Character: Configuration not found: " + jsonPath);
             return;
@@ -82,57 +86,49 @@ class Character extends FlxSprite
 
         try
         {
-            config = cast Json.parse(Assets.getText(jsonPath));
+            config = cast Json.parse(ModPaths.getText(jsonPath));
 
             if (config == null || config.image == null)
-            {
-                trace("Saxe Character: Invalid character configuration.");
-                return;
-            }
+                throw "Invalid character configuration.";
 
-            // Sing Duration
-            // Se não existir, for zero ou negativo, mantém 1 segundo.
-            if (
-                config.singDuration != null &&
-                config.singDuration > 0
-            )
-            {
-                singDuration = config.singDuration;
-            }
-            else
-            {
-                singDuration = 1.0;
-            }
+            singDuration = config.singDuration != null && config.singDuration > 0
+                ? config.singDuration
+                : 1.0;
 
             var imagePath = basePath + config.image + ".png";
             var xmlPath = basePath + config.image + ".xml";
 
-            if (!Assets.exists(imagePath) || !Assets.exists(xmlPath))
-            {
-                trace("Saxe Character: Spritesheet not found: " + imagePath);
-                return;
-            }
+            if (!ModPaths.exists(imagePath) || !ModPaths.exists(xmlPath))
+                throw "Spritesheet or XML not found: " + imagePath;
 
-            frames = FlxAtlasFrames.fromSparrow(
-                imagePath,
-                xmlPath
-            );
+            var resolvedImage = ModPaths.resolve(imagePath);
+            var resolvedXML = ModPaths.resolve(xmlPath);
+
+            #if sys
+            if (resolvedImage != imagePath && FileSystem.exists(resolvedImage))
+            {
+                var bitmap = BitmapData.fromFile(resolvedImage);
+                var xml = ModPaths.getText(xmlPath);
+
+                if (bitmap == null)
+                    throw "Could not load external character bitmap.";
+
+                frames = FlxAtlasFrames.fromSparrow(bitmap, xml);
+            }
+            else
+            #end
+            {
+                frames = FlxAtlasFrames.fromSparrow(imagePath, xmlPath);
+            }
 
             if (frames == null)
-            {
-                trace("Saxe Character: Failed to load atlas.");
-                return;
-            }
+                throw "Failed to load character atlas.";
 
             if (config.scale != null && config.scale > 0)
-            {
                 scale.set(config.scale, config.scale);
-            }
 
             if (config.flipX != null)
-            {
                 flipX = config.flipX;
-            }
 
             antialiasing = config.antialiasing == null
                 ? true
@@ -140,19 +136,12 @@ class Character extends FlxSprite
 
             if (config.position != null && config.position.length >= 2)
             {
-                characterOffset.set(
-                    config.position[0],
-                    config.position[1]
-                );
-
+                characterOffset.set(config.position[0], config.position[1]);
                 x += characterOffset.x;
                 y += characterOffset.y;
             }
 
-            if (
-                config.cameraPosition != null &&
-                config.cameraPosition.length >= 2
-            )
+            if (config.cameraPosition != null && config.cameraPosition.length >= 2)
             {
                 cameraPosition.set(
                     config.cameraPosition[0],
@@ -164,27 +153,13 @@ class Character extends FlxSprite
             {
                 for (anim in config.animations)
                 {
-                    if (
-                        anim == null ||
-                        anim.name == null ||
-                        anim.prefix == null
-                    )
-                    {
+                    if (anim == null || anim.name == null || anim.prefix == null)
                         continue;
-                    }
 
-                    var fps = anim.fps == null || anim.fps <= 0
-                        ? 24
-                        : anim.fps;
+                    var fps = anim.fps == null || anim.fps <= 0 ? 24 : anim.fps;
+                    var loop = anim.loop == null ? false : anim.loop;
 
-                    var shouldLoop = anim.loop == null
-                        ? false
-                        : anim.loop;
-
-                    if (
-                        anim.indices != null &&
-                        anim.indices.length > 0
-                    )
+                    if (anim.indices != null && anim.indices.length > 0)
                     {
                         animation.addByIndices(
                             anim.name,
@@ -192,31 +167,20 @@ class Character extends FlxSprite
                             anim.indices,
                             "",
                             fps,
-                            shouldLoop
+                            loop
                         );
                     }
                     else
                     {
-                        animation.addByPrefix(
-                            anim.name,
-                            anim.prefix,
-                            fps,
-                            shouldLoop
-                        );
+                        animation.addByPrefix(anim.name, anim.prefix, fps, loop);
                     }
                 }
             }
 
             updateHitbox();
-
             dance();
 
-            trace(
-                "Saxe Character: Successfully loaded: " +
-                character +
-                " | Sing Duration: " +
-                singDuration
-            );
+            trace("Saxe Character: Successfully loaded: " + character);
         }
         catch (e:Dynamic)
         {
@@ -231,20 +195,10 @@ class Character extends FlxSprite
         frame:Int = 0
     ):Void
     {
-        if (
-            animName == null ||
-            animation.getByName(animName) == null
-        )
-        {
+        if (animName == null || animation.getByName(animName) == null)
             return;
-        }
 
-        animation.play(
-            animName,
-            force,
-            reversed,
-            frame
-        );
+        animation.play(animName, force, reversed, frame);
 
         if (config != null && config.animations != null)
         {
@@ -252,15 +206,10 @@ class Character extends FlxSprite
             {
                 if (anim.name == animName)
                 {
-                    var offsetX = anim.offsetX == null
-                        ? 0
-                        : anim.offsetX;
-
-                    var offsetY = anim.offsetY == null
-                        ? 0
-                        : anim.offsetY;
-
-                    offset.set(offsetX, offsetY);
+                    offset.set(
+                        anim.offsetX == null ? 0 : anim.offsetX,
+                        anim.offsetY == null ? 0 : anim.offsetY
+                    );
 
                     break;
                 }
@@ -268,28 +217,21 @@ class Character extends FlxSprite
         }
 
         if (StringTools.startsWith(animName, "sing"))
-        {
             holdTimer = 0;
-        }
     }
 
     public function dance():Void
     {
-        if (
-            animation.getByName("danceLeft") != null &&
-            animation.getByName("danceRight") != null
-        )
+        if (animation.getByName("danceLeft") != null
+            && animation.getByName("danceRight") != null)
         {
             danced = !danced;
-
             playAnim(danced ? "danceRight" : "danceLeft");
             return;
         }
 
         if (animation.getByName("idle") != null)
-        {
             playAnim("idle");
-        }
     }
 
     override public function update(elapsed:Float):Void
@@ -297,19 +239,13 @@ class Character extends FlxSprite
         super.update(elapsed);
 
         if (animation.curAnim == null)
-        {
             return;
-        }
 
         if (!StringTools.startsWith(animation.curAnim.name, "sing"))
-        {
             return;
-        }
 
         if (holdTimer < singDuration)
-        {
             holdTimer += elapsed;
-        }
 
         if (holdTimer >= singDuration && !isPlayer)
         {
