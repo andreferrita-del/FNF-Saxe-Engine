@@ -1,4 +1,3 @@
-
 package backend;
 
 import haxe.Json;
@@ -21,9 +20,7 @@ typedef SaxeModInfo =
 class ModManager
 {
     public static var mods:Array<SaxeModInfo> = [];
-
     public static var modsDirectory:String = "";
-
     public static var initialized:Bool = false;
 
     public static function initialize():Void
@@ -31,25 +28,42 @@ class ModManager
         if (initialized)
             return;
 
-        initialized = true;
-
-        #if android
-        var external = Sys.getEnv("EXTERNAL_STORAGE");
-
-        if (external == null || external == "")
-            external = "/storage/emulated/0";
-
-        modsDirectory = external + "/SaxeMods";
-        #else
-        modsDirectory = Sys.getCwd() + "SaxeMods";
-        #end
-
         #if sys
-        if (!FileSystem.exists(modsDirectory))
-            FileSystem.createDirectory(modsDirectory);
+        try
+        {
+            #if android
+            var external:String = Sys.getEnv("EXTERNAL_STORAGE");
 
-        loadMods();
+            if (external == null || external == "")
+                external = "/storage/emulated/0";
+
+            modsDirectory = external + "/SaxeMods";
+            #else
+            modsDirectory = Sys.getCwd() + "/SaxeMods";
+            #end
+
+            if (!FileSystem.exists(modsDirectory))
+                FileSystem.createDirectory(modsDirectory);
+
+            if (!FileSystem.isDirectory(modsDirectory))
+            {
+                trace("Saxe Mods: Invalid mods directory.");
+                initialized = true;
+                return;
+            }
+
+            loadMods();
+        }
+        catch (e:Dynamic)
+        {
+            trace("Saxe Mods: Initialization failed: " + e);
+            mods = [];
+        }
+        #else
+        trace("Saxe Mods: Filesystem unavailable on this target.");
         #end
+
+        initialized = true;
 
         trace("Saxe Mods: " + mods.length + " mods loaded.");
     }
@@ -59,53 +73,75 @@ class ModManager
         mods = [];
 
         #if sys
-        if (!FileSystem.exists(modsDirectory))
-            return;
-
-        var folders = FileSystem.readDirectory(modsDirectory);
-
-        folders.sort(Reflect.compare);
-
-        for (folder in folders)
+        try
         {
-            var modPath = modsDirectory + "/" + folder;
-            var configPath = modPath + "/mod.json";
+            if (
+                modsDirectory == ""
+                || !FileSystem.exists(modsDirectory)
+                || !FileSystem.isDirectory(modsDirectory)
+            )
+                return;
 
-            if (!FileSystem.isDirectory(modPath))
-                continue;
+            var folders:Array<String> =
+                FileSystem.readDirectory(modsDirectory);
 
-            if (!FileSystem.exists(configPath))
-                continue;
+            folders.sort(Reflect.compare);
 
-            try
+            for (folder in folders)
             {
-                var config:Dynamic = Json.parse(
-                    File.getContent(configPath)
-                );
+                try
+                {
+                    var modPath:String =
+                        modsDirectory + "/" + folder;
 
-                if (config == null)
-                    continue;
+                    var configPath:String =
+                        modPath + "/mod.json";
 
-                if (Reflect.field(config, "enabled") == false)
-                    continue;
+                    if (!FileSystem.isDirectory(modPath))
+                        continue;
 
-                var mod:SaxeModInfo = {
-                    id: getString(config, "id", folder),
-                    name: getString(config, "name", folder),
-                    description: getString(config, "description", ""),
-                    version: getString(config, "version", "1.0.0"),
-                    author: getString(config, "author", "Unknown"),
-                    path: modPath
-                };
+                    if (!FileSystem.exists(configPath))
+                        continue;
 
-                mods.push(mod);
+                    if (FileSystem.isDirectory(configPath))
+                        continue;
 
-                trace("Saxe Mods: Loaded " + mod.name);
+                    var config:Dynamic = Json.parse(
+                        File.getContent(configPath)
+                    );
+
+                    if (config == null)
+                        continue;
+
+                    if (Reflect.field(config, "enabled") == false)
+                        continue;
+
+                    var mod:SaxeModInfo =
+                    {
+                        id: getString(config, "id", folder),
+                        name: getString(config, "name", folder),
+                        description: getString(config, "description", ""),
+                        version: getString(config, "version", "1.0.0"),
+                        author: getString(config, "author", "Unknown"),
+                        path: modPath
+                    };
+
+                    mods.push(mod);
+
+                    trace("Saxe Mods: Loaded " + mod.name);
+                }
+                catch (e:Dynamic)
+                {
+                    trace(
+                        "Saxe Mods: Failed to load "
+                        + folder + ": " + e
+                    );
+                }
             }
-            catch (e:Dynamic)
-            {
-                trace("Saxe Mods: Failed to load " + folder + ": " + e);
-            }
+        }
+        catch (e:Dynamic)
+        {
+            trace("Saxe Mods: Cannot read mods directory: " + e);
         }
         #end
     }
@@ -116,12 +152,19 @@ class ModManager
         fallback:String
     ):String
     {
-        var value = Reflect.field(data, field);
+        try
+        {
+            var value:Dynamic = Reflect.field(data, field);
 
-        if (value == null)
+            if (value == null)
+                return fallback;
+
+            return Std.string(value);
+        }
+        catch (e:Dynamic)
+        {
             return fallback;
-
-        return Std.string(value);
+        }
     }
 
     public static function getMods():Array<SaxeModInfo>
