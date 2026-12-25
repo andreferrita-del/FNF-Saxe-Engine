@@ -5,6 +5,7 @@ import openfl.display.Sprite;
 import flixel.FlxGame;
 import states.TitleState;
 import lime.app.Application;
+import backend.ModManager;
 import openfl.text.TextField;
 import openfl.text.TextFormat;
 import openfl.events.Event;
@@ -30,14 +31,9 @@ class Main extends Sprite
 
         app.window.frameRate = 350;
 
-        addChild(new FlxGame(
-            1280,
-            720,
-            TitleState,
-            60,
-            60,
-            false
-        ));
+        ModManager.initialize();
+        
+        addChild(new FlxGame(1280,720,TitleState,60,60,false));
 
         fpsText = new TextField();
         fpsText.defaultTextFormat = new TextFormat(
