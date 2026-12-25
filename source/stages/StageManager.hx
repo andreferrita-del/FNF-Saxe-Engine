@@ -5,11 +5,17 @@ import flixel.FlxBasic;
 import flixel.FlxState;
 import flixel.FlxSprite;
 import flixel.system.FlxAssets.FlxShader;
+import flixel.graphics.FlxGraphic;
+import openfl.display.BitmapData;
 import haxe.Json;
-import openfl.utils.Assets;
+import backend.ModPaths;
 
 import shaders.DreamyShader;
 import shaders.VerticalWaveShader;
+
+#if sys
+import sys.FileSystem;
+#end
 
 using StringTools;
 
@@ -34,7 +40,6 @@ typedef StageObjectData =
     var scrollX:Float;
     var scrollY:Float;
     var scale:Float;
-
     @:optional var antialiasing:Bool;
     @:optional var shaders:Array<StageShaderData>;
 }
@@ -51,7 +56,6 @@ typedef StageConfig =
     var cameraZoom:Float;
     var background:String;
     var objects:Array<StageObjectData>;
-
     var boyfriend:StageCharacterData;
     var opponent:StageCharacterData;
     var girlfriend:StageCharacterData;
@@ -67,7 +71,6 @@ typedef StageShaderRuntime =
 class StageManager extends FlxBasic
 {
     public var state:FlxState;
-
     public var stageName:String = "stage";
     public var cameraZoom:Float = 1.0;
 
@@ -83,7 +86,6 @@ class StageManager extends FlxBasic
     public function new(state:FlxState)
     {
         super();
-
         this.state = state;
         resetPositions();
     }
@@ -103,14 +105,11 @@ class StageManager extends FlxBasic
         cameraZoom = 1.0;
         resetPositions();
 
-        stageName = name == null || name.trim() == ""
-            ? "stage"
-            : name.trim();
+        stageName = name == null || name.trim() == "" ? "stage" : name.trim();
 
-        var path:String =
-            "assets/stages/" + stageName + "/stage.json";
+        var path = "assets/stages/" + stageName + "/stage.json";
 
-        if (!Assets.exists(path))
+        if (!ModPaths.exists(path))
         {
             trace("Saxe Stage: Stage not found: " + path);
             loadDefaultStage();
@@ -119,13 +118,12 @@ class StageManager extends FlxBasic
 
         try
         {
-            var raw:Dynamic = Json.parse(Assets.getText(path));
+            var raw:Dynamic = Json.parse(ModPaths.getText(path));
 
             if (raw == null)
                 throw "Invalid stage JSON.";
 
             config = cast raw;
-
             cameraZoom = getFloat(raw, "cameraZoom", 1.0);
 
             if (cameraZoom <= 0)
@@ -154,34 +152,20 @@ class StageManager extends FlxBasic
                     addStageObject(objectData);
             }
 
-            trace(
-                "Saxe Stage: Loaded " +
-                stageName +
-                " | Zoom: " +
-                cameraZoom
-            );
+            trace("Saxe Stage: Loaded " + stageName + " | Zoom: " + cameraZoom);
         }
         catch (e:Dynamic)
         {
             trace("Saxe Stage Error: " + e);
-
             clearStage();
             loadDefaultStage();
         }
     }
 
-    function readPosition(
-        data:Dynamic,
-        fallback:StagePosition
-    ):StagePosition
+    function readPosition(data:Dynamic, fallback:StagePosition):StagePosition
     {
         if (data == null)
-        {
-            return {
-                x: fallback.x,
-                y: fallback.y
-            };
-        }
+            return {x: fallback.x, y: fallback.y};
 
         return {
             x: getFloat(data, "x", fallback.x),
@@ -189,11 +173,7 @@ class StageManager extends FlxBasic
         };
     }
 
-    function getFloat(
-        data:Dynamic,
-        field:String,
-        fallback:Float
-    ):Float
+    function getFloat(data:Dynamic, field:String, fallback:Float):Float
     {
         if (data == null || !Reflect.hasField(data, field))
             return fallback;
@@ -203,30 +183,20 @@ class StageManager extends FlxBasic
         if (value == null)
             return fallback;
 
-        var result:Float = Std.parseFloat(Std.string(value));
-
+        var result = Std.parseFloat(Std.string(value));
         return Math.isFinite(result) ? result : fallback;
     }
 
-    function getString(
-        data:Dynamic,
-        field:String,
-        fallback:String
-    ):String
+    function getString(data:Dynamic, field:String, fallback:String):String
     {
         if (data == null || !Reflect.hasField(data, field))
             return fallback;
 
         var value:Dynamic = Reflect.field(data, field);
-
         return value == null ? fallback : Std.string(value);
     }
 
-    function getBool(
-        data:Dynamic,
-        field:String,
-        fallback:Bool
-    ):Bool
+    function getBool(data:Dynamic, field:String, fallback:Bool):Bool
     {
         if (data == null || !Reflect.hasField(data, field))
             return fallback;
@@ -247,16 +217,15 @@ class StageManager extends FlxBasic
         if (data == null || state == null)
             return;
 
-        var objectName:String = getString(data, "name", "object");
-        var image:String = getString(data, "image", "");
+        var objectName = getString(data, "name", "object");
+        var image = getString(data, "image", "");
 
         if (image == "")
             return;
 
-        var imagePath:String =
-            "assets/stages/" + stageName + "/" + image + ".png";
+        var imagePath = "assets/stages/" + stageName + "/" + image + ".png";
 
-        if (!Assets.exists(imagePath))
+        if (!ModPaths.exists(imagePath))
         {
             trace("Saxe Stage: Image not found: " + imagePath);
             return;
@@ -269,11 +238,28 @@ class StageManager extends FlxBasic
 
         try
         {
-            sprite.loadGraphic(imagePath);
+            var resolved = ModPaths.resolve(imagePath);
+
+            #if sys
+            if (resolved != imagePath && FileSystem.exists(resolved))
+            {
+                var bitmap = BitmapData.fromFile(resolved);
+
+                if (bitmap == null)
+                    throw "Could not load external stage bitmap.";
+
+                var graphic = FlxGraphic.fromBitmapData(bitmap, false, resolved, false);
+                sprite.loadGraphic(graphic);
+            }
+            else
+            #end
+            {
+                sprite.loadGraphic(imagePath);
+            }
         }
         catch (e:Dynamic)
         {
-            trace("Saxe Stage: Failed to load " + imagePath);
+            trace("Saxe Stage: Failed to load " + imagePath + ": " + e);
             sprite.destroy();
             return;
         }
@@ -283,14 +269,13 @@ class StageManager extends FlxBasic
             getFloat(data, "scrollY", 1)
         );
 
-        var objectScale:Float = getFloat(data, "scale", 1.0);
+        var objectScale = getFloat(data, "scale", 1.0);
 
         if (objectScale <= 0)
             objectScale = 1.0;
 
         sprite.scale.set(objectScale, objectScale);
         sprite.updateHitbox();
-
         sprite.antialiasing = getBool(data, "antialiasing", true);
 
         state.add(sprite);
@@ -299,13 +284,7 @@ class StageManager extends FlxBasic
         var shaderData:Dynamic = Reflect.field(data, "shaders");
 
         if (shaderData != null && Std.isOfType(shaderData, Array))
-        {
-            loadObjectShaders(
-                objectName,
-                sprite,
-                cast shaderData
-            );
-        }
+            loadObjectShaders(objectName, sprite, cast shaderData);
     }
 
     function loadObjectShaders(
@@ -319,23 +298,19 @@ class StageManager extends FlxBasic
             if (shaderData == null)
                 continue;
 
-            var shaderName:String = getString(shaderData, "name", "");
+            var shaderName = getString(shaderData, "name", "");
             var shader:FlxShader = null;
 
             switch (shaderName)
             {
                 case "GlitchShader":
                     shader = new GlitchShader();
-
                 case "FlagShader":
                     shader = new FlagEffect();
-
                 case "DreamyShader":
                     shader = new DreamyShader();
-
                 case "VerticalWaveShader":
                     shader = new VerticalWaveShader();
-
                 default:
                     trace("Saxe Stage: Unknown shader: " + shaderName);
             }
@@ -343,21 +318,10 @@ class StageManager extends FlxBasic
             if (shader == null)
                 continue;
 
-            applyShaderValues(shader, shaderData);
-
-            var values:Dynamic = Reflect.field(shaderData, "values");
+            var values = Reflect.field(shaderData, "values");
 
             if (values != null)
                 applyShaderValues(shader, values);
-
-            if (sprite.shader != null)
-            {
-                trace(
-                    "Saxe Stage: Multiple shaders on object '" +
-                    objectName +
-                    "'. The last shader replaces the previous one."
-                );
-            }
 
             sprite.shader = shader;
 
@@ -369,65 +333,38 @@ class StageManager extends FlxBasic
         }
     }
 
-    function applyShaderValues(
-        shader:FlxShader,
-        values:Dynamic
-    ):Void
+    function applyShaderValues(shader:FlxShader, values:Dynamic):Void
     {
         if (values == null)
             return;
 
         if (Std.isOfType(shader, GlitchShader))
         {
-            var glitch:GlitchShader = cast shader;
-
-            if (Reflect.hasField(values, "uSpeed"))
-                glitch.setSpeed(getFloat(values, "uSpeed", 0.3));
-
-            if (Reflect.hasField(values, "uFrequency"))
-                glitch.setFrequency(getFloat(values, "uFrequency", 5.0));
-
-            if (Reflect.hasField(values, "uWaveAmplitude"))
-                glitch.setWaveAmplitude(getFloat(values, "uWaveAmplitude", 0.1));
+            var s:GlitchShader = cast shader;
+            if (Reflect.hasField(values, "uSpeed")) s.setSpeed(getFloat(values, "uSpeed", 0.3));
+            if (Reflect.hasField(values, "uFrequency")) s.setFrequency(getFloat(values, "uFrequency", 5));
+            if (Reflect.hasField(values, "uWaveAmplitude")) s.setWaveAmplitude(getFloat(values, "uWaveAmplitude", 0.1));
         }
         else if (Std.isOfType(shader, FlagEffect))
         {
-            var flag:FlagEffect = cast shader;
-
-            if (Reflect.hasField(values, "uSpeed"))
-                flag.setSpeed(getFloat(values, "uSpeed", 2.0));
-
-            if (Reflect.hasField(values, "uFrequency"))
-                flag.setFrequency(getFloat(values, "uFrequency", 10.0));
-
-            if (Reflect.hasField(values, "uWaveAmplitude"))
-                flag.setWaveAmplitude(getFloat(values, "uWaveAmplitude", 0.02));
+            var s:FlagEffect = cast shader;
+            if (Reflect.hasField(values, "uSpeed")) s.setSpeed(getFloat(values, "uSpeed", 2));
+            if (Reflect.hasField(values, "uFrequency")) s.setFrequency(getFloat(values, "uFrequency", 10));
+            if (Reflect.hasField(values, "uWaveAmplitude")) s.setWaveAmplitude(getFloat(values, "uWaveAmplitude", 0.02));
         }
         else if (Std.isOfType(shader, DreamyShader))
         {
-            var dreamy:DreamyShader = cast shader;
-
-            if (Reflect.hasField(values, "uSpeed"))
-                dreamy.setSpeed(getFloat(values, "uSpeed", 0.3));
-
-            if (Reflect.hasField(values, "uFrequency"))
-                dreamy.setFrequency(getFloat(values, "uFrequency", 5.0));
-
-            if (Reflect.hasField(values, "uWaveAmplitude"))
-                dreamy.setWaveAmplitude(getFloat(values, "uWaveAmplitude", 0.02));
+            var s:DreamyShader = cast shader;
+            if (Reflect.hasField(values, "uSpeed")) s.setSpeed(getFloat(values, "uSpeed", 0.3));
+            if (Reflect.hasField(values, "uFrequency")) s.setFrequency(getFloat(values, "uFrequency", 5));
+            if (Reflect.hasField(values, "uWaveAmplitude")) s.setWaveAmplitude(getFloat(values, "uWaveAmplitude", 0.02));
         }
         else if (Std.isOfType(shader, VerticalWaveShader))
         {
-            var wave:VerticalWaveShader = cast shader;
-
-            if (Reflect.hasField(values, "uSpeed"))
-                wave.setSpeed(getFloat(values, "uSpeed", 0.3));
-
-            if (Reflect.hasField(values, "uFrequency"))
-                wave.setFrequency(getFloat(values, "uFrequency", 5.0));
-
-            if (Reflect.hasField(values, "uWaveAmplitude"))
-                wave.setWaveAmplitude(getFloat(values, "uWaveAmplitude", 0.02));
+            var s:VerticalWaveShader = cast shader;
+            if (Reflect.hasField(values, "uSpeed")) s.setSpeed(getFloat(values, "uSpeed", 0.3));
+            if (Reflect.hasField(values, "uFrequency")) s.setFrequency(getFloat(values, "uFrequency", 5));
+            if (Reflect.hasField(values, "uWaveAmplitude")) s.setWaveAmplitude(getFloat(values, "uWaveAmplitude", 0.02));
         }
     }
 
@@ -440,88 +377,21 @@ class StageManager extends FlxBasic
     {
         for (entry in shaders)
         {
-            if (
-                entry.objectName != objectName ||
-                entry.shaderName != shaderName ||
-                entry.shader == null
-            )
+            if (entry.objectName != objectName
+                || entry.shaderName != shaderName
+                || entry.shader == null)
                 continue;
 
-            if (Std.isOfType(entry.shader, GlitchShader))
+            var values:Dynamic = {uSpeed: value, uFrequency: value, uWaveAmplitude: value};
+
+            switch (parameterName)
             {
-                var glitch:GlitchShader = cast entry.shader;
-
-                switch (parameterName)
-                {
-                    case "uSpeed":
-                        glitch.setSpeed(value);
-
-                    case "uFrequency":
-                        glitch.setFrequency(value);
-
-                    case "uWaveAmplitude":
-                        glitch.setWaveAmplitude(value);
-
-                    default:
-                        trace("Saxe Stage: Unknown parameter: " + parameterName);
-                }
-            }
-            else if (Std.isOfType(entry.shader, FlagEffect))
-            {
-                var flag:FlagEffect = cast entry.shader;
-
-                switch (parameterName)
-                {
-                    case "uSpeed":
-                        flag.setSpeed(value);
-
-                    case "uFrequency":
-                        flag.setFrequency(value);
-
-                    case "uWaveAmplitude":
-                        flag.setWaveAmplitude(value);
-
-                    default:
-                        trace("Saxe Stage: Unknown parameter: " + parameterName);
-                }
-            }
-            else if (Std.isOfType(entry.shader, DreamyShader))
-            {
-                var dreamy:DreamyShader = cast entry.shader;
-
-                switch (parameterName)
-                {
-                    case "uSpeed":
-                        dreamy.setSpeed(value);
-
-                    case "uFrequency":
-                        dreamy.setFrequency(value);
-
-                    case "uWaveAmplitude":
-                        dreamy.setWaveAmplitude(value);
-
-                    default:
-                        trace("Saxe Stage: Unknown Dreamy parameter: " + parameterName);
-                }
-            }
-            else if (Std.isOfType(entry.shader, VerticalWaveShader))
-            {
-                var wave:VerticalWaveShader = cast entry.shader;
-
-                switch (parameterName)
-                {
-                    case "uSpeed":
-                        wave.setSpeed(value);
-
-                    case "uFrequency":
-                        wave.setFrequency(value);
-
-                    case "uWaveAmplitude":
-                        wave.setWaveAmplitude(value);
-
-                    default:
-                        trace("Saxe Stage: Unknown VerticalWave parameter: " + parameterName);
-                }
+                case "uSpeed":
+                case "uFrequency":
+                case "uWaveAmplitude":
+                    applyShaderValues(entry.shader, Reflect.copy(values));
+                default:
+                    trace("Saxe Stage: Unknown parameter: " + parameterName);
             }
         }
     }
@@ -536,21 +406,13 @@ class StageManager extends FlxBasic
                 continue;
 
             if (Std.isOfType(entry.shader, GlitchShader))
-            {
                 (cast entry.shader:GlitchShader).updateShader(elapsed);
-            }
             else if (Std.isOfType(entry.shader, FlagEffect))
-            {
                 (cast entry.shader:FlagEffect).updateShader(elapsed);
-            }
             else if (Std.isOfType(entry.shader, DreamyShader))
-            {
                 (cast entry.shader:DreamyShader).updateShader(elapsed);
-            }
             else if (Std.isOfType(entry.shader, VerticalWaveShader))
-            {
                 (cast entry.shader:VerticalWaveShader).updateShader(elapsed);
-            }
         }
     }
 
@@ -559,7 +421,6 @@ class StageManager extends FlxBasic
         config = null;
         cameraZoom = 1.0;
         resetPositions();
-
         trace("Saxe Stage: Using default stage positions.");
     }
 
@@ -594,137 +455,5 @@ class StageManager extends FlxBasic
         girlfriendPosition = null;
 
         super.destroy();
-    }
-}
-
-class GlitchShader extends FlxShader
-{
-    @:glFragmentSource("
-        #pragma header
-
-        uniform float uTime;
-        uniform float uSpeed;
-        uniform float uFrequency;
-        uniform float uWaveAmplitude;
-
-        vec2 sineWave(vec2 pt)
-        {
-            float safeX = max(abs(pt.x), 0.001);
-            float safeY = max(abs(pt.y), 0.001);
-
-            float offsetX = sin(
-                pt.y * uFrequency + uTime * uSpeed
-            ) * (uWaveAmplitude / safeX * pt.y);
-
-            float offsetY = sin(
-                pt.x * uFrequency - uTime * uSpeed
-            ) * (uWaveAmplitude / safeY * pt.x);
-
-            pt.x += offsetX;
-            pt.y += offsetY;
-
-            return pt;
-        }
-
-        void main()
-        {
-            vec2 uv = sineWave(openfl_TextureCoordv);
-            gl_FragColor = texture2D(bitmap, uv);
-        }
-    ")
-
-    public function new()
-    {
-        super();
-
-        uTime.value = [0.0];
-        uSpeed.value = [0.3];
-        uFrequency.value = [5.0];
-        uWaveAmplitude.value = [0.1];
-    }
-
-    public function updateShader(elapsed:Float):Void
-    {
-        uTime.value[0] += elapsed;
-    }
-
-    public function setSpeed(value:Float):Void
-    {
-        uSpeed.value = [value];
-    }
-
-    public function setFrequency(value:Float):Void
-    {
-        uFrequency.value = [value];
-    }
-
-    public function setWaveAmplitude(value:Float):Void
-    {
-        uWaveAmplitude.value = [value];
-    }
-}
-
-class FlagEffect extends FlxShader
-{
-    @:glFragmentSource("
-        #pragma header
-
-        uniform float uTime;
-        uniform float uSpeed;
-        uniform float uFrequency;
-        uniform float uWaveAmplitude;
-
-        vec2 sineWave(vec2 pt)
-        {
-            float y = sin(
-                pt.y * uFrequency +
-                10.0 * pt.x +
-                uTime * uSpeed
-            ) * uWaveAmplitude;
-
-            float x = sin(
-                pt.x * uFrequency +
-                5.0 * pt.y +
-                uTime * uSpeed
-            ) * uWaveAmplitude;
-
-            return vec2(pt.x + x, pt.y + y);
-        }
-
-        void main()
-        {
-            vec2 uv = sineWave(openfl_TextureCoordv);
-            gl_FragColor = texture2D(bitmap, uv);
-        }
-    ")
-
-    public function new()
-    {
-        super();
-
-        uTime.value = [0.0];
-        uSpeed.value = [2.0];
-        uFrequency.value = [10.0];
-        uWaveAmplitude.value = [0.02];
-    }
-
-    public function updateShader(elapsed:Float):Void
-    {
-        uTime.value[0] += elapsed;
-    }
-
-    public function setSpeed(value:Float):Void
-    {
-        uSpeed.value = [value];
-    }
-
-    public function setFrequency(value:Float):Void
-    {
-        uFrequency.value = [value];
-    }
-
-    public function setWaveAmplitude(value:Float):Void
-    {
-        uWaveAmplitude.value = [value];
     }
 }
