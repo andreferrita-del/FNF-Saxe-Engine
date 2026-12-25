@@ -10,6 +10,10 @@ import openfl.text.TextField;
 import openfl.text.TextFormat;
 import openfl.events.Event;
 
+#if sys
+import sys.FileSystem;
+#end
+
 class Main extends Sprite
 {
     var fpsText:TextField;
@@ -33,72 +37,42 @@ class Main extends Sprite
 
         app.window.frameRate = 350;
 
-        // Initialize Mods
-        ModManager.initialize();
-
-        // Build diagnostic report
-        var report:String = "";
-
-        report += "Mods directory:\n";
-        report += ModManager.modsDirectory + "\n\n";
-
-        #if sys
+        // Initialize mods
         try
         {
-            report += "Directory exists: "
-                + sys.FileSystem.exists(ModManager.modsDirectory)
-                + "\n";
-
-            if (sys.FileSystem.exists(ModManager.modsDirectory))
-            {
-                var folders = sys.FileSystem.readDirectory(
-                    ModManager.modsDirectory
-                );
-
-                report += "Entries found: " + folders.length + "\n\n";
-
-                for (folder in folders)
-                {
-                    var modPath = ModManager.modsDirectory + "/" + folder;
-                    var configPath = modPath + "/mod.json";
-
-                    report += "Folder: " + folder + "\n";
-                    report += "Is directory: "
-                        + sys.FileSystem.isDirectory(modPath) + "\n";
-                    report += "mod.json exists: "
-                        + sys.FileSystem.exists(configPath) + "\n\n";
-                }
-            }
+            ModManager.initialize();
         }
         catch (e:Dynamic)
         {
-            report += "\nFilesystem error:\n" + Std.string(e);
-        }
-        #end
-
-        report += "\nMods loaded: " + ModManager.mods.length;
-
-        if (ModManager.errors.length > 0)
-        {
-            report += "\n\nErrors:";
-
-            for (error in ModManager.errors)
-                report += "\n- " + error;
+            app.window.alert(
+                "Saxe Mods Error",
+                Std.string(e)
+            );
         }
 
-        app.window.alert(
-            "Saxe Mods Diagnostic",
-            report
-        );
+        // Diagnostics
+        showModDiagnostics();
 
         // Game
-        addChild(new FlxGame(1280, 720, TitleState, 60, 60, false));
+        addChild(new FlxGame(
+            1280,
+            720,
+            TitleState,
+            60,
+            60,
+            false
+        ));
 
         // FPS
         fpsText = new TextField();
+
         fpsText.defaultTextFormat = new TextFormat(
-            "_sans", 16, 0xFFFFFF, true
+            "_sans",
+            16,
+            0xFFFFFF,
+            true
         );
+
         fpsText.text = "FPS: 0";
         fpsText.width = 150;
         fpsText.height = 25;
@@ -107,11 +81,16 @@ class Main extends Sprite
 
         addChild(fpsText);
 
-        // Mods counter
+        // MOD COUNTER
         modsText = new TextField();
+
         modsText.defaultTextFormat = new TextFormat(
-            "_sans", 16, 0xFFFFFF, true
+            "_sans",
+            16,
+            0xFFFFFF,
+            true
         );
+
         modsText.text = "Mods: " + ModManager.mods.length;
         modsText.width = 200;
         modsText.height = 25;
@@ -122,6 +101,79 @@ class Main extends Sprite
         addChild(modsText);
 
         addEventListener(Event.ENTER_FRAME, updateFPS);
+    }
+
+    function showModDiagnostics():Void
+    {
+        var app = Application.current;
+
+        var dir = ModManager.modsDirectory;
+
+        app.window.alert(
+            "Saxe Mods - Path",
+            dir
+        );
+
+        #if sys
+        try
+        {
+            var exists = FileSystem.exists(dir);
+
+            app.window.alert(
+                "Saxe Mods - Directory",
+                "Directory exists: " + exists
+            );
+
+            if (!exists)
+                return;
+
+            var folders = FileSystem.readDirectory(dir);
+
+            app.window.alert(
+                "Saxe Mods - Entries",
+                "Entries found: " + folders.length
+            );
+
+            if (folders.length == 0)
+                return;
+
+            for (folder in folders)
+            {
+                var modPath = dir + "/" + folder;
+                var configPath = modPath + "/mod.json";
+
+                app.window.alert(
+                    "Saxe Mods - Folder",
+                    "Name: " + folder
+                    + "\nDirectory: "
+                    + FileSystem.isDirectory(modPath)
+                    + "\nmod.json: "
+                    + FileSystem.exists(configPath)
+                );
+            }
+        }
+        catch (e:Dynamic)
+        {
+            app.window.alert(
+                "Saxe Mods - Filesystem Error",
+                Std.string(e)
+            );
+        }
+        #end
+
+        app.window.alert(
+            "Saxe Mods - Result",
+            "Loaded mods: " + ModManager.mods.length
+            + "\nErrors: " + ModManager.errors.length
+        );
+
+        for (error in ModManager.errors)
+        {
+            app.window.alert(
+                "Saxe Mods - Loading Error",
+                error
+            );
+        }
     }
 
     function updateFPS(e:Event):Void
@@ -136,7 +188,9 @@ class Main extends Sprite
         if (now - lastTime >= 1)
         {
             fpsText.text = "FPS: " + frames;
-            modsText.text = "Mods: " + ModManager.mods.length;
+
+            modsText.text =
+                "Mods: " + ModManager.mods.length;
 
             frames = 0;
             lastTime = now;
