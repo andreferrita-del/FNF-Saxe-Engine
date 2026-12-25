@@ -28,35 +28,73 @@ class Main extends Sprite
 
         app.window.alert(
             "Flashing lights warning!",
-            "When you have it, consult a doctor first before playing."
+            "Flashing lights warning! Please take care while playing."
         );
 
         app.window.frameRate = 350;
 
+        // Initialize Mods
+        ModManager.initialize();
+
+        // Build diagnostic report
+        var report:String = "";
+
+        report += "Mods directory:\n";
+        report += ModManager.modsDirectory + "\n\n";
+
+        #if sys
         try
         {
-            ModManager.initialize();
+            report += "Directory exists: "
+                + sys.FileSystem.exists(ModManager.modsDirectory)
+                + "\n";
 
-           /* app.window.alert(
-                "Saxe Mods",
-                "Mods loaded: " + ModManager.mods.length
-            );*/
+            if (sys.FileSystem.exists(ModManager.modsDirectory))
+            {
+                var folders = sys.FileSystem.readDirectory(
+                    ModManager.modsDirectory
+                );
 
-            app.window.alert(
-                "Saxe Mod Manager",
-                ModManager.getReport()
-            );
+                report += "Entries found: " + folders.length + "\n\n";
+
+                for (folder in folders)
+                {
+                    var modPath = ModManager.modsDirectory + "/" + folder;
+                    var configPath = modPath + "/mod.json";
+
+                    report += "Folder: " + folder + "\n";
+                    report += "Is directory: "
+                        + sys.FileSystem.isDirectory(modPath) + "\n";
+                    report += "mod.json exists: "
+                        + sys.FileSystem.exists(configPath) + "\n\n";
+                }
+            }
         }
         catch (e:Dynamic)
         {
-            app.window.alert(
-                "Saxe Mods - Loading Error",
-                "Failed to load mods:\n\n" + Std.string(e)
-            );
+            report += "\nFilesystem error:\n" + Std.string(e);
+        }
+        #end
+
+        report += "\nMods loaded: " + ModManager.mods.length;
+
+        if (ModManager.errors.length > 0)
+        {
+            report += "\n\nErrors:";
+
+            for (error in ModManager.errors)
+                report += "\n- " + error;
         }
 
+        app.window.alert(
+            "Saxe Mods Diagnostic",
+            report
+        );
+
+        // Game
         addChild(new FlxGame(1280, 720, TitleState, 60, 60, false));
 
+        // FPS
         fpsText = new TextField();
         fpsText.defaultTextFormat = new TextFormat(
             "_sans", 16, 0xFFFFFF, true
@@ -69,6 +107,7 @@ class Main extends Sprite
 
         addChild(fpsText);
 
+        // Mods counter
         modsText = new TextField();
         modsText.defaultTextFormat = new TextFormat(
             "_sans", 16, 0xFFFFFF, true
