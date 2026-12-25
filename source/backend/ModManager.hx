@@ -21,11 +21,8 @@ typedef SaxeModInfo =
 class ModManager
 {
     public static var mods:Array<SaxeModInfo> = [];
-
     public static var errors:Array<String> = [];
-
     public static var modsDirectory:String = "";
-
     public static var initialized:Bool = false;
 
     public static function initialize():Void
@@ -54,20 +51,12 @@ class ModManager
         try
         {
             if (!FileSystem.exists(modsDirectory))
-            {
-                trace("Creating mods directory...");
-
                 FileSystem.createDirectory(modsDirectory);
-            }
 
             if (!FileSystem.isDirectory(modsDirectory))
-            {
-                errors.push("SaxeMods is not a directory.");
-            }
+                addError("SaxeMods is not a directory.");
             else
-            {
                 loadMods();
-            }
         }
         catch (e:Dynamic)
         {
@@ -75,14 +64,13 @@ class ModManager
         }
 
         trace("Loaded mods: " + mods.length);
-        trace("Errors: " + errors.length);
 
         for (error in errors)
             trace("MOD ERROR: " + error);
 
         trace("=======================================");
         #else
-        errors.push("This target does not support sys filesystem access.");
+        addError("This target does not support sys filesystem access.");
         #end
 
         initialized = true;
@@ -102,10 +90,7 @@ class ModManager
             }
 
             var folders = FileSystem.readDirectory(modsDirectory);
-
             folders.sort(Reflect.compare);
-
-            trace("Entries found: " + folders.length);
 
             for (folder in folders)
             {
@@ -123,9 +108,7 @@ class ModManager
                         continue;
                     }
 
-                    var content = File.getContent(configPath);
-
-                    var config:Dynamic = Json.parse(content);
+                    var config:Dynamic = Json.parse(File.getContent(configPath));
 
                     if (config == null)
                     {
@@ -134,10 +117,7 @@ class ModManager
                     }
 
                     if (Reflect.field(config, "enabled") == false)
-                    {
-                        trace("Disabled mod: " + folder);
                         continue;
-                    }
 
                     var mod:SaxeModInfo =
                     {
@@ -151,15 +131,12 @@ class ModManager
 
                     mods.push(mod);
 
-                    trace("Loaded: " + mod.name);
+                    trace("Loaded mod: " + mod.name);
                     trace("ID: " + mod.id);
-                    trace("Path: " + mod.path);
                 }
                 catch (e:Dynamic)
                 {
-                    addError(
-                        folder + ": " + Std.string(e)
-                    );
+                    addError(folder + ": " + Std.string(e));
                 }
             }
         }
@@ -170,18 +147,10 @@ class ModManager
         #end
     }
 
-    static function getString(
-        data:Dynamic,
-        field:String,
-        fallback:String
-    ):String
+    static function getString(data:Dynamic, field:String, fallback:String):String
     {
         var value = Reflect.field(data, field);
-
-        if (value == null)
-            return fallback;
-
-        return Std.string(value);
+        return value == null ? fallback : Std.string(value);
     }
 
     public static function addError(message:String):Void
@@ -203,7 +172,6 @@ class ModManager
     public static function getReport():String
     {
         var report = "Mods loaded: " + mods.length;
-
         report += "\nDirectory: " + modsDirectory;
 
         if (errors.length > 0)
