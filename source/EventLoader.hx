@@ -602,27 +602,40 @@ class EventLoader
     }
 
     private function moveReceptors(targetY:Float):Void
+{
+    if (playState.strumLineNotes == null)
+        return;
+
+    for (receptor in playState.strumLineNotes.members)
     {
-        if (playState.strumLineNotes == null)
-            return;
+        if (receptor == null)
+            continue;
 
-        for (receptor in playState.strumLineNotes.members)
+        cancelTween(receptor);
+
+        var destinationY:Float;
+
+        if (playState.downScroll)
         {
-            if (receptor == null)
-                continue;
-
-            cancelTween(receptor);
-
-            FlxTween.tween(
-                receptor,
-                {y: targetY + 350},
-                0.5,
-                {
-                    ease: FlxEase.sineInOut
-                }
-            );
+            // Move receptors further down in downscroll mode.
+            destinationY = receptor.y + 350;
         }
+        else
+        {
+            // Keep the original upscroll behavior.
+            destinationY = targetY + 350;
+        }
+
+        FlxTween.tween(
+            receptor,
+            {y: destinationY},
+            0.5,
+            {
+                ease: FlxEase.sineInOut
+            }
+        );
     }
+}
 
     private function restoreReceptors():Void
     {
