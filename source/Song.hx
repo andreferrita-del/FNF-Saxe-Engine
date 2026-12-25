@@ -3,6 +3,8 @@ package;
 
 import lime.utils.Assets;
 
+import backend.ModPaths;
+
 #if sys
 import sys.FileSystem;
 import sys.io.File;
@@ -44,21 +46,15 @@ typedef SwagSong =
 class Song
 {
     public static function loadFromJson(songName:String):SwagSong
-    {
-        var path = "assets/data/charts/" + formatToSongPath(songName) + ".json";
-        var rawJson:String;
+{
+    var path = "assets/data/charts/"
+        + formatToSongPath(songName)
+        + ".json";
 
-        #if sys
-        if (FileSystem.exists(path))
-            rawJson = File.getContent(path);
-        else
-            rawJson = Assets.getText(path);
-        #else
-        rawJson = Assets.getText(path);
-        #end
+    var rawJson = ModPaths.getText(path);
 
-        return ChartParser.parse(rawJson);
-    }
+    return ChartParser.parse(rawJson);
+}
 
     public static function parseJSON(rawJson:String):SwagSong
     {
