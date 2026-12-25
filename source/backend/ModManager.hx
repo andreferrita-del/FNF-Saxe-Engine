@@ -1,6 +1,8 @@
+
 package backend;
 
 import haxe.Json;
+import lime.app.Application;
 
 #if sys
 import sys.FileSystem;
@@ -20,69 +22,53 @@ typedef SaxeModInfo =
 class ModManager
 {
     public static var mods:Array<SaxeModInfo> = [];
+
     public static var modsDirectory:String = "";
+
     public static var initialized:Bool = false;
 
     public static function initialize():Void
-    
-public static function initialize():Void
-{
-    if (initialized)
-        return;
-
-    #if android
-    var external = Sys.getEnv("EXTERNAL_STORAGE");
-
-    if (external == null || external == "")
-        external = "/storage/emulated/0";
-
-    modsDirectory = external + "/SaxeMods";
-    #else
-    modsDirectory = Sys.getCwd() + "/SaxeMods";
-    #end
-
-    trace("========== MOD MANAGER DEBUG ==========");
-    trace("Mods directory: " + modsDirectory);
-
-    #if sys
-    try
     {
-        trace("Directory exists: " + FileSystem.exists(modsDirectory));
+        if (initialized)
+            return;
 
-        if (!FileSystem.exists(modsDirectory))
+        mods = [];
+
+        #if sys
+        try
         {
-            trace("Creating SaxeMods directory...");
-            FileSystem.createDirectory(modsDirectory);
+            var app = Application.current;
+
+            var documentsPath = app.window.application.meta;
+
+            #if android
+            modsDirectory = lime.system.System.applicationStorageDirectory + "/SaxeMods";
+            #else
+            modsDirectory = Sys.getCwd() + "/SaxeMods";
+            #end
+
+            trace("========== SAXE MODS ==========");
+            trace("Mods directory: " + modsDirectory);
+
+            if (!FileSystem.exists(modsDirectory))
+            {
+                FileSystem.createDirectory(modsDirectory);
+                trace("SaxeMods directory created.");
+            }
+
+            loadMods();
+
+            trace("Mods loaded: " + mods.length);
+            trace("===============================");
         }
-
-        trace("Directory exists after check: " + FileSystem.exists(modsDirectory));
-
-        if (FileSystem.exists(modsDirectory))
+        catch (e:Dynamic)
         {
-            var folders = FileSystem.readDirectory(modsDirectory);
-
-            trace("Entries found: " + folders.length);
-
-            for (folder in folders)
-                trace("Found: " + folder);
+            trace("ModManager error: " + e);
         }
+        #end
 
-        loadMods();
-
-        trace("Mods successfully loaded: " + mods.length);
+        initialized = true;
     }
-    catch (e:Dynamic)
-    {
-        trace("MOD MANAGER ERROR: " + e);
-    }
-    #else
-    trace("SYS TARGET NOT ENABLED!");
-    #end
-
-    initialized = true;
-
-    trace("=======================================");
-}
 
     public static function loadMods():Void
     {
@@ -91,37 +77,28 @@ public static function initialize():Void
         #if sys
         try
         {
-            if (
-                modsDirectory == ""
-                || !FileSystem.exists(modsDirectory)
-                || !FileSystem.isDirectory(modsDirectory)
-            )
+            if (!FileSystem.exists(modsDirectory))
                 return;
 
-            var folders:Array<String> =
-                FileSystem.readDirectory(modsDirectory);
-
+            var folders = FileSystem.readDirectory(modsDirectory);
             folders.sort(Reflect.compare);
 
             for (folder in folders)
             {
+                var modPath = modsDirectory + "/" + folder;
+                var configPath = modPath + "/mod.json";
+
+                if (!FileSystem.isDirectory(modPath))
+                    continue;
+
+                if (!FileSystem.exists(configPath))
+                {
+                    trace("Mod ignored (mod.json missing): " + folder);
+                    continue;
+                }
+
                 try
                 {
-                    var modPath:String =
-                        modsDirectory + "/" + folder;
-
-                    var configPath:String =
-                        modPath + "/mod.json";
-
-                    if (!FileSystem.isDirectory(modPath))
-                        continue;
-
-                    if (!FileSystem.exists(configPath))
-                        continue;
-
-                    if (FileSystem.isDirectory(configPath))
-                        continue;
-
                     var config:Dynamic = Json.parse(
                         File.getContent(configPath)
                     );
@@ -144,20 +121,18 @@ public static function initialize():Void
 
                     mods.push(mod);
 
-                    trace("Saxe Mods: Loaded " + mod.name);
+                    trace("Loaded mod: " + mod.name);
+                    trace("ID: " + mod.id);
                 }
                 catch (e:Dynamic)
                 {
-                    trace(
-                        "Saxe Mods: Failed to load "
-                        + folder + ": " + e
-                    );
+                    trace("Failed to load mod " + folder + ": " + e);
                 }
             }
         }
         catch (e:Dynamic)
         {
-            trace("Saxe Mods: Cannot read mods directory: " + e);
+            trace("Failed to read mods directory: " + e);
         }
         #end
     }
@@ -168,19 +143,12 @@ public static function initialize():Void
         fallback:String
     ):String
     {
-        try
-        {
-            var value:Dynamic = Reflect.field(data, field);
+        var value = Reflect.field(data, field);
 
-            if (value == null)
-                return fallback;
-
-            return Std.string(value);
-        }
-        catch (e:Dynamic)
-        {
+        if (value == null)
             return fallback;
-        }
+
+        return Std.string(value);
     }
 
     public static function getMods():Array<SaxeModInfo>
