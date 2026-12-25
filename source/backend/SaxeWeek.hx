@@ -4,6 +4,7 @@ package backend;
 using StringTools;
 
 import openfl.utils.Assets;
+import backend.ModPaths;
 
 class SaxeWeek
 {
@@ -49,7 +50,7 @@ class SaxeWeek
     public static function loadAll():Array<SaxeWeek>
     {
         var result:Array<SaxeWeek> = [];
-        var weekFiles:Array<String> = [];
+        var weekFiles:Array<String> = ModPaths.listFiles("assets/data/weeks", ".json");
 
         // Get all registered OpenFL assets.
         var assets:Array<String> = Assets.list();
@@ -74,10 +75,9 @@ class SaxeWeek
         {
             try
             {
-                if (!Assets.exists(path))
+                if (!ModPaths.exists(path))
                     continue;
-
-                var content:String = Assets.getText(path);
+                var content:String = ModPaths.getText(path);
 
                 if (content == null || content.trim() == "")
                     continue;
