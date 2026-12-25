@@ -8,6 +8,10 @@ import sys.FileSystem;
 import sys.io.File;
 #end
 
+#if android
+import lime.system.JNI;
+#end
+
 typedef SaxeModInfo =
 {
     var id:String;
@@ -25,6 +29,35 @@ class ModManager
     public static var modsDirectory:String = "";
     public static var initialized:Bool = false;
 
+    #if android
+    static var permissionRequested:Bool = false;
+
+    static function requestStoragePermission():Void
+    {
+        if (permissionRequested)
+            return;
+
+        permissionRequested = true;
+
+        try
+        {
+            var request = JNI.createStaticMethod(
+                "org/haxe/lime/GameActivity",
+                "requestPermission",
+                "(Ljava/lang/String;)V"
+            );
+
+            request("android.permission.READ_EXTERNAL_STORAGE");
+            
+            trace("Storage permission requested.");
+        }
+        catch (e:Dynamic)
+        {
+            addError("Permission request failed: " + Std.string(e));
+        }
+    }
+    #end
+
     public static function initialize():Void
     {
         if (initialized)
@@ -34,15 +67,25 @@ class ModManager
         errors = [];
 
         #if sys
+
         #if android
+
+        requestStoragePermission();
+
         var external = Sys.getEnv("EXTERNAL_STORAGE");
 
         if (external == null || external == "")
             external = "/storage/emulated/0";
 
         modsDirectory = external + "/SaxeMods";
+
+        trace("Android storage permission requested.");
+        trace("Mods directory: " + modsDirectory);
+
         #else
+
         modsDirectory = Sys.getCwd() + "/SaxeMods";
+
         #end
 
         trace("========== SAXE MOD MANAGER ==========");
@@ -54,9 +97,13 @@ class ModManager
                 FileSystem.createDirectory(modsDirectory);
 
             if (!FileSystem.isDirectory(modsDirectory))
+            {
                 addError("SaxeMods is not a directory.");
+            }
             else
+            {
                 loadMods();
+            }
         }
         catch (e:Dynamic)
         {
@@ -69,8 +116,11 @@ class ModManager
             trace("MOD ERROR: " + error);
 
         trace("=======================================");
+
         #else
+
         addError("This target does not support sys filesystem access.");
+
         #end
 
         initialized = true;
@@ -81,6 +131,7 @@ class ModManager
         mods = [];
 
         #if sys
+
         try
         {
             if (!FileSystem.exists(modsDirectory))
@@ -108,7 +159,8 @@ class ModManager
                         continue;
                     }
 
-                    var config:Dynamic = Json.parse(File.getContent(configPath));
+                    var config:Dynamic =
+                        Json.parse(File.getContent(configPath));
 
                     if (config == null)
                     {
@@ -144,12 +196,18 @@ class ModManager
         {
             addError("Cannot read mods directory: " + Std.string(e));
         }
+
         #end
     }
 
-    static function getString(data:Dynamic, field:String, fallback:String):String
+    static function getString(
+        data:Dynamic,
+        field:String,
+        fallback:String
+    ):String
     {
         var value = Reflect.field(data, field);
+
         return value == null ? fallback : Std.string(value);
     }
 
