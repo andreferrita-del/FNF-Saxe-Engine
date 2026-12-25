@@ -12,6 +12,9 @@ class ModPaths
 {
     static function toModPath(assetPath:String):String
     {
+        if (assetPath == null || assetPath == "")
+            return "";
+
         var path:String = StringTools.replace(
             assetPath,
             "\\",
@@ -38,20 +41,27 @@ class ModPaths
     public static function resolve(assetPath:String):String
     {
         #if sys
-        var relative:String = toModPath(assetPath);
-
-        if (relative == "")
-            return assetPath;
-
-        if (!ModManager.initialized)
-            ModManager.initialize();
-
-        for (mod in ModManager.mods)
+        try
         {
-            var path:String = mod.path + "/" + relative;
+            var relative:String = toModPath(assetPath);
 
-            if (FileSystem.exists(path))
-                return path;
+            if (relative == "")
+                return assetPath;
+
+            if (!ModManager.initialized)
+                ModManager.initialize();
+
+            for (mod in ModManager.mods)
+            {
+                var path:String = mod.path + "/" + relative;
+
+                if (FileSystem.exists(path))
+                    return path;
+            }
+        }
+        catch (e:Dynamic)
+        {
+            trace("ModPaths.resolve error: " + e);
         }
         #end
 
@@ -61,53 +71,81 @@ class ModPaths
     public static function exists(assetPath:String):Bool
     {
         #if sys
-        var relative:String = toModPath(assetPath);
-
-        if (relative != "")
+        try
         {
-            if (!ModManager.initialized)
-                ModManager.initialize();
+            var relative:String = toModPath(assetPath);
 
-            for (mod in ModManager.mods)
+            if (relative != "")
             {
-                var path:String = mod.path + "/" + relative;
+                if (!ModManager.initialized)
+                    ModManager.initialize();
 
-                if (FileSystem.exists(path))
-                    return true;
+                for (mod in ModManager.mods)
+                {
+                    var path:String = mod.path + "/" + relative;
+
+                    if (FileSystem.exists(path))
+                        return true;
+                }
             }
+        }
+        catch (e:Dynamic)
+        {
+            trace("ModPaths.exists error: " + e);
         }
         #end
 
-        return Assets.exists(assetPath);
+        try
+        {
+            return Assets.exists(assetPath);
+        }
+        catch (e:Dynamic)
+        {
+            return false;
+        }
     }
 
     public static function getText(assetPath:String):String
     {
         #if sys
-        var relative:String = toModPath(assetPath);
-
-        if (relative != "")
+        try
         {
-            if (!ModManager.initialized)
-                ModManager.initialize();
+            var relative:String = toModPath(assetPath);
 
-            for (mod in ModManager.mods)
+            if (relative != "")
             {
-                var path:String = mod.path + "/" + relative;
+                if (!ModManager.initialized)
+                    ModManager.initialize();
 
-                if (
-                    FileSystem.exists(path)
-                    && !FileSystem.isDirectory(path)
-                )
+                for (mod in ModManager.mods)
                 {
-                    return File.getContent(path);
+                    var path:String = mod.path + "/" + relative;
+
+                    if (
+                        FileSystem.exists(path)
+                        && !FileSystem.isDirectory(path)
+                    )
+                    {
+                        return File.getContent(path);
+                    }
                 }
             }
         }
+        catch (e:Dynamic)
+        {
+            trace("ModPaths.getText mod error: " + e);
+        }
         #end
 
-        if (Assets.exists(assetPath))
-            return Assets.getText(assetPath);
+        try
+        {
+            if (Assets.exists(assetPath))
+                return Assets.getText(assetPath);
+        }
+        catch (e:Dynamic)
+        {
+            trace("ModPaths.getText asset error: " + e);
+        }
 
         throw "Saxe: Asset not found: " + assetPath;
     }
@@ -124,68 +162,101 @@ class ModPaths
         if (!StringTools.endsWith(prefix, "/"))
             prefix += "/";
 
-        var normalizedExtension:String = extension.toLowerCase();
+        var normalizedExtension:String =
+            extension.toLowerCase();
 
         // Original engine assets.
-        var assets:Array<String> = Assets.list();
-
-        for (asset in assets)
+        try
         {
-            var normalized:String =
-                StringTools.replace(asset, "\\", "/");
+            var assets:Array<String> = Assets.list();
 
-            if (
-                StringTools.startsWith(normalized, prefix)
-                && StringTools.endsWith(
-                    normalized.toLowerCase(),
-                    normalizedExtension
-                )
-            )
+            for (asset in assets)
             {
-                if (!result.contains(normalized))
-                    result.push(normalized);
+                var normalized:String =
+                    StringTools.replace(asset, "\\", "/");
+
+                if (
+                    StringTools.startsWith(normalized, prefix)
+                    && StringTools.endsWith(
+                        normalized.toLowerCase(),
+                        normalizedExtension
+                    )
+                )
+                {
+                    if (!result.contains(normalized))
+                        result.push(normalized);
+                }
             }
+        }
+        catch (e:Dynamic)
+        {
+            trace("ModPaths.listFiles assets error: " + e);
         }
 
         // External mod assets.
         #if sys
-
-        if (!ModManager.initialized)
-            ModManager.initialize();
-
-        var relative:String = toModPath(assetDirectory);
-
-        if (relative != "")
+        try
         {
-            for (mod in ModManager.mods)
+            if (!ModManager.initialized)
+                ModManager.initialize();
+
+            var relative:String = toModPath(assetDirectory);
+
+            if (relative != "")
             {
-                var directory:String =
-                    mod.path + "/" + relative;
-
-                if (!FileSystem.exists(directory))
-                    continue;
-
-                if (!FileSystem.isDirectory(directory))
-                    continue;
-
-                for (file in FileSystem.readDirectory(directory))
+                for (mod in ModManager.mods)
                 {
-                    if (
-                        !StringTools.endsWith(
-                            file.toLowerCase(),
-                            normalizedExtension
-                        )
-                    )
-                        continue;
+                    try
+                    {
+                        var directory:String =
+                            mod.path + "/" + relative;
 
-                    var logicalPath:String = prefix + file;
+                        if (!FileSystem.exists(directory))
+                            continue;
 
-                    if (!result.contains(logicalPath))
-                        result.push(logicalPath);
+                        if (!FileSystem.isDirectory(directory))
+                            continue;
+
+                        var files:Array<String> =
+                            FileSystem.readDirectory(directory);
+
+                        for (file in files)
+                        {
+                            if (
+                                !StringTools.endsWith(
+                                    file.toLowerCase(),
+                                    normalizedExtension
+                                )
+                            )
+                                continue;
+
+                            var fullPath:String =
+                                directory + "/" + file;
+
+                            if (FileSystem.isDirectory(fullPath))
+                                continue;
+
+                            var logicalPath:String =
+                                prefix + file;
+
+                            if (!result.contains(logicalPath))
+                                result.push(logicalPath);
+                        }
+                    }
+                    catch (e:Dynamic)
+                    {
+                        trace(
+                            "ModPaths: Cannot read mod directory: "
+                            + e
+                        );
+                    }
                 }
             }
         }
-
+        catch (e:Dynamic)
+        {
+            trace("ModPaths.listFiles mods error: " + e);
+        }
         #end
 
         result.sort(Reflect.compare);
