@@ -27,17 +27,31 @@ class Main extends Sprite
         var app = Application.current;
 
         app.window.alert(
-            "When you have it, consult a doctor first before playing",
-            "Flasing light warning!" 
+            "Flashing lights warning!",
+            "When you have it, consult a doctor first before playing."
         );
 
         app.window.frameRate = 350;
 
-        ModManager.initialize();
+        try
+        {
+            ModManager.initialize();
+
+            app.window.alert(
+                "Saxe Mods",
+                "Mods loaded: " + ModManager.mods.length
+            );
+        }
+        catch (e:Dynamic)
+        {
+            app.window.alert(
+                "Saxe Mods - Loading Error",
+                "Failed to load mods:\n\n" + Std.string(e)
+            );
+        }
 
         addChild(new FlxGame(1280, 720, TitleState, 60, 60, false));
 
-        // FPS
         fpsText = new TextField();
         fpsText.defaultTextFormat = new TextFormat(
             "_sans", 16, 0xFFFFFF, true
@@ -50,16 +64,13 @@ class Main extends Sprite
 
         addChild(fpsText);
 
-        // MODS
         modsText = new TextField();
         modsText.defaultTextFormat = new TextFormat(
             "_sans", 16, 0xFFFFFF, true
         );
-
         modsText.text = "Mods: " + ModManager.mods.length;
         modsText.width = 200;
         modsText.height = 25;
-        modsText.x = 0;
         modsText.y = 25;
         modsText.selectable = false;
         modsText.mouseEnabled = false;
