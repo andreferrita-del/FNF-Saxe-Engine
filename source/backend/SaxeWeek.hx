@@ -3,7 +3,6 @@ package backend;
 
 using StringTools;
 
-import openfl.utils.Assets;
 import backend.ModPaths;
 
 class SaxeWeek
@@ -50,33 +49,21 @@ class SaxeWeek
     public static function loadAll():Array<SaxeWeek>
     {
         var result:Array<SaxeWeek> = [];
-        var weekFiles:Array<String> = ModPaths.listFiles("assets/data/weeks", ".json");
 
-        // Get all registered OpenFL assets.
-        var assets:Array<String> = Assets.list();
+        var weekFiles:Array<String> = ModPaths.listFiles(
+            "assets/data/weeks",
+            ".json"
+        );
 
-        // Find every JSON file inside the weeks directory.
-        for (asset in assets)
-        {
-            var path:String = asset.replace("\\", "/");
+        trace("Saxe: Found " + weekFiles.length + " week files.");
 
-            if (!path.startsWith("assets/data/weeks/"))
-                continue;
-
-            if (!path.toLowerCase().endsWith(".json"))
-                continue;
-
-            if (!weekFiles.contains(path))
-                weekFiles.push(path);
-        }
-
-        // Load each JSON file as an independent Week.
         for (path in weekFiles)
         {
             try
             {
                 if (!ModPaths.exists(path))
                     continue;
+
                 var content:String = ModPaths.getText(path);
 
                 if (content == null || content.trim() == "")
@@ -89,8 +76,13 @@ class SaxeWeek
 
                 var week:SaxeWeek = fromJson(json);
 
+                var prefix:String = "assets/data/weeks/";
+
+                if (!StringTools.startsWith(path, prefix))
+                    continue;
+
                 week.fileName = path.substring(
-                    "assets/data/weeks/".length,
+                    prefix.length,
                     path.length - 5
                 );
 
@@ -105,26 +97,33 @@ class SaxeWeek
 
                 result.push(week);
 
-                trace("Saxe: Week loaded: " + week.id);
+                trace(
+                    "Saxe: Week loaded: "
+                    + week.id
+                    + " | Songs: "
+                    + week.songs.length
+                );
             }
             catch (e:Dynamic)
             {
                 trace(
-                    "Saxe: error loading Week " +
-                    path + ": " + e
+                    "Saxe: Error loading week "
+                    + path
+                    + ": "
+                    + e
                 );
             }
         }
 
-        // Sort all Weeks by filename.
         result.sort(function(a:SaxeWeek, b:SaxeWeek):Int
         {
             return Reflect.compare(a.fileName, b.fileName);
         });
 
         trace(
-            "Saxe: " + result.length +
-            " weeks loaded."
+            "Saxe: "
+            + result.length
+            + " weeks loaded."
         );
 
         return result;
@@ -137,25 +136,20 @@ class SaxeWeek
         if (data == null)
             return week;
 
-        // ID
         if (Reflect.hasField(data, "id") && data.id != null)
             week.id = Std.string(data.id);
 
-        // Week name
         if (Reflect.hasField(data, "name") && data.name != null)
             week.weekName = Std.string(data.name);
         else if (Reflect.hasField(data, "weekName") && data.weekName != null)
             week.weekName = Std.string(data.weekName);
 
-        // Story name
         if (Reflect.hasField(data, "storyName") && data.storyName != null)
             week.storyName = Std.string(data.storyName);
 
-        // Week background
         if (Reflect.hasField(data, "weekBackground") && data.weekBackground != null)
             week.weekBackground = Std.string(data.weekBackground);
 
-        // Unlock requirements
         if (Reflect.hasField(data, "unlockAfter"))
         {
             if (data.unlockAfter == null)
@@ -169,7 +163,6 @@ class SaxeWeek
         if (Reflect.hasField(data, "startUnlocked"))
             week.startUnlocked = data.startUnlocked == true;
 
-        // Characters
         if (Reflect.hasField(data, "characters") && data.characters != null)
         {
             var characters:Dynamic = data.characters;
@@ -192,8 +185,8 @@ class SaxeWeek
                 week.weekCharacters.push("gf");
         }
         else if (
-            Reflect.hasField(data, "weekCharacters") &&
-            Std.isOfType(data.weekCharacters, Array)
+            Reflect.hasField(data, "weekCharacters")
+            && Std.isOfType(data.weekCharacters, Array)
         )
         {
             week.weekCharacters = [];
@@ -205,7 +198,6 @@ class SaxeWeek
             }
         }
 
-        // Difficulties
         if (Reflect.hasField(data, "difficulties") && data.difficulties != null)
         {
             week.difficulties = [];
@@ -237,27 +229,23 @@ class SaxeWeek
             }
         }
 
-        // Default difficulty
         if (
-            Reflect.hasField(data, "defaultDifficulty") &&
-            data.defaultDifficulty != null
+            Reflect.hasField(data, "defaultDifficulty")
+            && data.defaultDifficulty != null
         )
         {
             week.defaultDifficulty = Std.string(data.defaultDifficulty);
         }
 
-        // Story Mode
         if (Reflect.hasField(data, "storyMode"))
             week.storyMode = data.storyMode == true;
 
-        // Freeplay
         if (Reflect.hasField(data, "freeplay"))
             week.freeplay = data.freeplay == true;
 
-        // Songs
         if (
-            Reflect.hasField(data, "songs") &&
-            Std.isOfType(data.songs, Array)
+            Reflect.hasField(data, "songs")
+            && Std.isOfType(data.songs, Array)
         )
         {
             for (songData in (cast data.songs:Array<Dynamic>))
@@ -267,7 +255,6 @@ class SaxeWeek
 
                 var song:SaxeWeekSong = new SaxeWeekSong();
 
-                // Legacy format: ["song", "character", color]
                 if (Std.isOfType(songData, Array))
                 {
                     var values:Array<Dynamic> = cast songData;
@@ -281,7 +268,6 @@ class SaxeWeek
                     if (values.length > 2 && values[2] != null)
                         song.color = parseColor(values[2]);
                 }
-                // Official format: {name, character, color}
                 else
                 {
                     if (Reflect.hasField(songData, "name") && songData.name != null)
