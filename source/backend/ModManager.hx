@@ -4,13 +4,7 @@ package backend;
 import haxe.Json;
 
 #if android
-import android.content.Context as AndroidContext;
-import android.content.Intent as AndroidIntent;
-import android.net.Uri as AndroidUri;
-import android.os.Environment as AndroidEnvironment;
-import android.provider.Settings as AndroidSettings;
-import android.os.Build.VERSION as AndroidVersion;
-import android.os.Build.VERSION_CODES as AndroidVersionCode;
+import lime.system.JNI;
 #end
 
 #if sys
@@ -41,17 +35,63 @@ class ModManager
     #end
 
     // =====================================================
-    // STORAGE PERMISSION
+    // ANDROID JNI
     // =====================================================
 
     #if android
 
+    static inline var EXTENSION_CLASS:String =
+        "org/haxe/extension/Extension";
+
+    static inline var ACTIVITY_FIELD:String =
+        "mainActivity";
+
+    static function getActivity():Dynamic
+    {
+        var field = JNI.createStaticField(
+            EXTENSION_CLASS,
+            ACTIVITY_FIELD,
+            "Landroid/app/Activity;"
+        );
+
+        return field.get();
+    }
+
+    static function getAndroidVersion():Int
+    {
+        var field = JNI.createStaticField(
+            "android/os/Build$VERSION",
+            "SDK_INT",
+            "I"
+        );
+
+        return cast field.get();
+    }
+
     public static function hasStoragePermission():Bool
     {
-        if (AndroidVersion.SDK_INT < 30)
-            return true;
+        try
+        {
+            if (getAndroidVersion() < 30)
+                return true;
 
-        return AndroidEnvironment.isExternalStorageManager();
+            var method = JNI.createStaticMethod(
+                "android/os/Environment",
+                "isExternalStorageManager",
+                "()Z"
+            );
+
+            return JNI.callStatic(method, []) == true;
+        }
+        catch (e:Dynamic)
+        {
+            addError(
+                "Storage permission check failed: "
+                + Std.string(e)
+            );
+
+            return false;
+        }
     }
 
     public static function requestStoragePermission():Void
@@ -64,26 +104,93 @@ class ModManager
 
         permissionRequestSent = true;
 
-        try
+        JNI.postUICallback(function()
         {
-            var intent = new AndroidIntent(
-                AndroidSettings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION
-            );
+            try
+            {
+                var activity = getActivity();
 
-            intent.setData(
-                AndroidUri.parse("package:" + AndroidContext.getPackageName())
-            );
+                if (activity == null)
+                {
+                    addError("Android Activity is null.");
+                    permissionRequestSent = false;
+                    return;
+                }
 
-            AndroidContext.getContext().startActivity(intent);
-        }
-        catch (e:Dynamic)
-        {
-            addError(
-                "Cannot open storage settings: " + Std.string(e)
-            );
+                // Get package name
+                var getPackageName = JNI.createMemberMethod(
+                    "android/content/Context",
+                    "getPackageName",
+                    "()Ljava/lang/String;"
+                );
 
-            permissionRequestSent = false;
-        }
+                var packageName:String = cast JNI.callMember(
+                    getPackageName,
+                    activity,
+                    []
+                );
+
+                // Create settings intent
+                var intentConstructor = JNI.createStaticMethod(
+                    "android/content/Intent",
+                    "<init>",
+                    "(Ljava/lang/String;)V"
+                );
+
+                var intent = intentConstructor(
+                    "android.settings.MANAGE_APP_ALL_FILES_ACCESS_PERMISSION"
+                );
+
+                // Parse package URI
+                var uriParse = JNI.createStaticMethod(
+                    "android/net/Uri",
+                    "parse",
+                    "(Ljava/lang/String;)Landroid/net/Uri;"
+                );
+
+                var uri = JNI.callStatic(
+                    uriParse,
+                    ["package:" + packageName]
+                );
+
+                // Set intent data
+                var setData = JNI.createMemberMethod(
+                    "android/content/Intent",
+                    "setData",
+                    "(Landroid/net/Uri;)Landroid/content/Intent;"
+                );
+
+                JNI.callMember(
+                    setData,
+                    intent,
+                    [uri]
+                );
+
+                // Open Android settings
+                var startActivity = JNI.createMemberMethod(
+                    "android/app/Activity",
+                    "startActivity",
+                    "(Landroid/content/Intent;)V"
+                );
+
+                JNI.callMember(
+                    startActivity,
+                    activity,
+                    [intent]
+                );
+
+                trace("Saxe: Opened storage settings.");
+            }
+            catch (e:Dynamic)
+            {
+                addError(
+                    "Cannot open storage settings: "
+                    + Std.string(e)
+                );
+
+                permissionRequestSent = false;
+            }
+        });
     }
 
     #end
@@ -116,7 +223,6 @@ class ModManager
             trace("Saxe: Storage permission required.");
 
             requestStoragePermission();
-
             return;
         }
 
@@ -127,9 +233,6 @@ class ModManager
         modsDirectory = Sys.getCwd() + "/SaxeMods";
 
         #end
-
-        trace("========== SAXE MOD MANAGER ==========");
-        trace("Directory: " + modsDirectory);
 
         try
         {
@@ -147,28 +250,31 @@ class ModManager
         }
         catch (e:Dynamic)
         {
-            addError("Directory error: " + Std.string(e));
+            addError(
+                "Directory error: " + Std.string(e)
+            );
         }
 
+        #else
+
+        addError("Filesystem is not available on this target.");
+
+        #end
+
+        initialized = true;
+
+        trace("========== SAXE MOD MANAGER ==========");
+        trace("Directory: " + modsDirectory);
         trace("Loaded mods: " + mods.length);
 
         for (error in errors)
             trace("MOD ERROR: " + error);
 
-        trace("=======================================");
-
-        #else
-
-        addError("This target does not support sys filesystem access.");
-
-        #end
-
-        initialized = true;
+        trace("======================================");
     }
 
     // =====================================================
     // CHECK PERMISSION
-    // Call this in update()
     // =====================================================
 
     public static function checkPermission():Void
@@ -208,7 +314,10 @@ class ModManager
                 return;
             }
 
-            var folders = FileSystem.readDirectory(modsDirectory);
+            var folders = FileSystem.readDirectory(
+                modsDirectory
+            );
+
             folders.sort(Reflect.compare);
 
             for (folder in folders)
@@ -223,16 +332,21 @@ class ModManager
 
                     if (!FileSystem.exists(configPath))
                     {
-                        addError(folder + ": mod.json not found.");
+                        addError(
+                            folder + ": mod.json not found."
+                        );
                         continue;
                     }
 
-                    var config:Dynamic =
-                        Json.parse(File.getContent(configPath));
+                    var config:Dynamic = Json.parse(
+                        File.getContent(configPath)
+                    );
 
                     if (config == null)
                     {
-                        addError(folder + ": invalid mod.json.");
+                        addError(
+                            folder + ": invalid mod.json."
+                        );
                         continue;
                     }
 
@@ -256,13 +370,18 @@ class ModManager
                 }
                 catch (e:Dynamic)
                 {
-                    addError(folder + ": " + Std.string(e));
+                    addError(
+                        folder + ": " + Std.string(e)
+                    );
                 }
             }
         }
         catch (e:Dynamic)
         {
-            addError("Cannot read mods directory: " + Std.string(e));
+            addError(
+                "Cannot read mods directory: "
+                + Std.string(e)
+            );
         }
 
         #end
@@ -280,7 +399,9 @@ class ModManager
     {
         var value = Reflect.field(data, field);
 
-        return value == null ? fallback : Std.string(value);
+        return value == null
+            ? fallback
+            : Std.string(value);
     }
 
     public static function addError(message:String):Void
