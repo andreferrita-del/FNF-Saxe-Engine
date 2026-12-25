@@ -6,6 +6,7 @@ import flixel.FlxGame;
 import states.TitleState;
 import lime.app.Application;
 import backend.ModManager;
+import backend.ModAudio;
 import openfl.text.TextField;
 import openfl.text.TextFormat;
 import openfl.events.Event;
@@ -41,6 +42,7 @@ class Main extends Sprite
         try
         {
             ModManager.initialize();
+            ModAudio.install();
         }
         catch (e:Dynamic)
         {
@@ -109,30 +111,25 @@ class Main extends Sprite
 
         var dir = ModManager.modsDirectory;
 
-        app.window.alert(
-            "Saxe Mods - Path",
-            dir
-        );
-
         #if sys
         try
         {
             var exists = FileSystem.exists(dir);
 
-            app.window.alert(
+            /*app.window.alert(
                 "Saxe Mods - Directory",
                 "Directory exists: " + exists
-            );
+            );*/
 
             if (!exists)
                 return;
 
             var folders = FileSystem.readDirectory(dir);
 
-            app.window.alert(
+           /* app.window.alert(
                 "Saxe Mods - Entries",
                 "Entries found: " + folders.length
-            );
+            );*/
 
             if (folders.length == 0)
                 return;
@@ -142,14 +139,14 @@ class Main extends Sprite
                 var modPath = dir + "/" + folder;
                 var configPath = modPath + "/mod.json";
 
-                app.window.alert(
+                /*app.window.alert(
                     "Saxe Mods - Folder",
                     "Name: " + folder
                     + "\nDirectory: "
                     + FileSystem.isDirectory(modPath)
                     + "\nmod.json: "
                     + FileSystem.exists(configPath)
-                );
+                );*/
             }
         }
         catch (e:Dynamic)
@@ -161,8 +158,8 @@ class Main extends Sprite
         }
         #end
 
-        app.window.alert(
-            "Saxe Mods - Result",
+       // app.window.alert(
+      /*      "Saxe Mods - Result",
             "Loaded mods: " + ModManager.mods.length
             + "\nErrors: " + ModManager.errors.length
         );
@@ -173,7 +170,7 @@ class Main extends Sprite
                 "Saxe Mods - Loading Error",
                 error
             );
-        }
+        }*/
     }
 
     function updateFPS(e:Event):Void
