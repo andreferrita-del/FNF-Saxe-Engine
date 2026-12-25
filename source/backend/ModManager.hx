@@ -3,13 +3,19 @@ package backend;
 
 import haxe.Json;
 
+#if android
+import android.content.Context as AndroidContext;
+import android.content.Intent as AndroidIntent;
+import android.net.Uri as AndroidUri;
+import android.os.Environment as AndroidEnvironment;
+import android.provider.Settings as AndroidSettings;
+import android.os.Build.VERSION as AndroidVersion;
+import android.os.Build.VERSION_CODES as AndroidVersionCode;
+#end
+
 #if sys
 import sys.FileSystem;
 import sys.io.File;
-#end
-
-#if android
-import lime.system.JNI;
 #end
 
 typedef SaxeModInfo =
@@ -26,37 +32,65 @@ class ModManager
 {
     public static var mods:Array<SaxeModInfo> = [];
     public static var errors:Array<String> = [];
+
     public static var modsDirectory:String = "";
     public static var initialized:Bool = false;
 
     #if android
-    static var permissionRequested:Bool = false;
+    static var permissionRequestSent:Bool = false;
+    #end
 
-    static function requestStoragePermission():Void
+    // =====================================================
+    // STORAGE PERMISSION
+    // =====================================================
+
+    #if android
+
+    public static function hasStoragePermission():Bool
     {
-        if (permissionRequested)
+        if (AndroidVersion.SDK_INT < 30)
+            return true;
+
+        return AndroidEnvironment.isExternalStorageManager();
+    }
+
+    public static function requestStoragePermission():Void
+    {
+        if (permissionRequestSent)
             return;
 
-        permissionRequested = true;
+        if (hasStoragePermission())
+            return;
+
+        permissionRequestSent = true;
 
         try
         {
-            var request = JNI.createStaticMethod(
-                "org/haxe/lime/GameActivity",
-                "requestPermission",
-                "(Ljava/lang/String;)V"
+            var intent = new AndroidIntent(
+                AndroidSettings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION
             );
 
-            request("android.permission.READ_EXTERNAL_STORAGE");
-            
-            trace("Storage permission requested.");
+            intent.setData(
+                AndroidUri.parse("package:" + AndroidContext.getPackageName())
+            );
+
+            AndroidContext.getContext().startActivity(intent);
         }
         catch (e:Dynamic)
         {
-            addError("Permission request failed: " + Std.string(e));
+            addError(
+                "Cannot open storage settings: " + Std.string(e)
+            );
+
+            permissionRequestSent = false;
         }
     }
+
     #end
+
+    // =====================================================
+    // INITIALIZE
+    // =====================================================
 
     public static function initialize():Void
     {
@@ -70,8 +104,6 @@ class ModManager
 
         #if android
 
-        requestStoragePermission();
-
         var external = Sys.getEnv("EXTERNAL_STORAGE");
 
         if (external == null || external == "")
@@ -79,8 +111,16 @@ class ModManager
 
         modsDirectory = external + "/SaxeMods";
 
-        trace("Android storage permission requested.");
-        trace("Mods directory: " + modsDirectory);
+        if (!hasStoragePermission())
+        {
+            trace("Saxe: Storage permission required.");
+
+            requestStoragePermission();
+
+            return;
+        }
+
+        permissionRequestSent = false;
 
         #else
 
@@ -125,6 +165,34 @@ class ModManager
 
         initialized = true;
     }
+
+    // =====================================================
+    // CHECK PERMISSION
+    // Call this in update()
+    // =====================================================
+
+    public static function checkPermission():Void
+    {
+        #if android
+
+        if (initialized)
+            return;
+
+        if (hasStoragePermission())
+        {
+            trace("Saxe: Storage permission granted!");
+
+            permissionRequestSent = false;
+
+            initialize();
+        }
+
+        #end
+    }
+
+    // =====================================================
+    // LOAD MODS
+    // =====================================================
 
     public static function loadMods():Void
     {
@@ -200,6 +268,10 @@ class ModManager
         #end
     }
 
+    // =====================================================
+    // HELPERS
+    // =====================================================
+
     static function getString(
         data:Dynamic,
         field:String,
@@ -217,6 +289,10 @@ class ModManager
         trace("SAXE MOD ERROR: " + message);
     }
 
+    // =====================================================
+    // GETTERS
+    // =====================================================
+
     public static function getMods():Array<SaxeModInfo>
     {
         return mods.copy();
@@ -227,10 +303,19 @@ class ModManager
         return errors.copy();
     }
 
+    // =====================================================
+    // REPORT
+    // =====================================================
+
     public static function getReport():String
     {
         var report = "Mods loaded: " + mods.length;
         report += "\nDirectory: " + modsDirectory;
+
+        #if android
+        report += "\nStorage permission: "
+            + (hasStoragePermission() ? "Granted" : "Not granted");
+        #end
 
         if (errors.length > 0)
         {
@@ -247,9 +332,18 @@ class ModManager
         return report;
     }
 
+    // =====================================================
+    // RELOAD
+    // =====================================================
+
     public static function reload():Void
     {
         initialized = false;
+
+        #if android
+        permissionRequestSent = false;
+        #end
+
         initialize();
     }
 }
