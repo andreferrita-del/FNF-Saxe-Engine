@@ -37,9 +37,14 @@ class Main extends Sprite
         {
             ModManager.initialize();
 
-            app.window.alert(
+           /* app.window.alert(
                 "Saxe Mods",
                 "Mods loaded: " + ModManager.mods.length
+            );*/
+
+            app.window.alert(
+                "Saxe Mod Manager",
+                ModManager.getReport()
             );
         }
         catch (e:Dynamic)
