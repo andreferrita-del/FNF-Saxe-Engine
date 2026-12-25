@@ -2,12 +2,7 @@
 package;
 
 import haxe.Json;
-import openfl.utils.Assets;
-
-#if sys
-import sys.FileSystem;
-import sys.io.File;
-#end
+import backend.ModPaths;
 
 typedef SaxeEventData =
 {
@@ -30,44 +25,44 @@ class EventParser
             return [];
 
         var formattedName = Song.formatToSongPath(songName);
+
         var path = "assets/data/events/" + formattedName + "-events.json";
 
         try
         {
-            var content:String = null;
-
-            if (Assets.exists(path))
-                content = Assets.getText(path);
-
-            #if sys
-            else if (FileSystem.exists(path) && !FileSystem.isDirectory(path))
-                content = File.getContent(path);
-            #end
-
-            if (content == null)
+            // ModPaths checks enabled mods first,
+            // then falls back to the original game assets.
+            if (ModPaths.exists(path))
             {
-                trace("EventParser: Events file not found: " + path);
-                return [];
+                var content = ModPaths.getText(path);
+
+                trace("[SAXE EVENTS] Loaded: " + path);
+
+                return parseJSON(content);
             }
 
-            return parseJSON(content);
+            trace("[SAXE EVENTS] File not found: " + path);
         }
         catch (e:Dynamic)
         {
-            trace("EventParser Error: " + Std.string(e));
-            return [];
+            trace("[SAXE EVENTS ERROR] " + Std.string(e));
         }
+
+        return [];
     }
 
     public static function parseJSON(json:String):Array<SaxeEvent>
     {
+        if (json == null || json.length == 0)
+            return [];
+
         try
         {
             return parse(Json.parse(json));
         }
         catch (e:Dynamic)
         {
-            trace("EventParser JSON Error: " + Std.string(e));
+            trace("[SAXE EVENTS JSON ERROR] " + Std.string(e));
             return [];
         }
     }
@@ -101,7 +96,9 @@ class EventParser
             if (values.length < 2)
                 continue;
 
-            var time:Float = Std.parseFloat(Std.string(values[0]));
+            var time:Float = Std.parseFloat(
+                Std.string(values[0])
+            );
 
             if (!Math.isFinite(time) || time < 0)
                 continue;
@@ -110,6 +107,7 @@ class EventParser
                 continue;
 
             var eventList:Array<Dynamic> = cast values[1];
+
             var parsedEvents:Array<SaxeEventData> = [];
 
             for (event in eventList)
@@ -124,10 +122,14 @@ class EventParser
 
                 parsedEvents.push({
                     name: Std.string(args[0]),
+
                     value1: args.length > 1 && args[1] != null
-                        ? Std.string(args[1]) : "",
+                        ? Std.string(args[1])
+                        : "",
+
                     value2: args.length > 2 && args[2] != null
-                        ? Std.string(args[2]) : ""
+                        ? Std.string(args[2])
+                        : ""
                 });
             }
 
@@ -142,7 +144,13 @@ class EventParser
 
         result.sort(function(a:SaxeEvent, b:SaxeEvent):Int
         {
-            return a.time < b.time ? -1 : (a.time > b.time ? 1 : 0);
+            if (a.time < b.time)
+                return -1;
+
+            if (a.time > b.time)
+                return 1;
+
+            return 0;
         });
 
         return result;
