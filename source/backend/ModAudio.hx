@@ -2,7 +2,7 @@
 package backend;
 
 import flixel.FlxG;
-import flixel.system.frontEnds.FlxAssetType;
+import flixel.system.frontEnds.AssetFrontEnd.FlxAssetType;
 import openfl.media.Sound;
 import openfl.utils.Assets;
 
