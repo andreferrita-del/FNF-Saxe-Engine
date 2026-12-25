@@ -23,6 +23,8 @@ class Main extends Sprite
     var frames:Int = 0;
     var lastTime:Float = 0;
 
+    var modAudioInstalled:Bool = false;
+
     public function new()
     {
         super();
@@ -32,8 +34,8 @@ class Main extends Sprite
         var app = Application.current;
 
         app.window.alert(
-            "Flashing lights warning!",
-            "Flashing lights warning! Please take care while playing."
+            "Please take care while playing.",
+            "Flashing lights warning!"
         );
 
         app.window.frameRate = 350;
@@ -42,7 +44,8 @@ class Main extends Sprite
         try
         {
             ModManager.initialize();
-            ModAudio.install();
+
+            installModAudio();
         }
         catch (e:Dynamic)
         {
@@ -105,31 +108,53 @@ class Main extends Sprite
         addEventListener(Event.ENTER_FRAME, updateFPS);
     }
 
+    // =====================================================
+    // MOD AUDIO
+    // =====================================================
+
+    function installModAudio():Void
+    {
+        if (modAudioInstalled)
+            return;
+
+        if (!ModManager.initialized)
+            return;
+
+        try
+        {
+            ModAudio.install();
+            modAudioInstalled = true;
+        }
+        catch (e:Dynamic)
+        {
+            Application.current.window.alert(
+                "Saxe ModAudio Error",
+                Std.string(e)
+            );
+        }
+    }
+
+    // =====================================================
+    // DIAGNOSTICS
+    // =====================================================
+
     function showModDiagnostics():Void
     {
         var app = Application.current;
-
         var dir = ModManager.modsDirectory;
 
         #if sys
         try
         {
-            var exists = FileSystem.exists(dir);
+            if (dir == "")
+                return;
 
-            /*app.window.alert(
-                "Saxe Mods - Directory",
-                "Directory exists: " + exists
-            );*/
+            var exists = FileSystem.exists(dir);
 
             if (!exists)
                 return;
 
             var folders = FileSystem.readDirectory(dir);
-
-           /* app.window.alert(
-                "Saxe Mods - Entries",
-                "Entries found: " + folders.length
-            );*/
 
             if (folders.length == 0)
                 return;
@@ -139,14 +164,13 @@ class Main extends Sprite
                 var modPath = dir + "/" + folder;
                 var configPath = modPath + "/mod.json";
 
-                /*app.window.alert(
-                    "Saxe Mods - Folder",
-                    "Name: " + folder
-                    + "\nDirectory: "
+                trace(
+                    "Mod folder: " + folder
+                    + " | Directory: "
                     + FileSystem.isDirectory(modPath)
-                    + "\nmod.json: "
+                    + " | mod.json: "
                     + FileSystem.exists(configPath)
-                );*/
+                );
             }
         }
         catch (e:Dynamic)
@@ -158,20 +182,12 @@ class Main extends Sprite
         }
         #end
 
-       // app.window.alert(
-      /*      "Saxe Mods - Result",
-            "Loaded mods: " + ModManager.mods.length
-            + "\nErrors: " + ModManager.errors.length
-        );
-
-        for (error in ModManager.errors)
-        {
-            app.window.alert(
-                "Saxe Mods - Loading Error",
-                error
-            );
-        }*/
+        trace(ModManager.getReport());
     }
+
+    // =====================================================
+    // UPDATE
+    // =====================================================
 
     function updateFPS(e:Event):Void
     {
@@ -182,6 +198,28 @@ class Main extends Sprite
         if (lastTime == 0)
             lastTime = now;
 
+        // Check Android storage permission
+        #if android
+        if (!ModManager.initialized)
+        {
+            try
+            {
+                ModManager.checkPermission();
+
+                if (ModManager.initialized)
+                {
+                    installModAudio();
+                    showModDiagnostics();
+                }
+            }
+            catch (e:Dynamic)
+            {
+                trace("Saxe Mods: " + Std.string(e));
+            }
+        }
+        #end
+
+        // Update FPS and mod counter
         if (now - lastTime >= 1)
         {
             fpsText.text = "FPS: " + frames;
