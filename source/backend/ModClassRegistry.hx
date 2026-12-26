@@ -5,7 +5,6 @@ import haxe.ds.StringMap;
 @:build(backend.macros.ModClassRegistryMacro.build())
 class ModClassRegistry
 {
-    public static var paths:Array<String>;
 
     static var cache:StringMap<Dynamic> = new StringMap<Dynamic>();
 
