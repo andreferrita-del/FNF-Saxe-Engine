@@ -1,4 +1,3 @@
-
 package backend;
 
 #if cpp
@@ -43,67 +42,8 @@ class ModScript
         api = null;
     }
 
-    
-#if cpp
-function registerVideoAPI():Void
-{
-    Lua_helper.add_callback(vm, "playVideo",
-        function(file:String, camera:String):Bool
-        {
-            if (camera == null || camera.length == 0)
-                camera = "game";
-
-            return ModVideo.play(api, path, file, camera);
-        }
-    );
-
-    Lua_helper.add_callback(vm, "pauseVideo",
-        function():Void
-        {
-            ModVideo.pause();
-        }
-    );
-
-    Lua_helper.add_callback(vm, "resumeVideo",
-        function():Void
-        {
-            ModVideo.resume();
-        }
-    );
-
-    Lua_helper.add_callback(vm, "stopVideo",
-        function():Void
-        {
-            ModVideo.stop();
-        }
-    );
-
-    Lua_helper.add_callback(vm, "setVideoCamera",
-        function(camera:String):Void
-        {
-            ModVideo.setCamera(camera);
-        }
-    );
-
-    Lua_helper.add_callback(vm, "setVideoVolume",
-        function(volume:Float):Void
-        {
-            ModVideo.setVolume(volume);
-        }
-    );
-
-    Lua_helper.add_callback(vm, "isVideoPlaying",
-        function():Bool
-        {
-            return ModVideo.isPlaying();
-        }
-    );
-}
-#end
-
-
     // ============================================================
-    // CUSTOM EVENT JSON
+    // LOAD CUSTOM EVENT JSON
     // ============================================================
 
     public function loadCustomEventJSON():Bool
@@ -208,7 +148,9 @@ function registerVideoAPI():Void
 
             if (vm == null)
             {
-                ModManager.addError("Could not create LuaJIT state: " + file);
+                ModManager.addError(
+                    "Could not create LuaJIT state: " + file
+                );
                 return false;
             }
 
@@ -219,6 +161,7 @@ function registerVideoAPI():Void
 
             registerAPI();
             registerTweenAPI();
+            registerVideoAPI();
 
             var status = LuaL.dofile(vm, file);
 
@@ -255,7 +198,7 @@ function registerVideoAPI():Void
     }
 
     // ============================================================
-    // API
+    // API PROXY
     // ============================================================
 
     #if cpp
@@ -268,7 +211,10 @@ function registerVideoAPI():Void
 
         var getter:Dynamic = Reflect.makeVarArgs(function(args:Array<Dynamic>):Dynamic
         {
-            var propertyPath = args.length > 0 ? Std.string(args[0]) : "";
+            var propertyPath = args.length > 0
+                ? Std.string(args[0])
+                : "";
+
             return getPropertyMarker(propertyPath);
         });
 
@@ -339,17 +285,79 @@ function registerVideoAPI():Void
     }
 
     // ============================================================
+    // LUA FUNCTION REGISTRATION
+    // ============================================================
+
+    function registerLuaFunction(
+        name:String,
+        callback:Array<Dynamic>->Dynamic
+    ):Void
+    {
+        var callbackName = callbackPrefix + "_" + name;
+
+        var luaCallback:Dynamic = Reflect.makeVarArgs(
+            function(args:Array<Dynamic>):Dynamic
+            {
+                if (!loaded)
+                    return false;
+
+                try
+                {
+                    return callback(args);
+                }
+                catch (e:Dynamic)
+                {
+                    ModManager.addError(
+                        "Lua API error (" + name + "): " +
+                        Std.string(e)
+                    );
+
+                    return false;
+                }
+            }
+        );
+
+        Lua.register(vm, callbackName, luaCallback);
+
+        var status = LuaL.dostring(
+            vm,
+            name + " = " + callbackName
+        );
+
+        if (status != Lua.LUA_OK)
+        {
+            var error = Lua.tostring(vm, -1);
+            Lua.settop(vm, 0);
+
+            throw "Could not register " + name + ": " + error;
+        }
+
+        Lua.settop(vm, 0);
+    }
+
+    // ============================================================
     // TWEEN API
     // ============================================================
 
     function registerTweenAPI():Void
     {
-        registerLuaFunction("doTweenX", args -> tweenProperty("x", args));
-        registerLuaFunction("doTweenY", args -> tweenProperty("y", args));
-        registerLuaFunction("doTweenAngle", args -> tweenProperty("angle", args));
-        registerLuaFunction("doTweenAlpha", args -> tweenProperty("alpha", args));
-        registerLuaFunction("doTweenZoom", args -> tweenProperty("zoom", args));
-        registerLuaFunction("doTweenColor", args -> tweenColor(args));
+        registerLuaFunction("doTweenX",
+            args -> tweenProperty("x", args));
+
+        registerLuaFunction("doTweenY",
+            args -> tweenProperty("y", args));
+
+        registerLuaFunction("doTweenAngle",
+            args -> tweenProperty("angle", args));
+
+        registerLuaFunction("doTweenAlpha",
+            args -> tweenProperty("alpha", args));
+
+        registerLuaFunction("doTweenZoom",
+            args -> tweenProperty("zoom", args));
+
+        registerLuaFunction("doTweenColor",
+            args -> tweenColor(args));
 
         registerLuaFunction("cancelTween", function(args:Array<Dynamic>)
         {
@@ -360,46 +368,10 @@ function registerVideoAPI():Void
         });
     }
 
-    function registerLuaFunction(
-        name:String,
-        callback:Array<Dynamic>->Dynamic
-    ):Void
-    {
-        var callbackName = callbackPrefix + "_" + name;
-
-        var luaCallback:Dynamic = Reflect.makeVarArgs(function(args:Array<Dynamic>):Dynamic
-        {
-            if (!loaded)
-                return false;
-
-            try
-            {
-                return callback(args);
-            }
-            catch (e:Dynamic)
-            {
-                ModManager.addError(
-                    "Tween API error (" + name + "): " + Std.string(e)
-                );
-                return false;
-            }
-        });
-
-        Lua.register(vm, callbackName, luaCallback);
-
-        var status = LuaL.dostring(vm, name + " = " + callbackName);
-
-        if (status != Lua.LUA_OK)
-        {
-            var error = Lua.tostring(vm, -1);
-            Lua.settop(vm, 0);
-            throw "Could not register " + name + ": " + error;
-        }
-
-        Lua.settop(vm, 0);
-    }
-
-    function tweenProperty(property:String, args:Array<Dynamic>):Bool
+    function tweenProperty(
+        property:String,
+        args:Array<Dynamic>
+    ):Bool
     {
         if (args == null || args.length < 4)
             return false;
@@ -408,7 +380,10 @@ function registerVideoAPI():Void
         var target = resolvePath(Std.string(args[1]));
         var value = Std.parseFloat(Std.string(args[2]));
         var duration = Std.parseFloat(Std.string(args[3]));
-        var easeName = args.length > 4 ? Std.string(args[4]) : "linear";
+
+        var easeName = args.length > 4
+            ? Std.string(args[4])
+            : "linear";
 
         if (target == null || Math.isNaN(value) || Math.isNaN(duration))
             return false;
@@ -416,7 +391,13 @@ function registerVideoAPI():Void
         var properties:Dynamic = {};
         Reflect.setField(properties, property, value);
 
-        return startTween(tag, target, properties, duration, easeName);
+        return startTween(
+            tag,
+            target,
+            properties,
+            duration,
+            easeName
+        );
     }
 
     function tweenColor(args:Array<Dynamic>):Bool
@@ -431,6 +412,7 @@ function registerVideoAPI():Void
             return false;
 
         var colorText = StringTools.trim(Std.string(args[2]));
+
         colorText = colorText.replace("#", "");
         colorText = colorText.replace("0x", "");
 
@@ -444,7 +426,9 @@ function registerVideoAPI():Void
             target,
             {color: color},
             duration,
-            args.length > 4 ? Std.string(args[4]) : "linear"
+            args.length > 4
+                ? Std.string(args[4])
+                : "linear"
         );
     }
 
@@ -507,6 +491,92 @@ function registerVideoAPI():Void
         activeTweens.clear();
     }
 
+    // ============================================================
+    // VIDEO API - HX VLC
+    // ============================================================
+
+    function registerVideoAPI():Void
+    {
+        registerLuaFunction("playVideo", function(args:Array<Dynamic>)
+        {
+            if (args.length < 1)
+                return false;
+
+            var file = Std.string(args[0]);
+
+            var camera = args.length > 1
+                ? Std.string(args[1])
+                : "game";
+
+            return ModVideo.play(api, path, file, camera);
+        });
+
+        registerLuaFunction("pauseVideo", function(args:Array<Dynamic>)
+        {
+            ModVideo.pause();
+            return true;
+        });
+
+        registerLuaFunction("resumeVideo", function(args:Array<Dynamic>)
+        {
+            ModVideo.resume();
+            return true;
+        });
+
+        registerLuaFunction("stopVideo", function(args:Array<Dynamic>)
+        {
+            ModVideo.stop();
+            return true;
+        });
+
+        registerLuaFunction("setVideoCamera", function(args:Array<Dynamic>)
+        {
+            if (args.length < 1)
+                return false;
+
+            ModVideo.setCamera(Std.string(args[0]));
+            return true;
+        });
+
+        registerLuaFunction("setVideoVolume", function(args:Array<Dynamic>)
+        {
+            if (args.length < 1)
+                return false;
+
+            var volume = Std.parseFloat(Std.string(args[0]));
+
+            if (Math.isNaN(volume))
+                return false;
+
+            ModVideo.setVolume(volume);
+            return true;
+        });
+
+        registerLuaFunction("setVideoPosition", function(args:Array<Dynamic>)
+        {
+            if (args.length < 1)
+                return false;
+
+            var position = Std.parseFloat(Std.string(args[0]));
+
+            if (Math.isNaN(position))
+                return false;
+
+            ModVideo.setPosition(position);
+            return true;
+        });
+
+        registerLuaFunction("getVideoPosition", function(args:Array<Dynamic>)
+        {
+            return ModVideo.getPosition();
+        });
+
+        registerLuaFunction("isVideoPlaying", function(args:Array<Dynamic>)
+        {
+            return ModVideo.isPlaying();
+        });
+    }
+
     #end
 
     // ============================================================
@@ -539,7 +609,10 @@ function registerVideoAPI():Void
         return propertyPath;
     }
 
-    function getPathPart(current:Dynamic, part:String):Dynamic
+    function getPathPart(
+        current:Dynamic,
+        part:String
+    ):Dynamic
     {
         if (current == null)
             return null;
@@ -591,6 +664,7 @@ function registerVideoAPI():Void
     function resolveParent(propertyPath:String):Dynamic
     {
         propertyPath = normalizePath(propertyPath);
+
         var parts = propertyPath.split(".");
 
         if (parts.length < 2)
@@ -635,9 +709,13 @@ function registerVideoAPI():Void
         }
     }
 
-    function setPropertyValue(propertyPath:String, value:Dynamic):Void
+    function setPropertyValue(
+        propertyPath:String,
+        value:Dynamic
+    ):Void
     {
         propertyPath = normalizePath(propertyPath);
+
         var parent = resolveParent(propertyPath);
 
         if (parent == null)
@@ -649,9 +727,13 @@ function registerVideoAPI():Void
         Reflect.setProperty(parent, field, value);
     }
 
-    function callAPI(methodPath:String, arguments:Array<Dynamic>):Dynamic
+    function callAPI(
+        methodPath:String,
+        arguments:Array<Dynamic>
+    ):Dynamic
     {
         methodPath = normalizePath(methodPath);
+
         var parent = resolveParent(methodPath);
 
         if (parent == null)
@@ -659,6 +741,7 @@ function registerVideoAPI():Void
 
         var parts = methodPath.split(".");
         var methodName = parts[parts.length - 1];
+
         var method = Reflect.getProperty(parent, methodName);
 
         if (method == null || !Reflect.isFunction(method))
@@ -674,10 +757,13 @@ function registerVideoAPI():Void
     #end
 
     // ============================================================
-    // LUA CALLBACK
+    // LUA CALLBACK EXECUTION
     // ============================================================
 
-    public function call(name:String, args:Array<Dynamic> = null):Void
+    public function call(
+        name:String,
+        args:Array<Dynamic> = null
+    ):Void
     {
         if (!loaded || vm == null || name == null || name == "")
             return;
@@ -709,7 +795,8 @@ function registerVideoAPI():Void
             {
                 ModManager.addError(
                     "Lua callback error: " + name +
-                    " (" + path + "): " + Lua.tostring(vm, -1)
+                    " (" + path + "): " +
+                    Lua.tostring(vm, -1)
                 );
             }
 
@@ -754,27 +841,84 @@ function registerVideoAPI():Void
     // LIFECYCLE
     // ============================================================
 
-    public function onCreate():Void call("onCreate");
-    public function onCreatePost():Void call("onCreatePost");
-    public function onUpdate(elapsed:Float):Void call("onUpdate", [elapsed]);
-    public function onUpdatePost(elapsed:Float):Void call("onUpdatePost", [elapsed]);
-    public function onDestroy():Void call("onDestroy");
-    public function onSongStart():Void call("onSongStart");
-    public function onEndSong():Void call("onEndSong");
-    public function onBeatHit():Void call("onBeatHit");
-    public function onStepHit():Void call("onStepHit");
+    public function onCreate():Void
+        call("onCreate");
 
-    public function goodNoteHit(id:Int, direction:Int, noteType:String, isSustainNote:Bool):Void
-        call("goodNoteHit", [id, direction, noteType, isSustainNote]);
+    public function onCreatePost():Void
+        call("onCreatePost");
 
-    public function playerNoteHit(id:Int, direction:Int, noteType:String, isSustainNote:Bool):Void
-        call("playerNoteHit", [id, direction, noteType, isSustainNote]);
+    public function onUpdate(elapsed:Float):Void
+        call("onUpdate", [elapsed]);
 
-    public function opponentNoteHit(id:Int, direction:Int, noteType:String, isSustainNote:Bool):Void
-        call("opponentNoteHit", [id, direction, noteType, isSustainNote]);
+    public function onUpdatePost(elapsed:Float):Void
+        call("onUpdatePost", [elapsed]);
 
-    public function noteMiss(id:Int, direction:Int, noteType:String, isSustainNote:Bool):Void
-        call("noteMiss", [id, direction, noteType, isSustainNote]);
+    public function onDestroy():Void
+        call("onDestroy");
+
+    public function onSongStart():Void
+        call("onSongStart");
+
+    public function onEndSong():Void
+        call("onEndSong");
+
+    public function onBeatHit():Void
+        call("onBeatHit");
+
+    public function onStepHit():Void
+        call("onStepHit");
+
+    public function goodNoteHit(
+        id:Int,
+        direction:Int,
+        noteType:String,
+        isSustainNote:Bool
+    ):Void
+        call("goodNoteHit", [
+            id,
+            direction,
+            noteType,
+            isSustainNote
+        ]);
+
+    public function playerNoteHit(
+        id:Int,
+        direction:Int,
+        noteType:String,
+        isSustainNote:Bool
+    ):Void
+        call("playerNoteHit", [
+            id,
+            direction,
+            noteType,
+            isSustainNote
+        ]);
+
+    public function opponentNoteHit(
+        id:Int,
+        direction:Int,
+        noteType:String,
+        isSustainNote:Bool
+    ):Void
+        call("opponentNoteHit", [
+            id,
+            direction,
+            noteType,
+            isSustainNote
+        ]);
+
+    public function noteMiss(
+        id:Int,
+        direction:Int,
+        noteType:String,
+        isSustainNote:Bool
+    ):Void
+        call("noteMiss", [
+            id,
+            direction,
+            noteType,
+            isSustainNote
+        ]);
 
     public function noteMissPress(direction:Int):Void
         call("noteMissPress", [direction]);
@@ -803,20 +947,42 @@ function registerVideoAPI():Void
         ]);
     }
 
-    public function onEventPushed(eventName:String, value1:String, value2:String):Void
-        call("onEventPushed", [eventName, value1, value2]);
+    public function onEventPushed(
+        eventName:String,
+        value1:String,
+        value2:String
+    ):Void
+        call("onEventPushed", [
+            eventName,
+            value1,
+            value2
+        ]);
 
-    public function onCharacterAnim(character:String, animation:String):Void
-        call("onCharacterAnim", [character, animation]);
+    public function onCharacterAnim(
+        character:String,
+        animation:String
+    ):Void
+        call("onCharacterAnim", [
+            character,
+            animation
+        ]);
 
     public function onCharacterDance(character:String):Void
         call("onCharacterDance", [character]);
 
-    public function onKeyPress(key:String):Void call("onKeyPress", [key]);
-    public function onKeyRelease(key:String):Void call("onKeyRelease", [key]);
-    public function onKeyJustPressed(key:String):Void call("onKeyJustPressed", [key]);
+    public function onKeyPress(key:String):Void
+        call("onKeyPress", [key]);
 
-    public function callCustom(callback:String, args:Array<Dynamic> = null):Void
+    public function onKeyRelease(key:String):Void
+        call("onKeyRelease", [key]);
+
+    public function onKeyJustPressed(key:String):Void
+        call("onKeyJustPressed", [key]);
+
+    public function callCustom(
+        callback:String,
+        args:Array<Dynamic> = null
+    ):Void
         call(callback, args);
 
     // ============================================================
@@ -835,14 +1001,34 @@ function registerVideoAPI():Void
             if (callbackPrefix != "")
             {
                 var names = [
-                    "_get", "_set", "_call",
-                    "_doTweenX", "_doTweenY", "_doTweenAngle",
-                    "_doTweenAlpha", "_doTweenZoom", "_doTweenColor",
-                    "_cancelTween"
+                    "_get",
+                    "_set",
+                    "_call",
+
+                    "_doTweenX",
+                    "_doTweenY",
+                    "_doTweenAngle",
+                    "_doTweenAlpha",
+                    "_doTweenZoom",
+                    "_doTweenColor",
+                    "_cancelTween",
+
+                    "_playVideo",
+                    "_pauseVideo",
+                    "_resumeVideo",
+                    "_stopVideo",
+                    "_setVideoCamera",
+                    "_setVideoVolume",
+                    "_setVideoPosition",
+                    "_getVideoPosition",
+                    "_isVideoPlaying"
                 ];
 
                 for (name in names)
-                    Lua_helper.remove_callback(vm, callbackPrefix + name);
+                    Lua_helper.remove_callback(
+                        vm,
+                        callbackPrefix + name
+                    );
             }
 
             Lua.close(vm);
