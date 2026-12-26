@@ -5,11 +5,14 @@ package backend;
 import sys.FileSystem;
 #end
 
+using StringTools;
+
 class ModScriptManager
 {
     public static var scripts:Array<ModScript> = [];
-
     public static var currentSong:String = "";
+
+    public static var isLoaded:Bool = false;
 
     public static function loadSongScripts(
         song:String,
@@ -22,6 +25,15 @@ class ModScriptManager
 
         #if sys
 
+        if (!ModManager.initialized)
+            ModManager.initialize();
+
+        if (!ModManager.initialized)
+        {
+            trace("[Saxe] Mod manager is not initialized.");
+            return;
+        }
+
         for (mod in ModManager.getMods())
         {
             var directory = mod.path
@@ -33,30 +45,28 @@ class ModScriptManager
             if (!FileSystem.isDirectory(directory))
                 continue;
 
-            var files = FileSystem.readDirectory(directory);
+            var files:Array<String> = [];
+
+            collectScripts(directory, files);
 
             files.sort(Reflect.compare);
 
             for (file in files)
             {
-                var fullPath = directory + "/" + file;
-
-                if (FileSystem.isDirectory(fullPath))
-                    continue;
-
-                if (!StringTools.endsWith(
-                    file.toLowerCase(), ".hx"
-                ))
-                    continue;
-
                 var script = new ModScript();
 
-                if (script.load(fullPath, api))
+                if (script.load(file, api))
+                {
                     scripts.push(script);
+
+                    trace("[Saxe] Loaded script: " + file);
+                }
             }
         }
 
         #end
+
+        isLoaded = true;
 
         trace(
             "[Saxe] Loaded " + scripts.length
@@ -66,25 +76,98 @@ class ModScriptManager
         call("onCreate");
     }
 
+    #if sys
+
+    static function collectScripts(
+        directory:String,
+        result:Array<String>
+    ):Void
+    {
+        var entries:Array<String>;
+
+        try
+        {
+            entries = FileSystem.readDirectory(directory);
+        }
+        catch (e:Dynamic)
+        {
+            ModManager.addError(
+                "Cannot read script directory "
+                + directory + ": " + Std.string(e)
+            );
+            return;
+        }
+
+        entries.sort(Reflect.compare);
+
+        for (entry in entries)
+        {
+            var fullPath = directory + "/" + entry;
+
+            try
+            {
+                if (FileSystem.isDirectory(fullPath))
+                {
+                    collectScripts(fullPath, result);
+                    continue;
+                }
+
+                if (entry.toLowerCase().endsWith(".hx"))
+                    result.push(fullPath);
+            }
+            catch (e:Dynamic)
+            {
+                ModManager.addError(
+                    "Cannot inspect script "
+                    + fullPath + ": " + Std.string(e)
+                );
+            }
+        }
+    }
+
+    #end
+
     public static function call(
         name:String,
         args:Array<Dynamic> = null
     ):Void
     {
+        if (!isLoaded && name != "onCreate")
+            return;
+
         for (script in scripts.copy())
-            script.call(name, args);
+        {
+            if (script != null)
+                script.call(name, args);
+        }
     }
 
     public static function update(elapsed:Float):Void
     {
+        if (!isLoaded)
+            return;
+
         call("onUpdate", [elapsed]);
     }
 
     public static function unloadScripts():Void
     {
-        call("onDestroy");
+        if (isLoaded)
+            call("onDestroy");
+
+        for (script in scripts)
+        {
+            if (script != null)
+                script.destroy();
+        }
 
         scripts = [];
         currentSong = "";
+        isLoaded = false;
+    }
+
+    public static function getLoadedCount():Int
+    {
+        return scripts.length;
     }
 }
