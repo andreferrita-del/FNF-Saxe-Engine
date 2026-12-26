@@ -13,6 +13,7 @@ import flixel.tweens.FlxEase;
 import flixel.graphics.frames.FlxAtlasFrames;
 import openfl.display.BlendMode;
 import characters.Character;
+import backend.ModScriptManager;
 
 class EventLoader
 {
@@ -93,13 +94,22 @@ class EventLoader
                 break;
 
             for (subEvent in event.events)
-            {
-                executeEvent(
-                    subEvent.name,
-                    subEvent.value1,
-                    subEvent.value2
-                );
-            }
+{
+    // Notify external mod scripts.
+    ModScriptManager.event(
+        subEvent.name,
+        subEvent.value1,
+        subEvent.value2,
+        event.time
+    );
+
+    // Execute the engine's native event.
+    executeEvent(
+        subEvent.name,
+        subEvent.value1,
+        subEvent.value2
+    );
+}
 
             eventIndex++;
         }
