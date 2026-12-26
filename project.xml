@@ -5,7 +5,7 @@
          file="SaxeEngine"
          package="com.saxengine.game"
          path="export"
-         version="0.1.4"
+         version="0.1.5"
          company="Saxe Engine" />
 
     <meta title="Saxe Engine"
@@ -38,6 +38,8 @@
     <assets path="assets/data" />
 
     <haxelib name="flixel" />
+
+    <haxelib name="flixel-addons" />
 
     <haxelib name="hscript" />
 
