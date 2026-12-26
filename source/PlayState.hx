@@ -273,11 +273,12 @@ sxc.installGameplayAPI(this);
 sxc.executeSongScripts(SONG.song);
 sxc.call("onCreate");
 
-// Load external Haxe mod scripts
+// Load external Lua mod scripts
 ModScriptManager.loadSongScripts(
     SONG.song,
     this
 );
+        ModScriptManager.createPost();
 
         startedCountdown = false;
 generatedMusic = false;
@@ -1828,6 +1829,7 @@ function updateCharactersBeat():Void
     eventLoader.update(Conductor.songPosition);
 
     ModScriptManager.update(elapsed);
+    ModScriptManager.updatePost(elapsed);
 }
 
     function updateSXCStep():Void
