@@ -90,9 +90,7 @@ class ModScript
 
             loaded = true;
 
-            trace(
-                "[SaxeLua] Loaded: " + file
-            );
+            trace("[SaxeLua] Loaded: " + file);
 
             return true;
         }
@@ -253,6 +251,32 @@ class ModScript
         return propertyPath;
     }
 
+    function getPathPart(current:Dynamic, part:String):Dynamic
+    {
+        if (current == null)
+            return null;
+
+        if (current == api && part == "instance")
+            return api;
+
+        if (Std.isOfType(current, Array))
+        {
+            var index = Std.parseInt(part);
+
+            if (index != null)
+            {
+                var array:Array<Dynamic> = cast current;
+
+                if (index < 0 || index >= array.length)
+                    return null;
+
+                return array[index];
+            }
+        }
+
+        return Reflect.getProperty(current, part);
+    }
+
     function resolvePath(propertyPath:String):Dynamic
     {
         if (api == null)
@@ -268,13 +292,10 @@ class ModScript
 
         for (part in parts)
         {
+            current = getPathPart(current, part);
+
             if (current == null)
                 return null;
-
-            current = Reflect.getProperty(
-                current,
-                part
-            );
         }
 
         return current;
@@ -296,13 +317,10 @@ class ModScript
 
         for (i in 0...(parts.length - 1))
         {
+            current = getPathPart(current, parts[i]);
+
             if (current == null)
                 return null;
-
-            current = Reflect.getProperty(
-                current,
-                parts[i]
-            );
         }
 
         return current;
@@ -348,6 +366,21 @@ class ModScript
 
         var parts = propertyPath.split(".");
         var fieldName = parts[parts.length - 1];
+
+        if (Std.isOfType(parent, Array))
+        {
+            var index = Std.parseInt(fieldName);
+
+            if (index != null)
+            {
+                var array:Array<Dynamic> = cast parent;
+
+                if (index >= 0 && index < array.length)
+                    array[index] = value;
+
+                return;
+            }
+        }
 
         var oldValue = Reflect.getProperty(
             parent,
