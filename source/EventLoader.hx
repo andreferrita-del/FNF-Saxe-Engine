@@ -169,7 +169,8 @@ class EventLoader
                 rainbowEyesores(value1, value2);
 
             default:
-                trace("EventLoader: Unknown event: " + name);
+                if (!ModScriptManager.hasCustomEvent(name))
+                    trace("EventLoader: Unknown event: " + name);
         }
     }
 
