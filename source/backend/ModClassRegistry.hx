@@ -1,71 +1,64 @@
-
 package backend;
 
+import haxe.ds.StringMap;
+
+@:build(backend.macros.ModClassRegistryMacro.build())
 class ModClassRegistry
 {
-    private static var cache:Map<String, Dynamic> = new Map();
+    public static var paths:Array<String>;
 
-    public static function resolve(classPath:String):Dynamic
+    static var cache:StringMap<Dynamic> = new StringMap<Dynamic>();
+
+    public static function resolve(path:String):Dynamic
     {
-        if (classPath == null || classPath == "")
-            return null;
-
-        classPath = StringTools.trim(classPath);
-
-        if (cache.exists(classPath))
-            return cache.get(classPath);
+        if (cache.exists(path))
+            return cache.get(path);
 
         var resolved:Dynamic = null;
 
-        try
+        // Native Haxe classes.
+        if (path == "Math")
+            resolved = Math;
+        else if (path == "Std")
+            resolved = Std;
+        else if (path == "String")
+            resolved = String;
+        else if (path == "Type")
+            resolved = Type;
+        else
         {
-            resolved = Type.resolveClass(classPath);
+            resolved = Type.resolveClass(path);
 
             if (resolved == null)
-                resolved = Type.resolveEnum(classPath);
-        }
-        catch (e:Dynamic)
-        {
-            resolved = null;
+                resolved = Type.resolveEnum(path);
         }
 
         if (resolved != null)
-            cache.set(classPath, resolved);
+            cache.set(path, resolved);
 
         return resolved;
     }
 
-    public static function isAvailable(classPath:String):Bool
+    public static function registerAll(interp:hscript.Interp):Void
     {
-        return resolve(classPath) != null;
-    }
+        // Native Haxe classes.
+        interp.variables.set("Math", Math);
+        interp.variables.set("Std", Std);
+        interp.variables.set("String", String);
+        interp.variables.set("Type", Type);
 
-    public static function register(
-        classPath:String,
-        type:Dynamic
-    ):Void
-    {
-        if (classPath == null || classPath == "")
-            return;
+        // Compiled project classes.
+        for (path in paths)
+        {
+            var resolved = resolve(path);
 
-        if (type == null)
-            return;
+            if (resolved == null)
+                continue;
 
-        cache.set(classPath, type);
-    }
+            var parts = path.split(".");
+            var shortName = parts[parts.length - 1];
 
-    public static function clearCache():Void
-    {
-        cache = new Map();
-    }
-
-    public static function getRegisteredCount():Int
-    {
-        var count = 0;
-
-        for (_ in cache.keys())
-            count++;
-
-        return count;
+            interp.variables.set(shortName, resolved);
+        }
     }
 }
