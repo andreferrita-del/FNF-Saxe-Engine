@@ -23,7 +23,6 @@ class ModScriptManager
         currentSong = song;
 
         #if sys
-
         if (!ModManager.initialized)
             ModManager.initialize();
 
@@ -35,8 +34,7 @@ class ModScriptManager
 
         for (mod in ModManager.getMods())
         {
-            var directory = mod.path +
-                "/data/scripts/" + song;
+            var directory = mod.path + "/data/scripts/" + song;
 
             if (!FileSystem.exists(directory))
                 continue;
@@ -56,7 +54,6 @@ class ModScriptManager
                 if (script.load(file, api))
                 {
                     scripts.push(script);
-
                     trace("[SaxeLua] Loaded script: " + file);
                 }
                 else
@@ -65,7 +62,6 @@ class ModScriptManager
                 }
             }
         }
-
         #end
 
         isLoaded = true;
@@ -79,7 +75,6 @@ class ModScriptManager
     }
 
     #if sys
-
     static function collectScripts(
         directory:String,
         result:Array<String>
@@ -97,7 +92,6 @@ class ModScriptManager
                 "Cannot read script directory " +
                 directory + ": " + Std.string(e)
             );
-
             return;
         }
 
@@ -127,12 +121,9 @@ class ModScriptManager
             }
         }
     }
-
     #end
 
-    // --------------------------------------------------
     // CALLBACK SYSTEM
-    // --------------------------------------------------
 
     public static function call(
         name:String,
@@ -151,9 +142,7 @@ class ModScriptManager
         }
     }
 
-    // --------------------------------------------------
     // LIFECYCLE
-    // --------------------------------------------------
 
     public static function createPost():Void
     {
@@ -162,9 +151,6 @@ class ModScriptManager
 
     public static function update(elapsed:Float):Void
     {
-        if (!isLoaded)
-            return;
-
         call("onUpdate", [elapsed]);
     }
 
@@ -178,9 +164,7 @@ class ModScriptManager
         unloadScripts();
     }
 
-    // --------------------------------------------------
     // SONG CALLBACKS
-    // --------------------------------------------------
 
     public static function songStart():Void
     {
@@ -192,9 +176,7 @@ class ModScriptManager
         call("onEndSong");
     }
 
-    // --------------------------------------------------
     // BEAT / STEP CALLBACKS
-    // --------------------------------------------------
 
     public static function beatHit(curBeat:Int):Void
     {
@@ -206,9 +188,7 @@ class ModScriptManager
         call("onStepHit", [curStep]);
     }
 
-    // --------------------------------------------------
-    // PLAYER / OPPONENT NOTE CALLBACKS
-    // --------------------------------------------------
+    // NOTE CALLBACKS
 
     public static function goodNoteHit(
         id:Int,
@@ -255,9 +235,7 @@ class ModScriptManager
         ]);
     }
 
-    // --------------------------------------------------
     // MISS CALLBACKS
-    // --------------------------------------------------
 
     public static function noteMiss(
         id:Int,
@@ -274,25 +252,19 @@ class ModScriptManager
         ]);
     }
 
-    public static function noteMissPress(
-        direction:Int
-    ):Void
+    public static function noteMissPress(direction:Int):Void
     {
         call("noteMissPress", [direction]);
     }
 
-    // --------------------------------------------------
     // NOTE SPAWN
-    // --------------------------------------------------
 
     public static function noteSpawn(id:Int):Void
     {
         call("noteSpawn", [id]);
     }
 
-    // --------------------------------------------------
     // CAMERA CALLBACKS
-    // --------------------------------------------------
 
     public static function moveCamera(focus:String):Void
     {
@@ -304,9 +276,7 @@ class ModScriptManager
         call("onCameraMove");
     }
 
-    // --------------------------------------------------
     // EVENT CALLBACKS
-    // --------------------------------------------------
 
     public static function eventPushed(
         eventName:String,
@@ -324,19 +294,19 @@ class ModScriptManager
     public static function event(
         eventName:String,
         value1:String,
-        value2:String
+        value2:String,
+        strumTime:Float
     ):Void
     {
         call("onEvent", [
             eventName,
             value1,
-            value2
+            value2,
+            strumTime
         ]);
     }
 
-    // --------------------------------------------------
     // CHARACTER CALLBACKS
-    // --------------------------------------------------
 
     public static function characterAnim(
         character:String,
@@ -349,16 +319,12 @@ class ModScriptManager
         ]);
     }
 
-    public static function characterDance(
-        character:String
-    ):Void
+    public static function characterDance(character:String):Void
     {
         call("onCharacterDance", [character]);
     }
 
-    // --------------------------------------------------
     // INPUT CALLBACKS
-    // --------------------------------------------------
 
     public static function keyPress(key:String):Void
     {
@@ -375,9 +341,7 @@ class ModScriptManager
         call("onKeyJustPressed", [key]);
     }
 
-    // --------------------------------------------------
     // CUSTOM CALLBACK
-    // --------------------------------------------------
 
     public static function callCustom(
         callback:String,
@@ -387,9 +351,7 @@ class ModScriptManager
         call(callback, args);
     }
 
-    // --------------------------------------------------
     // UNLOAD
-    // --------------------------------------------------
 
     public static function unloadScripts():Void
     {
@@ -407,9 +369,7 @@ class ModScriptManager
         isLoaded = false;
     }
 
-    // --------------------------------------------------
     // INFORMATION
-    // --------------------------------------------------
 
     public static function getLoadedCount():Int
     {
