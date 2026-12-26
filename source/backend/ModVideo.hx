@@ -29,7 +29,7 @@ class ModVideo
     ):Bool
     {
         #if !cpp
-        trace("[ModVideo] hxvlc requer cpp.");
+        trace("[ModVideo] hxvlc requires the C++ target.");
         return false;
         #else
         if (game == null || scriptPath == null || file == null)
@@ -41,7 +41,7 @@ class ModVideo
 
         if (modRoot == null)
         {
-            trace("[ModVideo] Não foi possível localizar o mod.");
+            trace("[ModVideo] Unable to locate the mod directory.");
             return false;
         }
 
@@ -49,7 +49,7 @@ class ModVideo
 
         if (videoPath == null || !FileSystem.exists(videoPath))
         {
-            trace("[ModVideo] Vídeo não encontrado: " + file);
+            trace("[ModVideo] Video not found: " + file);
             return false;
         }
 
@@ -114,7 +114,7 @@ class ModVideo
 
         video.bitmap.onEncounteredError.add(function(error:String):Void
         {
-            trace("[ModVideo] Erro: " + error);
+            trace("[ModVideo] Playback error: " + error);
 
             if (current == video)
                 stop();
@@ -124,7 +124,7 @@ class ModVideo
 
         if (!video.load(videoPath))
         {
-            trace("[ModVideo] Falha ao carregar: " + videoPath);
+            trace("[ModVideo] Failed to load: " + videoPath);
             stop();
             return false;
         }
@@ -135,7 +135,7 @@ class ModVideo
                 video.play();
         });
 
-        trace("[ModVideo] Reproduzindo: " + videoPath);
+        trace("[ModVideo] Playing: " + videoPath);
 
         return true;
         #end
@@ -298,7 +298,7 @@ class ModVideo
             || StringTools.startsWith(normalized, "../")
             || Path.isAbsolute(normalized))
         {
-            trace("[ModVideo] Caminho inválido.");
+            trace("[ModVideo] Invalid video path.");
             return null;
         }
 
