@@ -7,6 +7,9 @@ import llua.LuaL;
 import llua.State;
 import llua.Convert;
 import llua.Lua.Lua_helper;
+
+import flixel.tweens.FlxTween;
+import flixel.tweens.FlxEase;
 #end
 
 class ModScript
@@ -24,6 +27,10 @@ class ModScript
     static var nextID:Int = 0;
 
     var callbackPrefix:String = "";
+
+    #if cpp
+    var activeTweens:Map<String, FlxTween> = new Map();
+    #end
 
     public function new()
     {
@@ -72,6 +79,7 @@ class ModScript
             callbackPrefix = "__saxelua_" + nextID++;
 
             registerAPI();
+            registerTweenAPI();
 
             var status = LuaL.dofile(vm, file);
 
@@ -95,9 +103,7 @@ class ModScript
 
             trace("[SaxeLua] Loaded: " + file);
 
-            // onCreate é chamado depois que o arquivo termina
-            // de carregar, não durante a execução do dofile.
-            call("onCreate");
+            // onCreate é chamado pelo ModScriptManager.
 
             return true;
         }
@@ -239,8 +245,342 @@ class ModScript
     }
 
     // ============================================================
+    // TWEEN API REGISTRATION
+    // ============================================================
+
+    function registerTweenAPI():Void
+    {
+        registerLuaFunction("doTweenX", function(args:Array<Dynamic>)
+        {
+            return tweenProperty("x", args);
+        });
+
+        registerLuaFunction("doTweenY", function(args:Array<Dynamic>)
+        {
+            return tweenProperty("y", args);
+        });
+
+        registerLuaFunction("doTweenAngle", function(args:Array<Dynamic>)
+        {
+            return tweenProperty("angle", args);
+        });
+
+        registerLuaFunction("doTweenAlpha", function(args:Array<Dynamic>)
+        {
+            return tweenProperty("alpha", args);
+        });
+
+        registerLuaFunction("doTweenZoom", function(args:Array<Dynamic>)
+        {
+            return tweenProperty("zoom", args);
+        });
+
+        registerLuaFunction("doTweenColor", function(args:Array<Dynamic>)
+        {
+            return tweenColor(args);
+        });
+
+        registerLuaFunction("cancelTween", function(args:Array<Dynamic>)
+        {
+            if (args.length > 0)
+                cancelTween(Std.string(args[0]));
+
+            return true;
+        });
+    }
+
+    function registerLuaFunction(
+        name:String,
+        callback:Array<Dynamic>->Dynamic
+    ):Void
+    {
+        var callbackName = callbackPrefix + "_" + name;
+
+        var luaCallback:Dynamic = Reflect.makeVarArgs(
+            function(args:Array<Dynamic>):Dynamic
+            {
+                if (!loaded && name != "doTweenX")
+                    return false;
+
+                try
+                {
+                    return callback(args);
+                }
+                catch (e:Dynamic)
+                {
+                    ModManager.addError(
+                        "Tween API error (" + name + "): " +
+                        Std.string(e)
+                    );
+
+                    return false;
+                }
+            }
+        );
+
+        Lua.register(vm, callbackName, luaCallback);
+
+        var bootstrap =
+            name + " = " + callbackName;
+
+        var status = LuaL.dostring(vm, bootstrap);
+
+        if (status != Lua.LUA_OK)
+        {
+            var error = Lua.tostring(vm, -1);
+
+            Lua.settop(vm, 0);
+
+            throw "Could not register " + name + ": " + error;
+        }
+
+        Lua.settop(vm, 0);
+    }
+
+    // ============================================================
+    // TWEEN PROPERTY
+    // ============================================================
+
+    function tweenProperty(
+        property:String,
+        args:Array<Dynamic>
+    ):Bool
+    {
+        if (args == null || args.length < 4)
+            return false;
+
+        var tag = Std.string(args[0]);
+        var objectPath = Std.string(args[1]);
+
+        var targetValue:Float = Std.parseFloat(
+            Std.string(args[2])
+        );
+
+        var duration:Float = Std.parseFloat(
+            Std.string(args[3])
+        );
+
+        var easeName = args.length > 4
+            ? Std.string(args[4])
+            : "linear";
+
+        if (Math.isNaN(targetValue) || Math.isNaN(duration))
+            return false;
+
+        var target = resolvePath(objectPath);
+
+        if (target == null)
+        {
+            ModManager.addError(
+                "Tween target not found: " + objectPath
+            );
+
+            return false;
+        }
+
+        var properties:Dynamic = {};
+
+        Reflect.setField(
+            properties,
+            property,
+            targetValue
+        );
+
+        return startTween(
+            tag,
+            target,
+            properties,
+            duration,
+            easeName
+        );
+    }
+
+    // ============================================================
+    // TWEEN COLOR
+    // ============================================================
+
+    function tweenColor(args:Array<Dynamic>):Bool
+    {
+        if (args == null || args.length < 4)
+            return false;
+
+        var tag = Std.string(args[0]);
+        var objectPath = Std.string(args[1]);
+
+        var colorText = Std.string(args[2]);
+
+        var duration:Float = Std.parseFloat(
+            Std.string(args[3])
+        );
+
+        var easeName = args.length > 4
+            ? Std.string(args[4])
+            : "linear";
+
+        if (Math.isNaN(duration))
+            return false;
+
+        var target = resolvePath(objectPath);
+
+        if (target == null)
+        {
+            ModManager.addError(
+                "Tween color target not found: " + objectPath
+            );
+
+            return false;
+        }
+
+        if (!Reflect.hasField(target, "color"))
+        {
+            ModManager.addError(
+                "Tween color target has no color property: " +
+                objectPath
+            );
+
+            return false;
+        }
+
+        var color = parseColor(colorText);
+
+        if (color == null)
+            return false;
+
+        var properties:Dynamic = {
+            color: color
+        };
+
+        return startTween(
+            tag,
+            target,
+            properties,
+            duration,
+            easeName
+        );
+    }
+
+    function parseColor(value:String):Null<Int>
+    {
+        if (value == null)
+            return null;
+
+        value = StringTools.trim(value);
+
+        if (StringTools.startsWith(value, "#"))
+            value = value.substr(1);
+
+        if (StringTools.startsWith(value, "0x"))
+            value = value.substr(2);
+
+        var parsed = Std.parseInt("0x" + value);
+
+        return parsed;
+    }
+
+    // ============================================================
+    // CREATE TWEEN
+    // ============================================================
+
+    function startTween(
+        tag:String,
+        target:Dynamic,
+        properties:Dynamic,
+        duration:Float,
+        easeName:String
+    ):Bool
+    {
+        if (!loaded || target == null)
+            return false;
+
+        if (tag == null || tag == "")
+            return false;
+
+        if (duration < 0)
+            return false;
+
+        cancelTween(tag);
+
+        var ease:Dynamic = Reflect.field(
+            FlxEase,
+            easeName
+        );
+
+        if (ease == null || !Reflect.isFunction(ease))
+            ease = FlxEase.linear;
+
+        try
+        {
+            var tween = FlxTween.tween(
+                target,
+                properties,
+                duration,
+                {
+                    ease: ease,
+
+                    onComplete: function(_)
+                    {
+                        activeTweens.remove(tag);
+
+                        if (loaded)
+                            call("onTweenCompleted", [tag]);
+                    }
+                }
+            );
+
+            if (tween != null)
+                activeTweens.set(tag, tween);
+
+            return tween != null;
+        }
+        catch (e:Dynamic)
+        {
+            ModManager.addError(
+                "Could not create tween '" + tag + "': " +
+                Std.string(e)
+            );
+
+            return false;
+        }
+    }
+
+    // ============================================================
+    // CANCEL TWEEN
+    // ============================================================
+
+    public function cancelTween(tag:String):Void
+    {
+        if (tag == null || tag == "")
+            return;
+
+        var tween = activeTweens.get(tag);
+
+        if (tween != null)
+        {
+            tween.cancel();
+            activeTweens.remove(tag);
+        }
+    }
+
+    public function cancelAllTweens():Void
+    {
+        for (tag in activeTweens.keys())
+        {
+            var tween = activeTweens.get(tag);
+
+            if (tween != null)
+                tween.cancel();
+        }
+
+        activeTweens.clear();
+    }
+
+    #end
+
+    // ============================================================
     // PROPERTY PATH
     // ============================================================
+
+    #if cpp
 
     function normalizePath(propertyPath:String):String
     {
@@ -602,14 +942,6 @@ class ModScript
             noteType,
             isSustainNote
         ]);
-
-        // Alias opcional para scripts que usam playerNoteHit.
-        call("playerNoteHit", [
-            id,
-            direction,
-            noteType,
-            isSustainNote
-        ]);
     }
 
     public function playerNoteHit(
@@ -768,14 +1100,11 @@ class ModScript
 
     public function destroy():Void
     {
-        if (loaded)
-        {
-            call("onDestroy");
-        }
-
         loaded = false;
 
         #if cpp
+
+        cancelAllTweens();
 
         if (vm != null)
         {
@@ -795,6 +1124,24 @@ class ModScript
                     vm,
                     callbackPrefix + "_call"
                 );
+
+                var tweenFunctions = [
+                    "doTweenX",
+                    "doTweenY",
+                    "doTweenAngle",
+                    "doTweenAlpha",
+                    "doTweenZoom",
+                    "doTweenColor",
+                    "cancelTween"
+                ];
+
+                for (name in tweenFunctions)
+                {
+                    Lua_helper.remove_callback(
+                        vm,
+                        callbackPrefix + "_" + name
+                    );
+                }
             }
 
             Lua.close(vm);
