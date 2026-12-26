@@ -1,10 +1,10 @@
+
 package backend;
 
 import hscript.Parser;
 import hscript.Interp;
+import haxe.ds.StringMap;
 import sys.io.File;
-
-using StringTools;
 
 class ModScript
 {
@@ -12,9 +12,12 @@ class ModScript
     public var path:String;
     public var loaded:Bool = false;
 
+    private var importedTypes:StringMap<Dynamic>;
+
     public function new()
     {
         interp = new Interp();
+        importedTypes = new StringMap<Dynamic>();
     }
 
     public function load(file:String, api:Dynamic):Bool
@@ -24,10 +27,15 @@ class ModScript
 
         try
         {
+            interp = new Interp();
+            importedTypes = new StringMap<Dynamic>();
+
             var source:String = File.getContent(file);
 
+            // Expose the Saxe Engine API.
             interp.variables.set("Saxe", api);
 
+            // Process Haxe-style imports.
             source = processImports(source);
 
             var parser = new Parser();
@@ -44,6 +52,7 @@ class ModScript
                 "Error loading script " + file + ": " + Std.string(e)
             );
 
+            loaded = false;
             return false;
         }
     }
@@ -53,48 +62,29 @@ class ModScript
         var lines:Array<String> = source.split("\n");
         var output:Array<String> = [];
 
-        var importRegex =
-            ~/^import\s+([A-Za-z0-9_.]+)(?:\s+as\s+([A-Za-z0-9_]+))?;?$/;
-
-        var wildcardRegex =
-            ~/^import\s+([A-Za-z0-9_.]+)\.\*;?$/;
+        var importRegex = ~/^import\s+([A-Za-z0-9_.*]+)(?:\s+as\s+([A-Za-z0-9_]+))?;?\s*$/;
 
         for (line in lines)
         {
             var trimmed = StringTools.trim(line);
 
-            // Wildcard import:
-            // import flixel.*;
-            if (wildcardRegex.match(trimmed))
-            {
-                var packageName = wildcardRegex.matched(1);
-
-                var packageClasses =
-                    ModClassRegistry.resolvePackage(packageName);
-
-                for (classPath in packageClasses)
-                {
-                    var resolved = ModClassRegistry.resolve(classPath);
-
-                    if (resolved == null)
-                        continue;
-
-                    var parts = classPath.split(".");
-                    var alias = parts[parts.length - 1];
-
-                    interp.variables.set(alias, resolved);
-                }
-
-                continue;
-            }
-
-            // Normal import:
-            // import flixel.FlxG;
-            // import flixel.FlxG as Game;
             if (importRegex.match(trimmed))
             {
                 var classPath = importRegex.matched(1);
                 var alias = importRegex.matched(2);
+
+                if (classPath == null || classPath == "")
+                    continue;
+
+                // Wildcard imports are not supported by this resolver.
+                if (StringTools.endsWith(classPath, ".*"))
+                {
+                    ModManager.addError(
+                        "Wildcard imports are not supported: " + classPath
+                    );
+
+                    continue;
+                }
 
                 if (alias == null || alias == "")
                 {
@@ -106,15 +96,16 @@ class ModScript
 
                 if (resolved == null)
                 {
-                    throw "Unable to resolve import: " + classPath;
+                    throw "Unable to resolve compiled type: " + classPath;
                 }
 
+                importedTypes.set(alias, resolved);
                 interp.variables.set(alias, resolved);
-
-                continue;
             }
-
-            output.push(line);
+            else
+            {
+                output.push(line);
+            }
         }
 
         return output.join("\n");
@@ -125,7 +116,7 @@ class ModScript
         args:Array<Dynamic> = null
     ):Void
     {
-        if (!loaded)
+        if (!loaded || interp == null)
             return;
 
         try
@@ -153,6 +144,10 @@ class ModScript
     public function destroy():Void
     {
         loaded = false;
+
+        if (importedTypes != null)
+            importedTypes = new StringMap<Dynamic>();
+
         interp = null;
         path = null;
     }
