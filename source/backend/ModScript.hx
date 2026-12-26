@@ -72,10 +72,7 @@ class ModScript
         var jsonPath = directory + fileName + ".json";
 
         if (!FileSystem.exists(jsonPath))
-        {
-            trace("[SaxeEvents] JSON not found: " + jsonPath);
             return false;
-        }
 
         try
         {
@@ -169,6 +166,7 @@ class ModScript
             if (status != Lua.LUA_OK)
             {
                 var error = Lua.tostring(vm, -1);
+
                 ModManager.addError(
                     "Lua script error (" + file + "): " + error
                 );
@@ -190,6 +188,7 @@ class ModScript
             ModManager.addError(
                 "Lua loading error (" + file + "): " + Std.string(e)
             );
+
             destroy();
             return false;
         }
@@ -606,7 +605,11 @@ class ModScript
         if (method == null || !Reflect.isFunction(method))
             return null;
 
-        return Reflect.callMethod(parent, method, arguments == null ? [] : arguments);
+        return Reflect.callMethod(
+            parent,
+            method,
+            arguments == null ? [] : arguments
+        );
     }
 
     #end
@@ -673,13 +676,19 @@ class ModScript
     public function onCustomEvent(
         eventName:String,
         value1:String,
-        value2:String
+        value2:String,
+        strumTime:Float = 0
     ):Void
     {
-        if (eventName == customEventName)
-            call("onCustomEvent", [eventName, value1, value2]);
+        if (customEventName == "" || eventName != customEventName)
+            return;
 
-        call("onEvent", [eventName, value1, value2]);
+        call("onCustomEvent", [
+            eventName,
+            value1,
+            value2,
+            strumTime
+        ]);
     }
 
     // ============================================================
@@ -720,8 +729,20 @@ class ModScript
     public function onCameraMove():Void
         call("onCameraMove");
 
-    public function onEvent(eventName:String, value1:String, value2:String):Void
-        call("onEvent", [eventName, value1, value2]);
+    public function onEvent(
+        eventName:String,
+        value1:String,
+        value2:String,
+        strumTime:Float = 0
+    ):Void
+    {
+        call("onEvent", [
+            eventName,
+            value1,
+            value2,
+            strumTime
+        ]);
+    }
 
     public function onEventPushed(eventName:String, value1:String, value2:String):Void
         call("onEventPushed", [eventName, value1, value2]);
