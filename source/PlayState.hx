@@ -1801,9 +1801,7 @@ function updateCharactersBeat():Void
 
     if (sxc != null)
         sxc.call("onUpdate", [SXCValue.VNumber(elapsed)]);
-
-    ModScriptManager.update(elapsed);
-
+    
     updateCameraBeat(elapsed);
     updateCameraFollow(elapsed);
 
@@ -1828,6 +1826,8 @@ function updateCharactersBeat():Void
 
     if (eventLoader != null && startedCountdown && !endingSong)
     eventLoader.update(Conductor.songPosition);
+
+    ModScriptManager.update(elapsed);
 }
 
     function updateSXCStep():Void
