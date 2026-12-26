@@ -33,7 +33,14 @@ class ModScript
             var source:String = File.getContent(file);
 
             // Expose the Saxe Engine API.
-            interp.variables.set("PlayState", Type.resolveClass("PlayState"));
+            interp.variables.set("Saxe", api);
+            interp.variables.set("game", api);
+
+            // Expose the PlayState class.
+            interp.variables.set(
+                "PlayState",
+                Type.resolveClass("PlayState")
+            );
 
             // Process Haxe-style imports.
             source = processImports(source);
@@ -76,13 +83,11 @@ class ModScript
                 if (classPath == null || classPath == "")
                     continue;
 
-                // Wildcard imports are not supported by this resolver.
                 if (StringTools.endsWith(classPath, ".*"))
                 {
                     ModManager.addError(
                         "Wildcard imports are not supported: " + classPath
                     );
-
                     continue;
                 }
 
