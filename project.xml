@@ -11,19 +11,33 @@
     <meta title="Saxe Engine"
           description="HaxeFlixel rhythm game engine" />
 
+    <!-- Window settings -->
     <window width="1280"
             height="720"
             fps=""
             background="#000000"
             hardware="true"
             vsync="true"
-            orientation="landscape" />
+            orientation="landscape"
+            allow-shaders="true"
+            require-shaders="true" />
 
-    <window if="desktop" resizable="true" />
-    <window if="mobile" fullscreen="true" />
+    <!-- Desktop -->
+    <window if="desktop"
+            resizable="true"
+            allow-shaders="true"
+            require-shaders="true" />
 
+    <!-- Mobile -->
+    <window if="mobile"
+            fullscreen="true"
+            allow-shaders="true"
+            require-shaders="true" />
+
+    <!-- Source -->
     <source path="source" />
 
+    <!-- Assets -->
     <assets path="assets" />
 
     <!-- Stages -->
@@ -37,12 +51,12 @@
     <!-- Game data -->
     <assets path="assets/data" />
 
+    <!-- Libraries -->
     <haxelib name="flixel" />
-
     <haxelib name="flixel-addons" />
-
     <haxelib name="hscript" />
 
+    <!-- Defines -->
     <define name="FLX_NO_DEBUG" />
 
     <!-- Android storage permissions -->
