@@ -33,7 +33,7 @@ class ModScript
             var source:String = File.getContent(file);
 
             // Expose the Saxe Engine API.
-            interp.variables.set("Saxe", api);
+            interp.variables.set("PlayState", Type.resolveClass("PlayState"));
 
             // Process Haxe-style imports.
             source = processImports(source);
