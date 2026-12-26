@@ -328,14 +328,14 @@ class ModScriptManager
     }
 
     /**
-     * Executa um evento do chart.
+     * Executes a chart event.
      *
      * onEvent:
-     *   Executado em todos os scripts.
+     *   Called by every loaded script.
      *
      * onCustomEvent:
-     *   Executado somente no script que registrou
-     *   o EventName correspondente.
+     *   Called only by the script that registered
+     *   the matching custom EventName.
      */
     public static function event(
         eventName:String,
@@ -352,7 +352,6 @@ class ModScriptManager
             if (script == null || !script.loaded)
                 continue;
 
-            // Callback geral para todos os eventos.
             script.onEvent(
                 eventName,
                 value1,
@@ -360,7 +359,6 @@ class ModScriptManager
                 strumTime
             );
 
-            // Callback exclusivo do evento personalizado.
             if (
                 script.customEventName != "" &&
                 script.customEventName == eventName
@@ -467,6 +465,20 @@ class ModScriptManager
     }
 
     // ============================================================
+    // VIDEO CONTROL
+    // ============================================================
+
+    public static function stopVideo():Void
+    {
+        ModVideo.stop();
+    }
+
+    public static function isVideoPlaying():Bool
+    {
+        return ModVideo.isPlaying();
+    }
+
+    // ============================================================
     // UNLOAD
     // ============================================================
 
@@ -474,6 +486,9 @@ class ModScriptManager
     {
         if (isLoaded)
             call("onDestroy");
+
+        // Stop any remaining mod video when unloading song scripts.
+        ModVideo.stop();
 
         for (script in scripts.copy())
         {
