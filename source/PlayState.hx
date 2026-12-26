@@ -1795,6 +1795,9 @@ function updateCharactersBeat():Void
         updateCameraFollow(elapsed);
         return;
     }
+    
+    if (endingSong)
+        return;
 
     if (sxc != null)
         sxc.call("onUpdate", [SXCValue.VNumber(elapsed)]);
@@ -1807,9 +1810,6 @@ function updateCharactersBeat():Void
     updateCharactersBeat();
     updateSXCStep();
     updateBoyfriendDance(elapsed);
-
-    if (endingSong)
-        return;
 
     spawnNotes();
     updateNotePositions();
