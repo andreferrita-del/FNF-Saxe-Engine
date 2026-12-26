@@ -132,7 +132,7 @@ class ModScript
 
             var fragmentSource = File.getContent(shaderPath);
 
-            var shader = new FlxRuntimeShader(fragmentSource);
+            var shader = new FlxRuntimeShader(null, fragmentSource);
 
             shaderCache.set(name, shader);
 
