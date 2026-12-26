@@ -13,6 +13,10 @@ class ModScriptManager
     public static var currentSong:String = "";
     public static var isLoaded:Bool = false;
 
+    // ============================================================
+    // LOAD SCRIPTS
+    // ============================================================
+
     public static function loadSongScripts(
         song:String,
         api:Dynamic
@@ -54,7 +58,17 @@ class ModScriptManager
                 if (script.load(file, api))
                 {
                     scripts.push(script);
+
                     trace("[SaxeLua] Loaded script: " + file);
+
+                    if (script.customEventName != "")
+                    {
+                        trace(
+                            "[SaxeEvents] Registered event: " +
+                            script.customEventName +
+                            " from " + file
+                        );
+                    }
                 }
                 else
                 {
@@ -73,6 +87,10 @@ class ModScriptManager
 
         call("onCreate");
     }
+
+    // ============================================================
+    // RECURSIVE SCRIPT SCAN
+    // ============================================================
 
     #if sys
     static function collectScripts(
@@ -123,7 +141,9 @@ class ModScriptManager
     }
     #end
 
-    // CALLBACK SYSTEM
+    // ============================================================
+    // GENERAL CALLBACK
+    // ============================================================
 
     public static function call(
         name:String,
@@ -142,7 +162,9 @@ class ModScriptManager
         }
     }
 
+    // ============================================================
     // LIFECYCLE
+    // ============================================================
 
     public static function createPost():Void
     {
@@ -164,7 +186,9 @@ class ModScriptManager
         unloadScripts();
     }
 
+    // ============================================================
     // SONG CALLBACKS
+    // ============================================================
 
     public static function songStart():Void
     {
@@ -176,7 +200,9 @@ class ModScriptManager
         call("onEndSong");
     }
 
+    // ============================================================
     // BEAT / STEP CALLBACKS
+    // ============================================================
 
     public static function beatHit(curBeat:Int):Void
     {
@@ -188,7 +214,9 @@ class ModScriptManager
         call("onStepHit", [curStep]);
     }
 
+    // ============================================================
     // NOTE CALLBACKS
+    // ============================================================
 
     public static function goodNoteHit(
         id:Int,
@@ -235,7 +263,9 @@ class ModScriptManager
         ]);
     }
 
+    // ============================================================
     // MISS CALLBACKS
+    // ============================================================
 
     public static function noteMiss(
         id:Int,
@@ -257,14 +287,18 @@ class ModScriptManager
         call("noteMissPress", [direction]);
     }
 
+    // ============================================================
     // NOTE SPAWN
+    // ============================================================
 
     public static function noteSpawn(id:Int):Void
     {
         call("noteSpawn", [id]);
     }
 
+    // ============================================================
     // CAMERA CALLBACKS
+    // ============================================================
 
     public static function moveCamera(focus:String):Void
     {
@@ -276,7 +310,9 @@ class ModScriptManager
         call("onCameraMove");
     }
 
+    // ============================================================
     // EVENT CALLBACKS
+    // ============================================================
 
     public static function eventPushed(
         eventName:String,
@@ -291,6 +327,16 @@ class ModScriptManager
         ]);
     }
 
+    /**
+     * Executa um evento do chart.
+     *
+     * onEvent:
+     *   Executado em todos os scripts.
+     *
+     * onCustomEvent:
+     *   Executado somente no script que registrou
+     *   o EventName correspondente.
+     */
     public static function event(
         eventName:String,
         value1:String,
@@ -298,15 +344,80 @@ class ModScriptManager
         strumTime:Float
     ):Void
     {
-        call("onEvent", [
-            eventName,
-            value1,
-            value2,
-            strumTime
-        ]);
+        if (!isLoaded)
+            return;
+
+        for (script in scripts.copy())
+        {
+            if (script == null || !script.loaded)
+                continue;
+
+            // Callback geral para todos os eventos.
+            script.onEvent(
+                eventName,
+                value1,
+                value2,
+                strumTime
+            );
+
+            // Callback exclusivo do evento personalizado.
+            if (
+                script.customEventName != "" &&
+                script.customEventName == eventName
+            )
+            {
+                script.onCustomEvent(
+                    eventName,
+                    value1,
+                    value2,
+                    strumTime
+                );
+            }
+        }
     }
 
+    // ============================================================
+    // CUSTOM EVENT INFORMATION
+    // ============================================================
+
+    public static function getCustomEventNames():Array<String>
+    {
+        var result:Array<String> = [];
+
+        for (script in scripts)
+        {
+            if (
+                script == null ||
+                !script.loaded ||
+                script.customEventName == ""
+            )
+                continue;
+
+            if (!result.contains(script.customEventName))
+                result.push(script.customEventName);
+        }
+
+        return result;
+    }
+
+    public static function hasCustomEvent(eventName:String):Bool
+    {
+        for (script in scripts)
+        {
+            if (
+                script != null &&
+                script.loaded &&
+                script.customEventName == eventName
+            )
+                return true;
+        }
+
+        return false;
+    }
+
+    // ============================================================
     // CHARACTER CALLBACKS
+    // ============================================================
 
     public static function characterAnim(
         character:String,
@@ -324,7 +435,9 @@ class ModScriptManager
         call("onCharacterDance", [character]);
     }
 
+    // ============================================================
     // INPUT CALLBACKS
+    // ============================================================
 
     public static function keyPress(key:String):Void
     {
@@ -341,7 +454,9 @@ class ModScriptManager
         call("onKeyJustPressed", [key]);
     }
 
+    // ============================================================
     // CUSTOM CALLBACK
+    // ============================================================
 
     public static function callCustom(
         callback:String,
@@ -351,7 +466,9 @@ class ModScriptManager
         call(callback, args);
     }
 
+    // ============================================================
     // UNLOAD
+    // ============================================================
 
     public static function unloadScripts():Void
     {
@@ -369,7 +486,9 @@ class ModScriptManager
         isLoaded = false;
     }
 
+    // ============================================================
     // INFORMATION
+    // ============================================================
 
     public static function getLoadedCount():Int
     {
