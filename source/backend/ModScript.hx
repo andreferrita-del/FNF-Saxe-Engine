@@ -7,15 +7,22 @@ import llua.LuaL;
 import llua.State;
 import llua.Convert;
 import llua.Lua.Lua_helper;
-
 import flixel.tweens.FlxTween;
 import flixel.tweens.FlxEase;
 #end
+
+#if sys
+import sys.FileSystem;
+import sys.io.File;
+#end
+
+using StringTools;
 
 class ModScript
 {
     #if cpp
     public var vm:State;
+    var activeTweens:Map<String, FlxTween> = new Map();
     #else
     public var vm:Dynamic;
     #end
@@ -24,13 +31,11 @@ class ModScript
     public var loaded:Bool = false;
     public var api:Dynamic;
 
+    public var customEventName:String = "";
+    public var customEventValues:Array<String> = [];
+
     static var nextID:Int = 0;
-
     var callbackPrefix:String = "";
-
-    #if cpp
-    var activeTweens:Map<String, FlxTween> = new Map();
-    #end
 
     public function new()
     {
@@ -39,7 +44,92 @@ class ModScript
     }
 
     // ============================================================
-    // LOAD
+    // CUSTOM EVENT JSON
+    // ============================================================
+
+    public function loadCustomEventJSON():Bool
+    {
+        #if sys
+        if (path == null || path.length == 0)
+            return false;
+
+        var normalizedPath = path.replace("\\", "/");
+        var slash = normalizedPath.lastIndexOf("/");
+
+        var directory = slash >= 0
+            ? normalizedPath.substr(0, slash + 1)
+            : "";
+
+        var fileName = slash >= 0
+            ? normalizedPath.substr(slash + 1)
+            : normalizedPath;
+
+        var extension = fileName.lastIndexOf(".");
+
+        if (extension >= 0)
+            fileName = fileName.substr(0, extension);
+
+        var jsonPath = directory + fileName + ".json";
+
+        if (!FileSystem.exists(jsonPath))
+        {
+            trace("[SaxeEvents] JSON not found: " + jsonPath);
+            return false;
+        }
+
+        try
+        {
+            var content = File.getContent(jsonPath);
+            var data:Dynamic = haxe.Json.parse(content);
+
+            if (data == null || !Reflect.hasField(data, "EventName"))
+            {
+                ModManager.addError(
+                    "[SaxeEvents] Missing EventName: " + jsonPath
+                );
+                return false;
+            }
+
+            customEventName = Std.string(data.EventName);
+            customEventValues = [];
+
+            if (Reflect.hasField(data, "Values"))
+            {
+                var values:Dynamic = Reflect.field(data, "Values");
+
+                if (Std.isOfType(values, Array))
+                {
+                    for (value in (cast values:Array<Dynamic>))
+                        customEventValues.push(Std.string(value));
+                }
+            }
+
+            if (customEventName.length == 0)
+                return false;
+
+            trace(
+                "[SaxeEvents] Registered: " +
+                customEventName +
+                " (" + customEventValues.length + " values)"
+            );
+
+            return true;
+        }
+        catch (e:Dynamic)
+        {
+            ModManager.addError(
+                "[SaxeEvents] JSON error (" +
+                jsonPath + "): " + Std.string(e)
+            );
+            return false;
+        }
+        #else
+        return false;
+        #end
+    }
+
+    // ============================================================
+    // LOAD LUA
     // ============================================================
 
     public function load(file:String, gameAPI:Dynamic):Bool
@@ -50,26 +140,19 @@ class ModScript
         api = gameAPI;
         loaded = false;
 
+        loadCustomEventJSON();
+
         #if !cpp
-
-        ModManager.addError(
-            "SaxeLua requires the C++ target: " + file
-        );
-
+        ModManager.addError("SaxeLua requires the C++ target: " + file);
         return false;
-
         #else
-
         try
         {
             vm = LuaL.newstate();
 
             if (vm == null)
             {
-                ModManager.addError(
-                    "Could not create LuaJIT state: " + file
-                );
-
+                ModManager.addError("Could not create LuaJIT state: " + file);
                 return false;
             }
 
@@ -86,43 +169,35 @@ class ModScript
             if (status != Lua.LUA_OK)
             {
                 var error = Lua.tostring(vm, -1);
-
                 ModManager.addError(
                     "Lua script error (" + file + "): " + error
                 );
 
                 Lua.settop(vm, 0);
                 destroy();
-
                 return false;
             }
 
             Lua.settop(vm, 0);
-
             loaded = true;
 
             trace("[SaxeLua] Loaded: " + file);
-
-            // onCreate é chamado pelo ModScriptManager.
 
             return true;
         }
         catch (e:Dynamic)
         {
             ModManager.addError(
-                "Lua loading error (" + file + "): " +
-                Std.string(e)
+                "Lua loading error (" + file + "): " + Std.string(e)
             );
-
             destroy();
             return false;
         }
-
         #end
     }
 
     // ============================================================
-    // LUA API
+    // API
     // ============================================================
 
     #if cpp
@@ -133,49 +208,33 @@ class ModScript
         var setName = callbackPrefix + "_set";
         var callName = callbackPrefix + "_call";
 
-        var getter:Dynamic = Reflect.makeVarArgs(
-            function(args:Array<Dynamic>):Dynamic
-            {
-                var propertyPath = args.length > 0
-                    ? Std.string(args[0])
-                    : "";
+        var getter:Dynamic = Reflect.makeVarArgs(function(args:Array<Dynamic>):Dynamic
+        {
+            var propertyPath = args.length > 0 ? Std.string(args[0]) : "";
+            return getPropertyMarker(propertyPath);
+        });
 
-                return getPropertyMarker(propertyPath);
-            }
-        );
+        var setter:Dynamic = Reflect.makeVarArgs(function(args:Array<Dynamic>):Dynamic
+        {
+            if (args.length < 2)
+                return "@NIL";
 
-        var setter:Dynamic = Reflect.makeVarArgs(
-            function(args:Array<Dynamic>):Dynamic
-            {
-                if (args.length < 2)
-                    return "@NIL";
+            setPropertyValue(Std.string(args[0]), args[1]);
+            return true;
+        });
 
-                setPropertyValue(
-                    Std.string(args[0]),
-                    args[1]
-                );
+        var methodCaller:Dynamic = Reflect.makeVarArgs(function(args:Array<Dynamic>):Dynamic
+        {
+            if (args.length < 1)
+                return "@NIL";
 
-                return true;
-            }
-        );
+            var result = callAPI(
+                Std.string(args[0]),
+                args.slice(1)
+            );
 
-        var methodCaller:Dynamic = Reflect.makeVarArgs(
-            function(args:Array<Dynamic>):Dynamic
-            {
-                if (args.length < 1)
-                    return "@NIL";
-
-                var methodPath = Std.string(args[0]);
-                var methodArguments = args.slice(1);
-
-                var result = callAPI(
-                    methodPath,
-                    methodArguments
-                );
-
-                return result == null ? "@NIL" : result;
-            }
-        );
+            return result == null ? "@NIL" : result;
+        });
 
         Lua.register(vm, getName, getter);
         Lua.register(vm, setName, setter);
@@ -185,48 +244,26 @@ class ModScript
             "local getProperty = " + getName + "\n" +
             "local setProperty = " + setName + "\n" +
             "local callMethod = " + callName + "\n" +
-
             "local function createProxy(path)\n" +
-            "    local proxy = {}\n" +
-
-            "    return setmetatable(proxy, {\n" +
-
-            "        __index = function(_, key)\n" +
-            "            local fullPath = path == '' and tostring(key) " +
-            "or path .. '.' .. tostring(key)\n" +
-
-            "            local value = getProperty(fullPath)\n" +
-
-            "            if value == '@NIL' then\n" +
-            "                return nil\n" +
-            "            end\n" +
-
-            "            if type(value) == 'string' and " +
-            "string.sub(value, 1, 3) == '@O:' then\n" +
-            "                return createProxy(string.sub(value, 4))\n" +
-            "            end\n" +
-
-            "            if type(value) == 'string' and " +
-            "string.sub(value, 1, 3) == '@F:' then\n" +
-            "                local methodPath = string.sub(value, 4)\n" +
-            "                return function(...)\n" +
-            "                    return callMethod(methodPath, ...)\n" +
-            "                end\n" +
-            "            end\n" +
-
-            "            return value\n" +
-            "        end,\n" +
-
-            "        __newindex = function(_, key, value)\n" +
-            "            local fullPath = path == '' and tostring(key) " +
-            "or path .. '.' .. tostring(key)\n" +
-
-            "            setProperty(fullPath, value)\n" +
-            "        end\n" +
-
-            "    })\n" +
+            " local proxy = {}\n" +
+            " return setmetatable(proxy, {\n" +
+            "  __index = function(_, key)\n" +
+            "   local fullPath = path == '' and tostring(key) or path .. '.' .. tostring(key)\n" +
+            "   local value = getProperty(fullPath)\n" +
+            "   if value == '@NIL' then return nil end\n" +
+            "   if type(value) == 'string' and string.sub(value,1,3) == '@O:' then return createProxy(string.sub(value,4)) end\n" +
+            "   if type(value) == 'string' and string.sub(value,1,3) == '@F:' then\n" +
+            "    local methodPath = string.sub(value,4)\n" +
+            "    return function(...) return callMethod(methodPath, ...) end\n" +
+            "   end\n" +
+            "   return value\n" +
+            "  end,\n" +
+            "  __newindex = function(_, key, value)\n" +
+            "   local fullPath = path == '' and tostring(key) or path .. '.' .. tostring(key)\n" +
+            "   setProperty(fullPath, value)\n" +
+            "  end\n" +
+            " })\n" +
             "end\n" +
-
             "Saxe = createProxy('')\n" +
             "game = createProxy('')\n" +
             "PlayState = createProxy('')\n";
@@ -237,7 +274,6 @@ class ModScript
         {
             var error = Lua.tostring(vm, -1);
             Lua.settop(vm, 0);
-
             throw "Could not initialize SaxeLua: " + error;
         }
 
@@ -245,40 +281,17 @@ class ModScript
     }
 
     // ============================================================
-    // TWEEN API REGISTRATION
+    // TWEEN API
     // ============================================================
 
     function registerTweenAPI():Void
     {
-        registerLuaFunction("doTweenX", function(args:Array<Dynamic>)
-        {
-            return tweenProperty("x", args);
-        });
-
-        registerLuaFunction("doTweenY", function(args:Array<Dynamic>)
-        {
-            return tweenProperty("y", args);
-        });
-
-        registerLuaFunction("doTweenAngle", function(args:Array<Dynamic>)
-        {
-            return tweenProperty("angle", args);
-        });
-
-        registerLuaFunction("doTweenAlpha", function(args:Array<Dynamic>)
-        {
-            return tweenProperty("alpha", args);
-        });
-
-        registerLuaFunction("doTweenZoom", function(args:Array<Dynamic>)
-        {
-            return tweenProperty("zoom", args);
-        });
-
-        registerLuaFunction("doTweenColor", function(args:Array<Dynamic>)
-        {
-            return tweenColor(args);
-        });
+        registerLuaFunction("doTweenX", args -> tweenProperty("x", args));
+        registerLuaFunction("doTweenY", args -> tweenProperty("y", args));
+        registerLuaFunction("doTweenAngle", args -> tweenProperty("angle", args));
+        registerLuaFunction("doTweenAlpha", args -> tweenProperty("alpha", args));
+        registerLuaFunction("doTweenZoom", args -> tweenProperty("zoom", args));
+        registerLuaFunction("doTweenColor", args -> tweenColor(args));
 
         registerLuaFunction("cancelTween", function(args:Array<Dynamic>)
         {
@@ -296,190 +309,86 @@ class ModScript
     {
         var callbackName = callbackPrefix + "_" + name;
 
-        var luaCallback:Dynamic = Reflect.makeVarArgs(
-            function(args:Array<Dynamic>):Dynamic
+        var luaCallback:Dynamic = Reflect.makeVarArgs(function(args:Array<Dynamic>):Dynamic
+        {
+            if (!loaded)
+                return false;
+
+            try
             {
-                if (!loaded && name != "doTweenX")
-                    return false;
-
-                try
-                {
-                    return callback(args);
-                }
-                catch (e:Dynamic)
-                {
-                    ModManager.addError(
-                        "Tween API error (" + name + "): " +
-                        Std.string(e)
-                    );
-
-                    return false;
-                }
+                return callback(args);
             }
-        );
+            catch (e:Dynamic)
+            {
+                ModManager.addError(
+                    "Tween API error (" + name + "): " + Std.string(e)
+                );
+                return false;
+            }
+        });
 
         Lua.register(vm, callbackName, luaCallback);
 
-        var bootstrap =
-            name + " = " + callbackName;
-
-        var status = LuaL.dostring(vm, bootstrap);
+        var status = LuaL.dostring(vm, name + " = " + callbackName);
 
         if (status != Lua.LUA_OK)
         {
             var error = Lua.tostring(vm, -1);
-
             Lua.settop(vm, 0);
-
             throw "Could not register " + name + ": " + error;
         }
 
         Lua.settop(vm, 0);
     }
 
-    // ============================================================
-    // TWEEN PROPERTY
-    // ============================================================
-
-    function tweenProperty(
-        property:String,
-        args:Array<Dynamic>
-    ):Bool
+    function tweenProperty(property:String, args:Array<Dynamic>):Bool
     {
         if (args == null || args.length < 4)
             return false;
 
         var tag = Std.string(args[0]);
-        var objectPath = Std.string(args[1]);
+        var target = resolvePath(Std.string(args[1]));
+        var value = Std.parseFloat(Std.string(args[2]));
+        var duration = Std.parseFloat(Std.string(args[3]));
+        var easeName = args.length > 4 ? Std.string(args[4]) : "linear";
 
-        var targetValue:Float = Std.parseFloat(
-            Std.string(args[2])
-        );
-
-        var duration:Float = Std.parseFloat(
-            Std.string(args[3])
-        );
-
-        var easeName = args.length > 4
-            ? Std.string(args[4])
-            : "linear";
-
-        if (Math.isNaN(targetValue) || Math.isNaN(duration))
+        if (target == null || Math.isNaN(value) || Math.isNaN(duration))
             return false;
-
-        var target = resolvePath(objectPath);
-
-        if (target == null)
-        {
-            ModManager.addError(
-                "Tween target not found: " + objectPath
-            );
-
-            return false;
-        }
 
         var properties:Dynamic = {};
+        Reflect.setField(properties, property, value);
 
-        Reflect.setField(
-            properties,
-            property,
-            targetValue
-        );
-
-        return startTween(
-            tag,
-            target,
-            properties,
-            duration,
-            easeName
-        );
+        return startTween(tag, target, properties, duration, easeName);
     }
-
-    // ============================================================
-    // TWEEN COLOR
-    // ============================================================
 
     function tweenColor(args:Array<Dynamic>):Bool
     {
         if (args == null || args.length < 4)
             return false;
 
-        var tag = Std.string(args[0]);
-        var objectPath = Std.string(args[1]);
+        var target = resolvePath(Std.string(args[1]));
+        var duration = Std.parseFloat(Std.string(args[3]));
 
-        var colorText = Std.string(args[2]);
-
-        var duration:Float = Std.parseFloat(
-            Std.string(args[3])
-        );
-
-        var easeName = args.length > 4
-            ? Std.string(args[4])
-            : "linear";
-
-        if (Math.isNaN(duration))
+        if (target == null || Math.isNaN(duration))
             return false;
 
-        var target = resolvePath(objectPath);
+        var colorText = StringTools.trim(Std.string(args[2]));
+        colorText = colorText.replace("#", "");
+        colorText = colorText.replace("0x", "");
 
-        if (target == null)
-        {
-            ModManager.addError(
-                "Tween color target not found: " + objectPath
-            );
-
-            return false;
-        }
-
-        if (!Reflect.hasField(target, "color"))
-        {
-            ModManager.addError(
-                "Tween color target has no color property: " +
-                objectPath
-            );
-
-            return false;
-        }
-
-        var color = parseColor(colorText);
+        var color = Std.parseInt("0x" + colorText);
 
         if (color == null)
             return false;
 
-        var properties:Dynamic = {
-            color: color
-        };
-
         return startTween(
-            tag,
+            Std.string(args[0]),
             target,
-            properties,
+            {color: color},
             duration,
-            easeName
+            args.length > 4 ? Std.string(args[4]) : "linear"
         );
     }
-
-    function parseColor(value:String):Null<Int>
-    {
-        if (value == null)
-            return null;
-
-        value = StringTools.trim(value);
-
-        if (StringTools.startsWith(value, "#"))
-            value = value.substr(1);
-
-        if (StringTools.startsWith(value, "0x"))
-            value = value.substr(2);
-
-        var parsed = Std.parseInt("0x" + value);
-
-        return parsed;
-    }
-
-    // ============================================================
-    // CREATE TWEEN
-    // ============================================================
 
     function startTween(
         tag:String,
@@ -489,69 +398,35 @@ class ModScript
         easeName:String
     ):Bool
     {
-        if (!loaded || target == null)
-            return false;
-
-        if (tag == null || tag == "")
-            return false;
-
-        if (duration < 0)
+        if (!loaded || target == null || tag == "" || duration < 0)
             return false;
 
         cancelTween(tag);
 
-        var ease:Dynamic = Reflect.field(
-            FlxEase,
-            easeName
-        );
+        var ease:Dynamic = Reflect.field(FlxEase, easeName);
 
         if (ease == null || !Reflect.isFunction(ease))
             ease = FlxEase.linear;
 
-        try
-        {
-            var tween = FlxTween.tween(
-                target,
-                properties,
-                duration,
-                {
-                    ease: ease,
+        var tween = FlxTween.tween(target, properties, duration, {
+            ease: ease,
+            onComplete: function(_)
+            {
+                activeTweens.remove(tag);
 
-                    onComplete: function(_)
-                    {
-                        activeTweens.remove(tag);
+                if (loaded)
+                    call("onTweenCompleted", [tag]);
+            }
+        });
 
-                        if (loaded)
-                            call("onTweenCompleted", [tag]);
-                    }
-                }
-            );
+        if (tween != null)
+            activeTweens.set(tag, tween);
 
-            if (tween != null)
-                activeTweens.set(tag, tween);
-
-            return tween != null;
-        }
-        catch (e:Dynamic)
-        {
-            ModManager.addError(
-                "Could not create tween '" + tag + "': " +
-                Std.string(e)
-            );
-
-            return false;
-        }
+        return tween != null;
     }
-
-    // ============================================================
-    // CANCEL TWEEN
-    // ============================================================
 
     public function cancelTween(tag:String):Void
     {
-        if (tag == null || tag == "")
-            return;
-
         var tween = activeTweens.get(tag);
 
         if (tween != null)
@@ -587,13 +462,13 @@ class ModScript
         if (propertyPath == null)
             return "";
 
-        if (StringTools.startsWith(propertyPath, "Saxe."))
+        if (propertyPath.startsWith("Saxe."))
             return propertyPath.substr(5);
 
-        if (StringTools.startsWith(propertyPath, "game."))
+        if (propertyPath.startsWith("game."))
             return propertyPath.substr(5);
 
-        if (StringTools.startsWith(propertyPath, "PlayState."))
+        if (propertyPath.startsWith("PlayState."))
             return propertyPath.substr(10);
 
         if (
@@ -642,10 +517,9 @@ class ModScript
         if (propertyPath == "")
             return api;
 
-        var parts = propertyPath.split(".");
         var current:Dynamic = api;
 
-        for (part in parts)
+        for (part in propertyPath.split("."))
         {
             current = getPathPart(current, part);
 
@@ -658,11 +532,7 @@ class ModScript
 
     function resolveParent(propertyPath:String):Dynamic
     {
-        if (api == null)
-            return null;
-
         propertyPath = normalizePath(propertyPath);
-
         var parts = propertyPath.split(".");
 
         if (parts.length < 2)
@@ -680,10 +550,6 @@ class ModScript
 
         return current;
     }
-
-    // ============================================================
-    // GET PROPERTY
-    // ============================================================
 
     function getPropertyMarker(propertyPath:String):Dynamic
     {
@@ -711,71 +577,23 @@ class ModScript
         }
     }
 
-    // ============================================================
-    // SET PROPERTY
-    // ============================================================
-
-    function setPropertyValue(
-        propertyPath:String,
-        value:Dynamic
-    ):Void
+    function setPropertyValue(propertyPath:String, value:Dynamic):Void
     {
         propertyPath = normalizePath(propertyPath);
-
         var parent = resolveParent(propertyPath);
 
         if (parent == null)
             return;
 
         var parts = propertyPath.split(".");
-        var fieldName = parts[parts.length - 1];
+        var field = parts[parts.length - 1];
 
-        if (Std.isOfType(parent, Array))
-        {
-            var index = Std.parseInt(fieldName);
-
-            if (index != null)
-            {
-                var array:Array<Dynamic> = cast parent;
-
-                if (index >= 0 && index < array.length)
-                    array[index] = value;
-
-                return;
-            }
-        }
-
-        var oldValue = Reflect.getProperty(
-            parent,
-            fieldName
-        );
-
-        if (
-            Std.isOfType(oldValue, Int) &&
-            Std.isOfType(value, Float)
-        )
-        {
-            value = Std.int(value);
-        }
-
-        Reflect.setProperty(
-            parent,
-            fieldName,
-            value
-        );
+        Reflect.setProperty(parent, field, value);
     }
 
-    // ============================================================
-    // CALL HAXE METHOD
-    // ============================================================
-
-    function callAPI(
-        methodPath:String,
-        arguments:Array<Dynamic>
-    ):Dynamic
+    function callAPI(methodPath:String, arguments:Array<Dynamic>):Dynamic
     {
         methodPath = normalizePath(methodPath);
-
         var parent = resolveParent(methodPath);
 
         if (parent == null)
@@ -783,45 +601,29 @@ class ModScript
 
         var parts = methodPath.split(".");
         var methodName = parts[parts.length - 1];
-
-        var method = Reflect.getProperty(
-            parent,
-            methodName
-        );
+        var method = Reflect.getProperty(parent, methodName);
 
         if (method == null || !Reflect.isFunction(method))
             return null;
 
-        if (arguments == null)
-            arguments = [];
-
-        return Reflect.callMethod(
-            parent,
-            method,
-            arguments
-        );
+        return Reflect.callMethod(parent, method, arguments == null ? [] : arguments);
     }
 
     #end
 
     // ============================================================
-    // GENERIC LUA CALLBACK
+    // LUA CALLBACK
     // ============================================================
 
-    public function call(
-        name:String,
-        args:Array<Dynamic> = null
-    ):Void
+    public function call(name:String, args:Array<Dynamic> = null):Void
     {
         if (!loaded || vm == null || name == null || name == "")
             return;
 
         #if cpp
-
         try
         {
             Lua.settop(vm, 0);
-
             Lua.getglobal(vm, name);
 
             if (Lua.type(vm, -1) != Lua.LUA_TFUNCTION)
@@ -839,20 +641,13 @@ class ModScript
                     Lua.pushnil(vm);
             }
 
-            var status = Lua.pcall(
-                vm,
-                args.length,
-                0,
-                0
-            );
+            var status = Lua.pcall(vm, args.length, 0, 0);
 
             if (status != Lua.LUA_OK)
             {
-                var error = Lua.tostring(vm, -1);
-
                 ModManager.addError(
                     "Lua callback error: " + name +
-                    " (" + path + "): " + error
+                    " (" + path + "): " + Lua.tostring(vm, -1)
                 );
             }
 
@@ -868,231 +663,81 @@ class ModScript
             if (vm != null)
                 Lua.settop(vm, 0);
         }
-
         #end
     }
 
     // ============================================================
-    // LIFECYCLE CALLBACKS
+    // EVENTS
     // ============================================================
 
-    public function onCreate():Void
-    {
-        call("onCreate");
-    }
-
-    public function onCreatePost():Void
-    {
-        call("onCreatePost");
-    }
-
-    public function onUpdate(elapsed:Float):Void
-    {
-        call("onUpdate", [elapsed]);
-    }
-
-    public function onUpdatePost(elapsed:Float):Void
-    {
-        call("onUpdatePost", [elapsed]);
-    }
-
-    public function onDestroy():Void
-    {
-        call("onDestroy");
-    }
-
-    // ============================================================
-    // SONG CALLBACKS
-    // ============================================================
-
-    public function onSongStart():Void
-    {
-        call("onSongStart");
-    }
-
-    public function onEndSong():Void
-    {
-        call("onEndSong");
-    }
-
-    public function onBeatHit():Void
-    {
-        call("onBeatHit");
-    }
-
-    public function onStepHit():Void
-    {
-        call("onStepHit");
-    }
-
-    // ============================================================
-    // NOTE CALLBACKS
-    // ============================================================
-
-    public function goodNoteHit(
-        id:Int,
-        direction:Int,
-        noteType:String,
-        isSustainNote:Bool
+    public function onCustomEvent(
+        eventName:String,
+        value1:String,
+        value2:String
     ):Void
     {
-        call("goodNoteHit", [
-            id,
-            direction,
-            noteType,
-            isSustainNote
-        ]);
+        if (eventName == customEventName)
+            call("onCustomEvent", [eventName, value1, value2]);
+
+        call("onEvent", [eventName, value1, value2]);
     }
 
-    public function playerNoteHit(
-        id:Int,
-        direction:Int,
-        noteType:String,
-        isSustainNote:Bool
-    ):Void
-    {
-        call("playerNoteHit", [
-            id,
-            direction,
-            noteType,
-            isSustainNote
-        ]);
-    }
+    // ============================================================
+    // LIFECYCLE
+    // ============================================================
 
-    public function opponentNoteHit(
-        id:Int,
-        direction:Int,
-        noteType:String,
-        isSustainNote:Bool
-    ):Void
-    {
-        call("opponentNoteHit", [
-            id,
-            direction,
-            noteType,
-            isSustainNote
-        ]);
-    }
+    public function onCreate():Void call("onCreate");
+    public function onCreatePost():Void call("onCreatePost");
+    public function onUpdate(elapsed:Float):Void call("onUpdate", [elapsed]);
+    public function onUpdatePost(elapsed:Float):Void call("onUpdatePost", [elapsed]);
+    public function onDestroy():Void call("onDestroy");
+    public function onSongStart():Void call("onSongStart");
+    public function onEndSong():Void call("onEndSong");
+    public function onBeatHit():Void call("onBeatHit");
+    public function onStepHit():Void call("onStepHit");
 
-    public function noteMiss(
-        id:Int,
-        direction:Int,
-        noteType:String,
-        isSustainNote:Bool
-    ):Void
-    {
-        call("noteMiss", [
-            id,
-            direction,
-            noteType,
-            isSustainNote
-        ]);
-    }
+    public function goodNoteHit(id:Int, direction:Int, noteType:String, isSustainNote:Bool):Void
+        call("goodNoteHit", [id, direction, noteType, isSustainNote]);
+
+    public function playerNoteHit(id:Int, direction:Int, noteType:String, isSustainNote:Bool):Void
+        call("playerNoteHit", [id, direction, noteType, isSustainNote]);
+
+    public function opponentNoteHit(id:Int, direction:Int, noteType:String, isSustainNote:Bool):Void
+        call("opponentNoteHit", [id, direction, noteType, isSustainNote]);
+
+    public function noteMiss(id:Int, direction:Int, noteType:String, isSustainNote:Bool):Void
+        call("noteMiss", [id, direction, noteType, isSustainNote]);
 
     public function noteMissPress(direction:Int):Void
-    {
         call("noteMissPress", [direction]);
-    }
 
     public function noteSpawn(id:Int):Void
-    {
         call("noteSpawn", [id]);
-    }
-
-    // ============================================================
-    // CAMERA CALLBACKS
-    // ============================================================
 
     public function onMoveCamera(focus:String):Void
-    {
         call("onMoveCamera", [focus]);
-    }
 
     public function onCameraMove():Void
-    {
         call("onCameraMove");
-    }
 
-    // ============================================================
-    // EVENT CALLBACKS
-    // ============================================================
+    public function onEvent(eventName:String, value1:String, value2:String):Void
+        call("onEvent", [eventName, value1, value2]);
 
-    public function onEvent(
-        eventName:String,
-        value1:String,
-        value2:String
-    ):Void
-    {
-        call("onEvent", [
-            eventName,
-            value1,
-            value2
-        ]);
-    }
+    public function onEventPushed(eventName:String, value1:String, value2:String):Void
+        call("onEventPushed", [eventName, value1, value2]);
 
-    public function onEventPushed(
-        eventName:String,
-        value1:String,
-        value2:String
-    ):Void
-    {
-        call("onEventPushed", [
-            eventName,
-            value1,
-            value2
-        ]);
-    }
-
-    // ============================================================
-    // CHARACTER CALLBACKS
-    // ============================================================
-
-    public function onCharacterAnim(
-        character:String,
-        animation:String
-    ):Void
-    {
-        call("onCharacterAnim", [
-            character,
-            animation
-        ]);
-    }
+    public function onCharacterAnim(character:String, animation:String):Void
+        call("onCharacterAnim", [character, animation]);
 
     public function onCharacterDance(character:String):Void
-    {
         call("onCharacterDance", [character]);
-    }
 
-    // ============================================================
-    // INPUT CALLBACKS
-    // ============================================================
+    public function onKeyPress(key:String):Void call("onKeyPress", [key]);
+    public function onKeyRelease(key:String):Void call("onKeyRelease", [key]);
+    public function onKeyJustPressed(key:String):Void call("onKeyJustPressed", [key]);
 
-    public function onKeyPress(key:String):Void
-    {
-        call("onKeyPress", [key]);
-    }
-
-    public function onKeyRelease(key:String):Void
-    {
-        call("onKeyRelease", [key]);
-    }
-
-    public function onKeyJustPressed(key:String):Void
-    {
-        call("onKeyJustPressed", [key]);
-    }
-
-    // ============================================================
-    // CUSTOM CALLBACK
-    // ============================================================
-
-    public function callCustom(
-        callback:String,
-        args:Array<Dynamic> = null
-    ):Void
-    {
+    public function callCustom(callback:String, args:Array<Dynamic> = null):Void
         call(callback, args);
-    }
 
     // ============================================================
     // DESTROY
@@ -1103,54 +748,31 @@ class ModScript
         loaded = false;
 
         #if cpp
-
         cancelAllTweens();
 
         if (vm != null)
         {
             if (callbackPrefix != "")
             {
-                Lua_helper.remove_callback(
-                    vm,
-                    callbackPrefix + "_get"
-                );
-
-                Lua_helper.remove_callback(
-                    vm,
-                    callbackPrefix + "_set"
-                );
-
-                Lua_helper.remove_callback(
-                    vm,
-                    callbackPrefix + "_call"
-                );
-
-                var tweenFunctions = [
-                    "doTweenX",
-                    "doTweenY",
-                    "doTweenAngle",
-                    "doTweenAlpha",
-                    "doTweenZoom",
-                    "doTweenColor",
-                    "cancelTween"
+                var names = [
+                    "_get", "_set", "_call",
+                    "_doTweenX", "_doTweenY", "_doTweenAngle",
+                    "_doTweenAlpha", "_doTweenZoom", "_doTweenColor",
+                    "_cancelTween"
                 ];
 
-                for (name in tweenFunctions)
-                {
-                    Lua_helper.remove_callback(
-                        vm,
-                        callbackPrefix + "_" + name
-                    );
-                }
+                for (name in names)
+                    Lua_helper.remove_callback(vm, callbackPrefix + name);
             }
 
             Lua.close(vm);
             vm = null;
         }
-
         #end
 
         callbackPrefix = "";
         api = null;
+        customEventName = "";
+        customEventValues = [];
     }
 }
