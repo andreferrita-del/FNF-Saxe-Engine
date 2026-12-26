@@ -11,7 +11,6 @@ class ModScriptManager
 {
     public static var scripts:Array<ModScript> = [];
     public static var currentSong:String = "";
-
     public static var isLoaded:Bool = false;
 
     public static function loadSongScripts(
@@ -30,14 +29,14 @@ class ModScriptManager
 
         if (!ModManager.initialized)
         {
-            trace("[Saxe] Mod manager is not initialized.");
+            trace("[SaxeLua] Mod manager is not initialized.");
             return;
         }
 
         for (mod in ModManager.getMods())
         {
-            var directory = mod.path
-                + "/data/scripts/" + song;
+            var directory = mod.path +
+                "/data/scripts/" + song;
 
             if (!FileSystem.exists(directory))
                 continue;
@@ -48,7 +47,6 @@ class ModScriptManager
             var files:Array<String> = [];
 
             collectScripts(directory, files);
-
             files.sort(Reflect.compare);
 
             for (file in files)
@@ -59,7 +57,7 @@ class ModScriptManager
                 {
                     scripts.push(script);
 
-                    trace("[Saxe] Loaded script: " + file);
+                    trace("[SaxeLua] Loaded script: " + file);
                 }
             }
         }
@@ -69,8 +67,8 @@ class ModScriptManager
         isLoaded = true;
 
         trace(
-            "[Saxe] Loaded " + scripts.length
-            + " scripts for " + song
+            "[SaxeLua] Loaded " + scripts.length +
+            " scripts for " + song
         );
 
         call("onCreate");
@@ -92,8 +90,8 @@ class ModScriptManager
         catch (e:Dynamic)
         {
             ModManager.addError(
-                "Cannot read script directory "
-                + directory + ": " + Std.string(e)
+                "Cannot read script directory " +
+                directory + ": " + Std.string(e)
             );
             return;
         }
@@ -112,14 +110,14 @@ class ModScriptManager
                     continue;
                 }
 
-                if (entry.toLowerCase().endsWith(".hx"))
+                if (entry.toLowerCase().endsWith(".lua"))
                     result.push(fullPath);
             }
             catch (e:Dynamic)
             {
                 ModManager.addError(
-                    "Cannot inspect script "
-                    + fullPath + ": " + Std.string(e)
+                    "Cannot inspect script " +
+                    fullPath + ": " + Std.string(e)
                 );
             }
         }
