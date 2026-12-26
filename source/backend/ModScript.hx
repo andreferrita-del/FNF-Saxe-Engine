@@ -31,6 +31,10 @@ class ModScript
         api = null;
     }
 
+    // ============================================================
+    // LOAD
+    // ============================================================
+
     public function load(file:String, gameAPI:Dynamic):Bool
     {
         destroy();
@@ -76,8 +80,7 @@ class ModScript
                 var error = Lua.tostring(vm, -1);
 
                 ModManager.addError(
-                    "Lua script error (" + file + "): " +
-                    error
+                    "Lua script error (" + file + "): " + error
                 );
 
                 Lua.settop(vm, 0);
@@ -91,6 +94,10 @@ class ModScript
             loaded = true;
 
             trace("[SaxeLua] Loaded: " + file);
+
+            // onCreate é chamado depois que o arquivo termina
+            // de carregar, não durante a execução do dofile.
+            call("onCreate");
 
             return true;
         }
@@ -107,6 +114,10 @@ class ModScript
 
         #end
     }
+
+    // ============================================================
+    // LUA API
+    // ============================================================
 
     #if cpp
 
@@ -227,6 +238,10 @@ class ModScript
         Lua.settop(vm, 0);
     }
 
+    // ============================================================
+    // PROPERTY PATH
+    // ============================================================
+
     function normalizePath(propertyPath:String):String
     {
         if (propertyPath == null)
@@ -326,6 +341,10 @@ class ModScript
         return current;
     }
 
+    // ============================================================
+    // GET PROPERTY
+    // ============================================================
+
     function getPropertyMarker(propertyPath:String):Dynamic
     {
         var value = resolvePath(propertyPath);
@@ -351,6 +370,10 @@ class ModScript
                 return "@O:" + normalizePath(propertyPath);
         }
     }
+
+    // ============================================================
+    // SET PROPERTY
+    // ============================================================
 
     function setPropertyValue(
         propertyPath:String,
@@ -387,8 +410,13 @@ class ModScript
             fieldName
         );
 
-        if (Std.isOfType(oldValue, Int) && Std.isOfType(value, Float))
+        if (
+            Std.isOfType(oldValue, Int) &&
+            Std.isOfType(value, Float)
+        )
+        {
             value = Std.int(value);
+        }
 
         Reflect.setProperty(
             parent,
@@ -396,6 +424,10 @@ class ModScript
             value
         );
     }
+
+    // ============================================================
+    // CALL HAXE METHOD
+    // ============================================================
 
     function callAPI(
         methodPath:String,
@@ -432,12 +464,16 @@ class ModScript
 
     #end
 
+    // ============================================================
+    // GENERIC LUA CALLBACK
+    // ============================================================
+
     public function call(
         name:String,
         args:Array<Dynamic> = null
     ):Void
     {
-        if (!loaded || vm == null)
+        if (!loaded || vm == null || name == null || name == "")
             return;
 
         #if cpp
@@ -476,8 +512,7 @@ class ModScript
 
                 ModManager.addError(
                     "Lua callback error: " + name +
-                    " (" + path + "): " +
-                    error
+                    " (" + path + "): " + error
                 );
             }
 
@@ -487,8 +522,7 @@ class ModScript
         {
             ModManager.addError(
                 "Lua callback error: " + name +
-                " (" + path + "): " +
-                Std.string(e)
+                " (" + path + "): " + Std.string(e)
             );
 
             if (vm != null)
@@ -498,8 +532,247 @@ class ModScript
         #end
     }
 
+    // ============================================================
+    // LIFECYCLE CALLBACKS
+    // ============================================================
+
+    public function onCreate():Void
+    {
+        call("onCreate");
+    }
+
+    public function onCreatePost():Void
+    {
+        call("onCreatePost");
+    }
+
+    public function onUpdate(elapsed:Float):Void
+    {
+        call("onUpdate", [elapsed]);
+    }
+
+    public function onUpdatePost(elapsed:Float):Void
+    {
+        call("onUpdatePost", [elapsed]);
+    }
+
+    public function onDestroy():Void
+    {
+        call("onDestroy");
+    }
+
+    // ============================================================
+    // SONG CALLBACKS
+    // ============================================================
+
+    public function onSongStart():Void
+    {
+        call("onSongStart");
+    }
+
+    public function onEndSong():Void
+    {
+        call("onEndSong");
+    }
+
+    public function onBeatHit():Void
+    {
+        call("onBeatHit");
+    }
+
+    public function onStepHit():Void
+    {
+        call("onStepHit");
+    }
+
+    // ============================================================
+    // NOTE CALLBACKS
+    // ============================================================
+
+    public function goodNoteHit(
+        id:Int,
+        direction:Int,
+        noteType:String,
+        isSustainNote:Bool
+    ):Void
+    {
+        call("goodNoteHit", [
+            id,
+            direction,
+            noteType,
+            isSustainNote
+        ]);
+
+        // Alias opcional para scripts que usam playerNoteHit.
+        call("playerNoteHit", [
+            id,
+            direction,
+            noteType,
+            isSustainNote
+        ]);
+    }
+
+    public function playerNoteHit(
+        id:Int,
+        direction:Int,
+        noteType:String,
+        isSustainNote:Bool
+    ):Void
+    {
+        call("playerNoteHit", [
+            id,
+            direction,
+            noteType,
+            isSustainNote
+        ]);
+    }
+
+    public function opponentNoteHit(
+        id:Int,
+        direction:Int,
+        noteType:String,
+        isSustainNote:Bool
+    ):Void
+    {
+        call("opponentNoteHit", [
+            id,
+            direction,
+            noteType,
+            isSustainNote
+        ]);
+    }
+
+    public function noteMiss(
+        id:Int,
+        direction:Int,
+        noteType:String,
+        isSustainNote:Bool
+    ):Void
+    {
+        call("noteMiss", [
+            id,
+            direction,
+            noteType,
+            isSustainNote
+        ]);
+    }
+
+    public function noteMissPress(direction:Int):Void
+    {
+        call("noteMissPress", [direction]);
+    }
+
+    public function noteSpawn(id:Int):Void
+    {
+        call("noteSpawn", [id]);
+    }
+
+    // ============================================================
+    // CAMERA CALLBACKS
+    // ============================================================
+
+    public function onMoveCamera(focus:String):Void
+    {
+        call("onMoveCamera", [focus]);
+    }
+
+    public function onCameraMove():Void
+    {
+        call("onCameraMove");
+    }
+
+    // ============================================================
+    // EVENT CALLBACKS
+    // ============================================================
+
+    public function onEvent(
+        eventName:String,
+        value1:String,
+        value2:String
+    ):Void
+    {
+        call("onEvent", [
+            eventName,
+            value1,
+            value2
+        ]);
+    }
+
+    public function onEventPushed(
+        eventName:String,
+        value1:String,
+        value2:String
+    ):Void
+    {
+        call("onEventPushed", [
+            eventName,
+            value1,
+            value2
+        ]);
+    }
+
+    // ============================================================
+    // CHARACTER CALLBACKS
+    // ============================================================
+
+    public function onCharacterAnim(
+        character:String,
+        animation:String
+    ):Void
+    {
+        call("onCharacterAnim", [
+            character,
+            animation
+        ]);
+    }
+
+    public function onCharacterDance(character:String):Void
+    {
+        call("onCharacterDance", [character]);
+    }
+
+    // ============================================================
+    // INPUT CALLBACKS
+    // ============================================================
+
+    public function onKeyPress(key:String):Void
+    {
+        call("onKeyPress", [key]);
+    }
+
+    public function onKeyRelease(key:String):Void
+    {
+        call("onKeyRelease", [key]);
+    }
+
+    public function onKeyJustPressed(key:String):Void
+    {
+        call("onKeyJustPressed", [key]);
+    }
+
+    // ============================================================
+    // CUSTOM CALLBACK
+    // ============================================================
+
+    public function callCustom(
+        callback:String,
+        args:Array<Dynamic> = null
+    ):Void
+    {
+        call(callback, args);
+    }
+
+    // ============================================================
+    // DESTROY
+    // ============================================================
+
     public function destroy():Void
     {
+        if (loaded)
+        {
+            call("onDestroy");
+        }
+
         loaded = false;
 
         #if cpp
