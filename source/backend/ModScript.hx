@@ -43,6 +43,65 @@ class ModScript
         api = null;
     }
 
+    
+#if cpp
+function registerVideoAPI():Void
+{
+    Lua_helper.add_callback(vm, "playVideo",
+        function(file:String, camera:String):Bool
+        {
+            if (camera == null || camera.length == 0)
+                camera = "game";
+
+            return ModVideo.play(api, path, file, camera);
+        }
+    );
+
+    Lua_helper.add_callback(vm, "pauseVideo",
+        function():Void
+        {
+            ModVideo.pause();
+        }
+    );
+
+    Lua_helper.add_callback(vm, "resumeVideo",
+        function():Void
+        {
+            ModVideo.resume();
+        }
+    );
+
+    Lua_helper.add_callback(vm, "stopVideo",
+        function():Void
+        {
+            ModVideo.stop();
+        }
+    );
+
+    Lua_helper.add_callback(vm, "setVideoCamera",
+        function(camera:String):Void
+        {
+            ModVideo.setCamera(camera);
+        }
+    );
+
+    Lua_helper.add_callback(vm, "setVideoVolume",
+        function(volume:Float):Void
+        {
+            ModVideo.setVolume(volume);
+        }
+    );
+
+    Lua_helper.add_callback(vm, "isVideoPlaying",
+        function():Bool
+        {
+            return ModVideo.isPlaying();
+        }
+    );
+}
+#end
+
+
     // ============================================================
     // CUSTOM EVENT JSON
     // ============================================================
