@@ -7,7 +7,9 @@ import haxe.ds.StringMap;
 import haxe.io.Path;
 import sys.io.File;
 import sys.FileSystem;
-import flixel.addons.display.FlxRuntimeShader;
+
+import flixel.system.FlxAssets.FlxShader;
+import flixel.FlxCamera;
 
 class ModScript
 {
@@ -16,13 +18,14 @@ class ModScript
     public var loaded:Bool = false;
 
     private var importedTypes:StringMap<Dynamic>;
-    private var shaderCache:StringMap<FlxRuntimeShader>;
+    private var shaderCache:StringMap<ModShader>;
 
     public function new()
     {
         interp = new Interp();
+
         importedTypes = new StringMap<Dynamic>();
-        shaderCache = new StringMap<FlxRuntimeShader>();
+        shaderCache = new StringMap<ModShader>();
     }
 
     public function load(file:String, api:Dynamic):Bool
@@ -32,9 +35,20 @@ class ModScript
 
         try
         {
+            // Clean up previous shaders.
+            if (shaderCache != null)
+            {
+                for (shader in shaderCache)
+                {
+                    if (shader != null)
+                        shader.destroy();
+                }
+            }
+
             interp = new Interp();
+
             importedTypes = new StringMap<Dynamic>();
-            shaderCache = new StringMap<FlxRuntimeShader>();
+            shaderCache = new StringMap<ModShader>();
 
             var source:String = File.getContent(file);
 
@@ -46,6 +60,7 @@ class ModScript
                 Type.resolveClass("PlayState")
             );
 
+            // Register shader loading.
             interp.variables.set(
                 "loadShader",
                 function(name:String):Dynamic
@@ -67,7 +82,8 @@ class ModScript
         catch (e:Dynamic)
         {
             ModManager.addError(
-                "Error loading script " + file + ": " + Std.string(e)
+                "Error loading script " + file +
+                ": " + Std.string(e)
             );
 
             loaded = false;
@@ -75,7 +91,7 @@ class ModScript
         }
     }
 
-    public function loadShader(name:String):FlxRuntimeShader
+    public function loadShader(name:String):ModShader
     {
         if (name == null || name == "")
             return null;
@@ -90,19 +106,21 @@ class ModScript
             return null;
         }
 
+        // Return cached shader.
         if (shaderCache.exists(name))
             return shaderCache.get(name);
 
         #if sys
         try
         {
-            var currentDirectory = Path.directory(path);
+            var directory = Path.directory(path);
             var shaderPath:String = null;
 
-            while (currentDirectory != null && currentDirectory != "")
+            // Search parent directories for data/shaders.
+            while (directory != null && directory != "")
             {
                 var candidate = Path.join([
-                    currentDirectory,
+                    directory,
                     "data",
                     "shaders",
                     name + ".frag"
@@ -114,12 +132,12 @@ class ModScript
                     break;
                 }
 
-                var parent = Path.directory(currentDirectory);
+                var parent = Path.directory(directory);
 
-                if (parent == currentDirectory)
+                if (parent == directory)
                     break;
 
-                currentDirectory = parent;
+                directory = parent;
             }
 
             if (shaderPath == null)
@@ -132,7 +150,7 @@ class ModScript
 
             var fragmentSource = File.getContent(shaderPath);
 
-            var shader = new FlxRuntimeShader(null, fragmentSource);
+            var shader = new ModShader(fragmentSource);
 
             shaderCache.set(name, shader);
 
@@ -151,6 +169,7 @@ class ModScript
         ModManager.addError(
             "External shaders are unavailable on this platform."
         );
+
         return null;
         #end
     }
@@ -207,7 +226,10 @@ class ModScript
         return output.join("\n");
     }
 
-    public function call(name:String, args:Array<Dynamic> = null):Void
+    public function call(
+        name:String,
+        args:Array<Dynamic> = null
+    ):Void
     {
         if (!loaded || interp == null)
             return;
@@ -238,13 +260,82 @@ class ModScript
     {
         loaded = false;
 
+        if (shaderCache != null)
+        {
+            for (shader in shaderCache)
+            {
+                if (shader != null)
+                    shader.destroy();
+            }
+
+            shaderCache = new StringMap<ModShader>();
+        }
+
         if (importedTypes != null)
             importedTypes = new StringMap<Dynamic>();
 
-        if (shaderCache != null)
-            shaderCache = new StringMap<FlxRuntimeShader>();
-
         interp = null;
         path = null;
+    }
+}
+
+/**
+ * Shader implementation used by ModScript.
+ * Kept in this file to avoid creating another source file.
+ */
+class ModShader
+{
+    public var shader:FlxShader;
+
+    public function new(fragmentSource:String)
+    {
+        shader = new FlxShader();
+        shader.glFragmentSource = fragmentSource;
+    }
+
+    public function applyToCamera(camera:FlxCamera):Void
+    {
+        if (camera == null || shader == null)
+            return;
+
+        camera.flashSprite.shader = shader;
+    }
+
+    public function removeFromCamera(camera:FlxCamera):Void
+    {
+        if (camera == null)
+            return;
+
+        camera.flashSprite.shader = null;
+    }
+
+    public function setFloat(name:String, value:Float):Void
+    {
+        if (shader == null || shader.data == null)
+            return;
+
+        var parameter = Reflect.field(shader.data, name);
+
+        if (parameter != null)
+            Reflect.setField(parameter, "value", [value]);
+    }
+
+    public function setFloatArray(
+        name:String,
+        values:Array<Float>
+    ):Void
+    {
+        if (shader == null || shader.data == null)
+            return;
+
+        var parameter = Reflect.field(shader.data, name);
+
+        if (parameter != null)
+            Reflect.setField(parameter, "value", values);
+    }
+
+    public function destroy():Void
+    {
+        shader = null;
     }
 }
