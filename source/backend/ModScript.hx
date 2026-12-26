@@ -19,6 +19,7 @@ class ModScript
 
     private var importedTypes:StringMap<Dynamic>;
     private var shaderCache:StringMap<ModShader>;
+    private var shaderDirectory:String;
 
     public function new()
     {
@@ -26,6 +27,7 @@ class ModScript
 
         importedTypes = new StringMap<Dynamic>();
         shaderCache = new StringMap<ModShader>();
+        shaderDirectory = null;
     }
 
     public function load(file:String, api:Dynamic):Bool
@@ -36,19 +38,14 @@ class ModScript
         try
         {
             // Clean up previous shaders.
-            if (shaderCache != null)
-            {
-                for (shader in shaderCache)
-                {
-                    if (shader != null)
-                        shader.destroy();
-                }
-            }
+            destroyShaders();
 
             interp = new Interp();
 
             importedTypes = new StringMap<Dynamic>();
             shaderCache = new StringMap<ModShader>();
+
+            shaderDirectory = null;
 
             var source:String = File.getContent(file);
 
@@ -68,6 +65,9 @@ class ModScript
                     return loadShader(name);
                 }
             );
+
+            // Automatically load every .frag shader.
+            loadAllShaders();
 
             source = processImports(source);
 
@@ -91,6 +91,93 @@ class ModScript
         }
     }
 
+    /**
+     * Finds the mod's data/shaders directory.
+     */
+    private function findShaderDirectory():String
+    {
+        #if sys
+        var directory = Path.directory(path);
+
+        while (directory != null && directory != "")
+        {
+            var candidate = Path.join([
+                directory,
+                "data",
+                "shaders"
+            ]);
+
+            if (
+                FileSystem.exists(candidate) &&
+                FileSystem.isDirectory(candidate)
+            )
+            {
+                return candidate;
+            }
+
+            var parent = Path.directory(directory);
+
+            if (parent == directory)
+                break;
+
+            directory = parent;
+        }
+        #end
+
+        return null;
+    }
+
+    /**
+     * Automatically loads all .frag files.
+     */
+    public function loadAllShaders():Void
+    {
+        #if sys
+        try
+        {
+            shaderDirectory = findShaderDirectory();
+
+            if (shaderDirectory == null)
+                return;
+
+            var files = FileSystem.readDirectory(shaderDirectory);
+
+            var loadedCount = 0;
+
+            for (file in files)
+            {
+                if (!StringTools.endsWith(file.toLowerCase(), ".frag"))
+                    continue;
+
+                var shaderName = file.substr(0, file.length - 5);
+
+                var shader = loadShader(shaderName);
+
+                if (shader != null)
+                    loadedCount++;
+            }
+
+            trace(
+                "[Saxe Mods] Loaded " +
+                loadedCount +
+                " shaders from " +
+                shaderDirectory
+            );
+        }
+        catch (e:Dynamic)
+        {
+            ModManager.addError(
+                "Error automatically loading shaders: " +
+                Std.string(e)
+            );
+        }
+        #end
+    }
+
+    /**
+     * Loads a shader by filename.
+     * Returns the cached shader if already loaded.
+     */
     public function loadShader(name:String):ModShader
     {
         if (name == null || name == "")
@@ -113,34 +200,26 @@ class ModScript
         #if sys
         try
         {
-            var directory = Path.directory(path);
-            var shaderPath:String = null;
+            if (shaderDirectory == null)
+                shaderDirectory = findShaderDirectory();
 
-            // Search parent directories for data/shaders.
-            while (directory != null && directory != "")
+            if (shaderDirectory == null)
             {
-                var candidate = Path.join([
-                    directory,
-                    "data",
-                    "shaders",
-                    name + ".frag"
-                ]);
-
-                if (FileSystem.exists(candidate))
-                {
-                    shaderPath = candidate;
-                    break;
-                }
-
-                var parent = Path.directory(directory);
-
-                if (parent == directory)
-                    break;
-
-                directory = parent;
+                ModManager.addError(
+                    "Shader directory not found for: " + name
+                );
+                return null;
             }
 
-            if (shaderPath == null)
+            var shaderPath = Path.join([
+                shaderDirectory,
+                name + ".frag"
+            ]);
+
+            if (
+                !FileSystem.exists(shaderPath) ||
+                FileSystem.isDirectory(shaderPath)
+            )
             {
                 ModManager.addError(
                     "Shader not found: " + name
@@ -153,6 +232,8 @@ class ModScript
             var shader = new ModShader(fragmentSource);
 
             shaderCache.set(name, shader);
+
+            trace("[Saxe Mods] Shader loaded: " + name);
 
             return shader;
         }
@@ -256,32 +337,38 @@ class ModScript
         }
     }
 
+    private function destroyShaders():Void
+    {
+        if (shaderCache == null)
+            return;
+
+        for (shader in shaderCache)
+        {
+            if (shader != null)
+                shader.destroy();
+        }
+
+        shaderCache = new StringMap<ModShader>();
+    }
+
     public function destroy():Void
     {
         loaded = false;
 
-        if (shaderCache != null)
-        {
-            for (shader in shaderCache)
-            {
-                if (shader != null)
-                    shader.destroy();
-            }
-
-            shaderCache = new StringMap<ModShader>();
-        }
+        destroyShaders();
 
         if (importedTypes != null)
             importedTypes = new StringMap<Dynamic>();
 
         interp = null;
         path = null;
+        shaderDirectory = null;
     }
 }
 
 /**
- * Shader implementation used by ModScript.
- * Kept in this file to avoid creating another source file.
+ * Shader implementation.
+ * Kept inside ModScript.hx.
  */
 class ModShader
 {
