@@ -54,7 +54,7 @@
     <!-- Libraries -->
     <haxelib name="flixel" />
     <haxelib name="flixel-addons" />
-    <haxelib name="hscript" />
+    <haxelib name="linc_luajit" />
 
     <!-- Defines -->
     <define name="FLX_NO_DEBUG" />
