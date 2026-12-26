@@ -5,7 +5,7 @@
          file="SaxeEngine"
          package="com.saxengine.game"
          path="export"
-         version="0.1.5"
+         version="0.1.6"
          company="Saxe Engine" />
 
     <meta title="Saxe Engine"
