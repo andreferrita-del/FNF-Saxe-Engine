@@ -27,6 +27,9 @@ import stages.StageManager;
 import scripting.SXCManager;
 import scripting.SXCValue;
 
+import backend.ModManager;
+import backend.ModScriptManager;
+
 using StringTools;
 
 class PlayState extends FlxState
@@ -265,10 +268,16 @@ eventLoader = new EventLoader(this);
 eventLoader.load(SONG.song);
         
         sxc = new SXCManager();
-        
-        sxc.installGameplayAPI(this);
-        sxc.executeSongScripts(SONG.song);
-        sxc.call("onCreate");
+
+sxc.installGameplayAPI(this);
+sxc.executeSongScripts(SONG.song);
+sxc.call("onCreate");
+
+// Load external Haxe mod scripts
+ModScriptManager.loadSongScripts(
+    SONG.song,
+    this
+);
 
         startedCountdown = false;
 generatedMusic = false;
@@ -1626,6 +1635,8 @@ function updateCharactersBeat():Void
     if (sxc != null && startedCountdown)
         sxc.call("onBeatHit");
 
+    ModScriptManager.call("onBeatHit");
+
     cameraBeat();
 
     #if EROTJENAKAISBDEKRVEISMAUAGDODBSOSSOSBODDM
@@ -1788,6 +1799,8 @@ function updateCharactersBeat():Void
     if (sxc != null)
         sxc.call("onUpdate", [SXCValue.VNumber(elapsed)]);
 
+    ModScriptManager.update(elapsed);
+
     updateCameraBeat(elapsed);
     updateCameraFollow(elapsed);
 
@@ -1839,6 +1852,11 @@ function updateCharactersBeat():Void
         "onStepHit",
         [SXCValue.VNumber(currentStep)]
     );
+
+    ModScriptManager.call(
+    "onStepHit",
+    [currentStep]
+);
 }
 
     override public function destroy():Void
@@ -1874,6 +1892,8 @@ if (camFollowPos != null)
     camOther = null;
 
     sxc = null;
+
+    ModScriptManager.unloadScripts();
 
        if (countdownTimer != null)
 {
