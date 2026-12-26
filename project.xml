@@ -14,7 +14,7 @@
     <window width="1280"
             height="720"
             fps=""
-            background="#101018"
+            background="#000000"
             hardware="true"
             vsync="true"
             orientation="landscape" />
@@ -38,6 +38,8 @@
     <assets path="assets/data" />
 
     <haxelib name="flixel" />
+
+    <haxelib name="hscript" />
 
     <define name="FLX_NO_DEBUG" />
 
