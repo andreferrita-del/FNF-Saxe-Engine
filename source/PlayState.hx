@@ -1636,7 +1636,7 @@ function updateCharactersBeat():Void
     if (sxc != null && startedCountdown)
         sxc.call("onBeatHit");
 
-    ModScriptManager.call("onBeatHit");
+    ModScriptManager.beatHit(curBeat);
 
     cameraBeat();
 
@@ -1855,10 +1855,7 @@ function updateCharactersBeat():Void
         [SXCValue.VNumber(currentStep)]
     );
 
-    ModScriptManager.call(
-    "onStepHit",
-    [currentStep]
-);
+    ModScriptManager.stepHit(currentStep);
 }
 
     override public function destroy():Void
