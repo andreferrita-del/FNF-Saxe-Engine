@@ -35,7 +35,8 @@ class ModScriptManager
 
         for (mod in ModManager.getMods())
         {
-            var directory = mod.path + "/data/scripts/" + song;
+            var directory = mod.path +
+                "/data/scripts/" + song;
 
             if (!FileSystem.exists(directory))
                 continue;
@@ -55,7 +56,12 @@ class ModScriptManager
                 if (script.load(file, api))
                 {
                     scripts.push(script);
+
                     trace("[SaxeLua] Loaded script: " + file);
+                }
+                else
+                {
+                    script.destroy();
                 }
             }
         }
@@ -91,6 +97,7 @@ class ModScriptManager
                 "Cannot read script directory " +
                 directory + ": " + Std.string(e)
             );
+
             return;
         }
 
