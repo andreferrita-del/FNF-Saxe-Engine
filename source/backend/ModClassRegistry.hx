@@ -1,52 +1,71 @@
+
 package backend;
 
-@:build(backend.macros.ModClassRegistryMacro.build())
 class ModClassRegistry
 {
+    private static var cache:Map<String, Dynamic> = new Map();
+
     public static function resolve(classPath:String):Dynamic
     {
-        var classType:Dynamic = Type.resolveClass(classPath);
+        if (classPath == null || classPath == "")
+            return null;
 
-        if (classType != null)
-            return classType;
+        classPath = StringTools.trim(classPath);
 
-        var enumType:Dynamic = Type.resolveEnum(classPath);
+        if (cache.exists(classPath))
+            return cache.get(classPath);
 
-        if (enumType != null)
-            return enumType;
+        var resolved:Dynamic = null;
 
-        return null;
-    }
-
-    public static function contains(classPath:String):Bool
-    {
-        return paths.indexOf(classPath) != -1;
-    }
-
-    public static function getAll():Array<String>
-    {
-        return paths.copy();
-    }
-
-    public static function resolvePackage(packageName:String):Array<String>
-    {
-        var result:Array<String> = [];
-
-        var prefix = packageName + ".";
-
-        for (classPath in paths)
+        try
         {
-            if (!StringTools.startsWith(classPath, prefix))
-                continue;
+            resolved = Type.resolveClass(classPath);
 
-            var remainder = classPath.substr(prefix.length);
-
-            if (remainder.indexOf(".") != -1)
-                continue;
-
-            result.push(classPath);
+            if (resolved == null)
+                resolved = Type.resolveEnum(classPath);
+        }
+        catch (e:Dynamic)
+        {
+            resolved = null;
         }
 
-        return result;
+        if (resolved != null)
+            cache.set(classPath, resolved);
+
+        return resolved;
+    }
+
+    public static function isAvailable(classPath:String):Bool
+    {
+        return resolve(classPath) != null;
+    }
+
+    public static function register(
+        classPath:String,
+        type:Dynamic
+    ):Void
+    {
+        if (classPath == null || classPath == "")
+            return;
+
+        if (type == null)
+            return;
+
+        cache.set(classPath, type);
+    }
+
+    public static function clearCache():Void
+    {
+        cache = new Map();
+    }
+
+    public static function getRegisteredCount():Int
+    {
+        var count = 0;
+
+        for (_ in cache.keys())
+            count++;
+
+        return count;
     }
 }
