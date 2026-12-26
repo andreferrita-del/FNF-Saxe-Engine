@@ -1,19 +1,22 @@
 
 package backend;
 
+#if cpp
 import llua.Lua;
 import llua.LuaL;
 import llua.State;
 import llua.Convert;
 import llua.Lua.Lua_helper;
-
-#if sys
-import sys.io.File;
 #end
 
 class ModScript
 {
+    #if cpp
     public var vm:State;
+    #else
+    public var vm:Dynamic;
+    #end
+
     public var path:String = "";
     public var loaded:Bool = false;
     public var api:Dynamic;
@@ -34,12 +37,16 @@ class ModScript
 
         path = file;
         api = gameAPI;
+        loaded = false;
 
         #if !cpp
+
         ModManager.addError(
             "SaxeLua requires the C++ target: " + file
         );
+
         return false;
+
         #else
 
         try
@@ -51,6 +58,7 @@ class ModScript
                 ModManager.addError(
                     "Could not create LuaJIT state: " + file
                 );
+
                 return false;
             }
 
@@ -58,22 +66,18 @@ class ModScript
             Lua.init_callbacks(vm);
 
             callbackPrefix = "__saxelua_" + nextID++;
-            
-            registerBridge();
 
-            var source = File.getContent(file);
+            registerAPI();
 
-            var status = LuaL.dostring(
-                vm,
-                source
-            );
+            var status = LuaL.dofile(vm, file);
 
             if (status != Lua.LUA_OK)
             {
                 var error = Lua.tostring(vm, -1);
 
                 ModManager.addError(
-                    "Lua script error (" + file + "): " + error
+                    "Lua script error (" + file + "): " +
+                    error
                 );
 
                 Lua.settop(vm, 0);
@@ -86,7 +90,9 @@ class ModScript
 
             loaded = true;
 
-            trace("[SaxeLua] Loaded: " + file);
+            trace(
+                "[SaxeLua] Loaded: " + file
+            );
 
             return true;
         }
@@ -104,39 +110,61 @@ class ModScript
         #end
     }
 
-    function registerBridge():Void
+    #if cpp
+
+    function registerAPI():Void
     {
         var getName = callbackPrefix + "_get";
         var setName = callbackPrefix + "_set";
         var callName = callbackPrefix + "_call";
 
-        Lua.register(
-            vm,
-            getName,
-            function(propertyPath:String):Dynamic
+        var getter:Dynamic = Reflect.makeVarArgs(
+            function(args:Array<Dynamic>):Dynamic
             {
+                var propertyPath = args.length > 0
+                    ? Std.string(args[0])
+                    : "";
+
                 return getPropertyMarker(propertyPath);
             }
         );
 
-        Lua.register(
-            vm,
-            setName,
-            function(propertyPath:String, value:Dynamic):Dynamic
+        var setter:Dynamic = Reflect.makeVarArgs(
+            function(args:Array<Dynamic>):Dynamic
             {
-                setPropertyValue(propertyPath, value);
+                if (args.length < 2)
+                    return "@NIL";
+
+                setPropertyValue(
+                    Std.string(args[0]),
+                    args[1]
+                );
+
                 return true;
             }
         );
 
-        Lua.register(
-            vm,
-            callName,
-            function(methodPath:String, arguments:Array<Dynamic>):Dynamic
+        var methodCaller:Dynamic = Reflect.makeVarArgs(
+            function(args:Array<Dynamic>):Dynamic
             {
-                return callAPI(methodPath, arguments);
+                if (args.length < 1)
+                    return "@NIL";
+
+                var methodPath = Std.string(args[0]);
+                var methodArguments = args.slice(1);
+
+                var result = callAPI(
+                    methodPath,
+                    methodArguments
+                );
+
+                return result == null ? "@NIL" : result;
             }
         );
+
+        Lua.register(vm, getName, getter);
+        Lua.register(vm, setName, setter);
+        Lua.register(vm, callName, methodCaller);
 
         var bootstrap =
             "local getProperty = " + getName + "\n" +
@@ -154,16 +182,20 @@ class ModScript
 
             "            local value = getProperty(fullPath)\n" +
 
-            "            if type(value) == 'string' and " +
-            "string.sub(value, 1, 2) == '@O' then\n" +
-            "                return createProxy(string.sub(value, 3))\n" +
+            "            if value == '@NIL' then\n" +
+            "                return nil\n" +
             "            end\n" +
 
             "            if type(value) == 'string' and " +
-            "string.sub(value, 1, 2) == '@F' then\n" +
-            "                local methodPath = string.sub(value, 3)\n" +
+            "string.sub(value, 1, 3) == '@O:' then\n" +
+            "                return createProxy(string.sub(value, 4))\n" +
+            "            end\n" +
+
+            "            if type(value) == 'string' and " +
+            "string.sub(value, 1, 3) == '@F:' then\n" +
+            "                local methodPath = string.sub(value, 4)\n" +
             "                return function(...)\n" +
-            "                    return callMethod(methodPath, {...})\n" +
+            "                    return callMethod(methodPath, ...)\n" +
             "                end\n" +
             "            end\n" +
 
@@ -191,16 +223,45 @@ class ModScript
             var error = Lua.tostring(vm, -1);
             Lua.settop(vm, 0);
 
-            throw "Could not initialize SaxeLua API: " + error;
+            throw "Could not initialize SaxeLua: " + error;
         }
 
         Lua.settop(vm, 0);
     }
 
+    function normalizePath(propertyPath:String):String
+    {
+        if (propertyPath == null)
+            return "";
+
+        if (StringTools.startsWith(propertyPath, "Saxe."))
+            return propertyPath.substr(5);
+
+        if (StringTools.startsWith(propertyPath, "game."))
+            return propertyPath.substr(5);
+
+        if (StringTools.startsWith(propertyPath, "PlayState."))
+            return propertyPath.substr(10);
+
+        if (
+            propertyPath == "Saxe" ||
+            propertyPath == "game" ||
+            propertyPath == "PlayState"
+        )
+            return "";
+
+        return propertyPath;
+    }
+
     function resolvePath(propertyPath:String):Dynamic
     {
-        if (api == null || propertyPath == null || propertyPath.length == 0)
+        if (api == null)
             return null;
+
+        propertyPath = normalizePath(propertyPath);
+
+        if (propertyPath == "")
+            return api;
 
         var parts = propertyPath.split(".");
         var current:Dynamic = api;
@@ -210,7 +271,10 @@ class ModScript
             if (current == null)
                 return null;
 
-            current = Reflect.getProperty(current, part);
+            current = Reflect.getProperty(
+                current,
+                part
+            );
         }
 
         return current;
@@ -218,8 +282,10 @@ class ModScript
 
     function resolveParent(propertyPath:String):Dynamic
     {
-        if (api == null || propertyPath == null)
+        if (api == null)
             return null;
+
+        propertyPath = normalizePath(propertyPath);
 
         var parts = propertyPath.split(".");
 
@@ -233,7 +299,10 @@ class ModScript
             if (current == null)
                 return null;
 
-            current = Reflect.getProperty(current, parts[i]);
+            current = Reflect.getProperty(
+                current,
+                parts[i]
+            );
         }
 
         return current;
@@ -244,21 +313,24 @@ class ModScript
         var value = resolvePath(propertyPath);
 
         if (value == null)
-            return null;
+            return "@NIL";
 
         if (Reflect.isFunction(value))
-            return "@F" + propertyPath;
+            return "@F:" + normalizePath(propertyPath);
+
+        if (Std.isOfType(value, String))
+            return value;
 
         switch (Type.typeof(value))
         {
-            case TBool, TInt, TFloat, TNull:
+            case TBool, TInt, TFloat:
                 return value;
 
-            case TClass(String):
-                return value;
+            case TEnum(_):
+                return Std.string(value);
 
             default:
-                return "@O" + propertyPath;
+                return "@O:" + normalizePath(propertyPath);
         }
     }
 
@@ -267,6 +339,8 @@ class ModScript
         value:Dynamic
     ):Void
     {
+        propertyPath = normalizePath(propertyPath);
+
         var parent = resolveParent(propertyPath);
 
         if (parent == null)
@@ -275,7 +349,19 @@ class ModScript
         var parts = propertyPath.split(".");
         var fieldName = parts[parts.length - 1];
 
-        Reflect.setProperty(parent, fieldName, value);
+        var oldValue = Reflect.getProperty(
+            parent,
+            fieldName
+        );
+
+        if (Std.isOfType(oldValue, Int) && Std.isOfType(value, Float))
+            value = Std.int(value);
+
+        Reflect.setProperty(
+            parent,
+            fieldName,
+            value
+        );
     }
 
     function callAPI(
@@ -283,6 +369,8 @@ class ModScript
         arguments:Array<Dynamic>
     ):Dynamic
     {
+        methodPath = normalizePath(methodPath);
+
         var parent = resolveParent(methodPath);
 
         if (parent == null)
@@ -291,7 +379,10 @@ class ModScript
         var parts = methodPath.split(".");
         var methodName = parts[parts.length - 1];
 
-        var method = Reflect.getProperty(parent, methodName);
+        var method = Reflect.getProperty(
+            parent,
+            methodName
+        );
 
         if (method == null || !Reflect.isFunction(method))
             return null;
@@ -299,8 +390,14 @@ class ModScript
         if (arguments == null)
             arguments = [];
 
-        return Reflect.callMethod(parent, method, arguments);
+        return Reflect.callMethod(
+            parent,
+            method,
+            arguments
+        );
     }
+
+    #end
 
     public function call(
         name:String,
@@ -309,6 +406,8 @@ class ModScript
     {
         if (!loaded || vm == null)
             return;
+
+        #if cpp
 
         try
         {
@@ -344,7 +443,8 @@ class ModScript
 
                 ModManager.addError(
                     "Lua callback error: " + name +
-                    " (" + path + "): " + error
+                    " (" + path + "): " +
+                    error
                 );
             }
 
@@ -354,17 +454,22 @@ class ModScript
         {
             ModManager.addError(
                 "Lua callback error: " + name +
-                " (" + path + "): " + Std.string(e)
+                " (" + path + "): " +
+                Std.string(e)
             );
 
             if (vm != null)
                 Lua.settop(vm, 0);
         }
+
+        #end
     }
 
     public function destroy():Void
     {
         loaded = false;
+
+        #if cpp
 
         if (vm != null)
         {
@@ -389,6 +494,8 @@ class ModScript
             Lua.close(vm);
             vm = null;
         }
+
+        #end
 
         callbackPrefix = "";
         api = null;
