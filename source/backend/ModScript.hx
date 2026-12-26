@@ -30,6 +30,9 @@ class ModScript
             interp = new Interp();
             importedTypes = new StringMap<Dynamic>();
 
+            // Register compiled classes and native Haxe types.
+            ModClassRegistry.registerAll(interp);
+
             var source:String = File.getContent(file);
 
             // Expose the Saxe Engine API.
