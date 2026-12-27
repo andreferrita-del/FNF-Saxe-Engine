@@ -1,3 +1,4 @@
+
 package backend;
 
 #if cpp
@@ -28,6 +29,7 @@ class ModScript
 
     public var path:String = "";
     public var loaded:Bool = false;
+    public var loading:Bool = false;
     public var api:Dynamic;
 
     public var customEventName:String = "";
@@ -135,11 +137,14 @@ class ModScript
         path = file;
         api = gameAPI;
         loaded = false;
+        loading = false;
 
         loadCustomEventJSON();
 
         #if !cpp
-        ModManager.addError("SaxeLua requires the C++ target: " + file);
+        ModManager.addError(
+            "SaxeLua requires the C++ target: " + file
+        );
         return false;
         #else
         try
@@ -163,6 +168,9 @@ class ModScript
             registerTweenAPI();
             registerVideoAPI();
 
+            // Allow Lua API calls during initial script execution.
+            loading = true;
+
             var status = LuaL.dofile(vm, file);
 
             if (status != Lua.LUA_OK)
@@ -179,6 +187,8 @@ class ModScript
             }
 
             Lua.settop(vm, 0);
+
+            loading = false;
             loaded = true;
 
             trace("[SaxeLua] Loaded: " + file);
@@ -209,36 +219,46 @@ class ModScript
         var setName = callbackPrefix + "_set";
         var callName = callbackPrefix + "_call";
 
-        var getter:Dynamic = Reflect.makeVarArgs(function(args:Array<Dynamic>):Dynamic
-        {
-            var propertyPath = args.length > 0
-                ? Std.string(args[0])
-                : "";
+        var getter:Dynamic = Reflect.makeVarArgs(
+            function(args:Array<Dynamic>):Dynamic
+            {
+                var propertyPath = args.length > 0
+                    ? Std.string(args[0])
+                    : "";
 
-            return getPropertyMarker(propertyPath);
-        });
+                return getPropertyMarker(propertyPath);
+            }
+        );
 
-        var setter:Dynamic = Reflect.makeVarArgs(function(args:Array<Dynamic>):Dynamic
-        {
-            if (args.length < 2)
-                return "@NIL";
+        var setter:Dynamic = Reflect.makeVarArgs(
+            function(args:Array<Dynamic>):Dynamic
+            {
+                if (args.length < 2)
+                    return "@NIL";
 
-            setPropertyValue(Std.string(args[0]), args[1]);
-            return true;
-        });
+                setPropertyValue(
+                    Std.string(args[0]),
+                    args[1]
+                );
 
-        var methodCaller:Dynamic = Reflect.makeVarArgs(function(args:Array<Dynamic>):Dynamic
-        {
-            if (args.length < 1)
-                return "@NIL";
+                return true;
+            }
+        );
 
-            var result = callAPI(
-                Std.string(args[0]),
-                args.slice(1)
-            );
+        var methodCaller:Dynamic = Reflect.makeVarArgs(
+            function(args:Array<Dynamic>):Dynamic
+            {
+                if (args.length < 1)
+                    return "@NIL";
 
-            return result == null ? "@NIL" : result;
-        });
+                var result = callAPI(
+                    Std.string(args[0]),
+                    args.slice(1)
+                );
+
+                return result == null ? "@NIL" : result;
+            }
+        );
 
         Lua.register(vm, getName, getter);
         Lua.register(vm, setName, setter);
@@ -278,6 +298,7 @@ class ModScript
         {
             var error = Lua.tostring(vm, -1);
             Lua.settop(vm, 0);
+
             throw "Could not initialize SaxeLua: " + error;
         }
 
@@ -298,7 +319,7 @@ class ModScript
         var luaCallback:Dynamic = Reflect.makeVarArgs(
             function(args:Array<Dynamic>):Dynamic
             {
-                if (!loaded)
+                if (!loaded && !loading)
                     return false;
 
                 try
@@ -341,31 +362,46 @@ class ModScript
 
     function registerTweenAPI():Void
     {
-        registerLuaFunction("doTweenX",
-            args -> tweenProperty("x", args));
+        registerLuaFunction(
+            "doTweenX",
+            args -> tweenProperty("x", args)
+        );
 
-        registerLuaFunction("doTweenY",
-            args -> tweenProperty("y", args));
+        registerLuaFunction(
+            "doTweenY",
+            args -> tweenProperty("y", args)
+        );
 
-        registerLuaFunction("doTweenAngle",
-            args -> tweenProperty("angle", args));
+        registerLuaFunction(
+            "doTweenAngle",
+            args -> tweenProperty("angle", args)
+        );
 
-        registerLuaFunction("doTweenAlpha",
-            args -> tweenProperty("alpha", args));
+        registerLuaFunction(
+            "doTweenAlpha",
+            args -> tweenProperty("alpha", args)
+        );
 
-        registerLuaFunction("doTweenZoom",
-            args -> tweenProperty("zoom", args));
+        registerLuaFunction(
+            "doTweenZoom",
+            args -> tweenProperty("zoom", args)
+        );
 
-        registerLuaFunction("doTweenColor",
-            args -> tweenColor(args));
+        registerLuaFunction(
+            "doTweenColor",
+            args -> tweenColor(args)
+        );
 
-        registerLuaFunction("cancelTween", function(args:Array<Dynamic>)
-        {
-            if (args.length > 0)
-                cancelTween(Std.string(args[0]));
+        registerLuaFunction(
+            "cancelTween",
+            function(args:Array<Dynamic>)
+            {
+                if (args.length > 0)
+                    cancelTween(Std.string(args[0]));
 
-            return true;
-        });
+                return true;
+            }
+        );
     }
 
     function tweenProperty(
@@ -385,7 +421,11 @@ class ModScript
             ? Std.string(args[4])
             : "linear";
 
-        if (target == null || Math.isNaN(value) || Math.isNaN(duration))
+        if (
+            target == null ||
+            Math.isNaN(value) ||
+            Math.isNaN(duration)
+        )
             return false;
 
         var properties:Dynamic = {};
@@ -411,7 +451,9 @@ class ModScript
         if (target == null || Math.isNaN(duration))
             return false;
 
-        var colorText = StringTools.trim(Std.string(args[2]));
+        var colorText = StringTools.trim(
+            Std.string(args[2])
+        );
 
         colorText = colorText.replace("#", "");
         colorText = colorText.replace("0x", "");
@@ -440,26 +482,39 @@ class ModScript
         easeName:String
     ):Bool
     {
-        if (!loaded || target == null || tag == "" || duration < 0)
+        if (
+            (!loaded && !loading) ||
+            target == null ||
+            tag == "" ||
+            duration < 0
+        )
             return false;
 
         cancelTween(tag);
 
-        var ease:Dynamic = Reflect.field(FlxEase, easeName);
+        var ease:Dynamic = Reflect.field(
+            FlxEase,
+            easeName
+        );
 
         if (ease == null || !Reflect.isFunction(ease))
             ease = FlxEase.linear;
 
-        var tween = FlxTween.tween(target, properties, duration, {
-            ease: ease,
-            onComplete: function(_)
+        var tween = FlxTween.tween(
+            target,
+            properties,
+            duration,
             {
-                activeTweens.remove(tag);
+                ease: ease,
+                onComplete: function(_)
+                {
+                    activeTweens.remove(tag);
 
-                if (loaded)
-                    call("onTweenCompleted", [tag]);
+                    if (loaded)
+                        call("onTweenCompleted", [tag]);
+                }
             }
-        });
+        );
 
         if (tween != null)
             activeTweens.set(tag, tween);
@@ -492,89 +547,128 @@ class ModScript
     }
 
     // ============================================================
-    // VIDEO API - HX VLC
+    // VIDEO API - HxVideo
     // ============================================================
 
     function registerVideoAPI():Void
     {
-        registerLuaFunction("playVideo", function(args:Array<Dynamic>)
-        {
-            if (args.length < 1)
-                return false;
+        registerLuaFunction(
+            "playVideo",
+            function(args:Array<Dynamic>)
+            {
+                if (args.length < 1)
+                    return false;
 
-            var file = Std.string(args[0]);
+                var file = Std.string(args[0]);
 
-            var camera = args.length > 1
-                ? Std.string(args[1])
-                : "game";
+                var camera = args.length > 1
+                    ? Std.string(args[1])
+                    : "game";
 
-            return ModVideo.play(api, path, file, camera);
-        });
+                return ModVideo.play(
+                    api,
+                    path,
+                    file,
+                    camera
+                );
+            }
+        );
 
-        registerLuaFunction("pauseVideo", function(args:Array<Dynamic>)
-        {
-            ModVideo.pause();
-            return true;
-        });
+        registerLuaFunction(
+            "pauseVideo",
+            function(args:Array<Dynamic>)
+            {
+                ModVideo.pause();
+                return true;
+            }
+        );
 
-        registerLuaFunction("resumeVideo", function(args:Array<Dynamic>)
-        {
-            ModVideo.resume();
-            return true;
-        });
+        registerLuaFunction(
+            "resumeVideo",
+            function(args:Array<Dynamic>)
+            {
+                ModVideo.resume();
+                return true;
+            }
+        );
 
-        registerLuaFunction("stopVideo", function(args:Array<Dynamic>)
-        {
-            ModVideo.stop();
-            return true;
-        });
+        registerLuaFunction(
+            "stopVideo",
+            function(args:Array<Dynamic>)
+            {
+                ModVideo.stop();
+                return true;
+            }
+        );
 
-        registerLuaFunction("setVideoCamera", function(args:Array<Dynamic>)
-        {
-            if (args.length < 1)
-                return false;
+        registerLuaFunction(
+            "setVideoCamera",
+            function(args:Array<Dynamic>)
+            {
+                if (args.length < 1)
+                    return false;
 
-            ModVideo.setCamera(Std.string(args[0]));
-            return true;
-        });
+                ModVideo.setCamera(
+                    Std.string(args[0])
+                );
 
-        registerLuaFunction("setVideoVolume", function(args:Array<Dynamic>)
-        {
-            if (args.length < 1)
-                return false;
+                return true;
+            }
+        );
 
-            var volume = Std.parseFloat(Std.string(args[0]));
+        registerLuaFunction(
+            "setVideoVolume",
+            function(args:Array<Dynamic>)
+            {
+                if (args.length < 1)
+                    return false;
 
-            if (Math.isNaN(volume))
-                return false;
+                var volume = Std.parseFloat(
+                    Std.string(args[0])
+                );
 
-            ModVideo.setVolume(volume);
-            return true;
-        });
+                if (Math.isNaN(volume))
+                    return false;
 
-        registerLuaFunction("setVideoPosition", function(args:Array<Dynamic>)
-        {
-            if (args.length < 1)
-                return false;
+                ModVideo.setVolume(volume);
+                return true;
+            }
+        );
 
-            var position = Std.parseFloat(Std.string(args[0]));
+        registerLuaFunction(
+            "setVideoPosition",
+            function(args:Array<Dynamic>)
+            {
+                if (args.length < 1)
+                    return false;
 
-            if (Math.isNaN(position))
-                return false;
+                var position = Std.parseFloat(
+                    Std.string(args[0])
+                );
 
-            ModVideo.setPosition(position);
-            return true;
-        });
+                if (Math.isNaN(position))
+                    return false;
 
-        registerLuaFunction("getVideoPosition", function(args:Array<Dynamic>)
-        {
-            return ModVideo.getPosition();
-        });
+                ModVideo.setPosition(position);
+                return true;
+            }
+        );
 
-        registerLuaFunction("isVideoPlaying", function(args:Array<Dynamic>)
-        {
-            return ModVideo.isPlaying();
-        });
+        registerLuaFunction(
+            "getVideoPosition",
+            function(args:Array<Dynamic>)
+            {
+                return ModVideo.getPosition();
+            }
+        );
+
+        registerLuaFunction(
+            "isVideoPlaying",
+            function(args:Array<Dynamic>)
+            {
+                return ModVideo.isPlaying();
+            }
+        );
     }
 
     #end
@@ -742,7 +836,10 @@ class ModScript
         var parts = methodPath.split(".");
         var methodName = parts[parts.length - 1];
 
-        var method = Reflect.getProperty(parent, methodName);
+        var method = Reflect.getProperty(
+            parent,
+            methodName
+        );
 
         if (method == null || !Reflect.isFunction(method))
             return null;
@@ -789,7 +886,12 @@ class ModScript
                     Lua.pushnil(vm);
             }
 
-            var status = Lua.pcall(vm, args.length, 0, 0);
+            var status = Lua.pcall(
+                vm,
+                args.length,
+                0,
+                0
+            );
 
             if (status != Lua.LUA_OK)
             {
@@ -992,6 +1094,7 @@ class ModScript
     public function destroy():Void
     {
         loaded = false;
+        loading = false;
 
         #if cpp
         cancelAllTweens();
@@ -1025,10 +1128,12 @@ class ModScript
                 ];
 
                 for (name in names)
+                {
                     Lua_helper.remove_callback(
                         vm,
                         callbackPrefix + name
                     );
+                }
             }
 
             Lua.close(vm);
