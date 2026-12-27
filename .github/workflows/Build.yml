@@ -69,7 +69,6 @@ jobs:
           haxelib install flixel-ui --quiet
           haxelib install hscript --quiet
           haxelib install linc_luajit --quiet
-          haxelib git hxvlc https://github.com/andreferrita-del/hxvlc-for-Saxe-Engine.git --quiet
 
       - name: Run Lime Setup
         run: |
@@ -139,7 +138,7 @@ jobs:
           haxelib install flixel-ui --quiet
           haxelib install hscript --quiet
           haxelib install linc_luajit --quiet
-          haxelib git hxvlc https://github.com/andreferrita-del/hxvlc-for-Saxe-Engine.git --quiet
+          #haxelib git hxvlc https://github.com/andreferrita-del/hxvlc-for-Saxe-Engine.git --quiet
 
       - name: Run Lime Setup
         shell: powershell
