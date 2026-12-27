@@ -568,10 +568,10 @@ public final class HxVideoPlayer {
                 int g = (298 * c - 100 * uu - 208 * vv + 128) >> 8;
                 int b = (298 * c + 516 * uu + 128) >> 8;
 
-                rgba[outputOffset++] = (byte) 255;
                 rgba[outputOffset++] = (byte) clamp(r);
                 rgba[outputOffset++] = (byte) clamp(g);
                 rgba[outputOffset++] = (byte) clamp(b);
+                rgba[outputOffset++] = (byte) 255;
             }
         }
 
