@@ -59,7 +59,7 @@
     <!-- Defines -->
     <define name="FLX_NO_DEBUG" />
 
-    <haxelib name="hxvlc" if="desktop || mobile" />
+    <!--<haxelib name="hxvlc" if="desktop || mobile" /> -->
 
     <!-- Android storage permissions -->
     <android permission="android.permission.READ_EXTERNAL_STORAGE" />
