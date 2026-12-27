@@ -3,9 +3,11 @@ package hxvideo.flixel;
 
 import flixel.FlxSprite;
 import flixel.graphics.FlxGraphic;
+
 import openfl.display.BitmapData;
 import openfl.geom.Rectangle;
 import openfl.utils.ByteArray;
+import openfl.utils.Endian;
 
 import hxvideo.Video;
 import hxvideo.VideoFrame;
@@ -93,7 +95,7 @@ class FlxVideoSprite extends FlxSprite
                 frame.width,
                 frame.height,
                 true,
-                0x00000000
+                0xFF000000
             );
 
             videoGraphic = FlxGraphic.fromBitmapData(
@@ -115,27 +117,56 @@ class FlxVideoSprite extends FlxSprite
 
         var argb = new ByteArray();
 
-        // BitmapData.setPixels expects ARGB byte order.
-        // The Java backend must provide ARGB bytes.
-        argb.writeBytes(
-            frame.pixels,
-            0,
-            frame.width * frame.height * 4
-        );
+        // OpenFL setPixels expects ARGB 32-bit values.
+        // HxVideoFrame supplies RGBA8888.
+        argb.endian = Endian.BIG_ENDIAN;
+
+        for (y in 0...frame.height)
+        {
+            var rowOffset = y * frame.stride;
+
+            for (x in 0...frame.width)
+            {
+                var offset = rowOffset + x * 4;
+
+                var r = frame.pixels.get(offset);
+                var g = frame.pixels.get(offset + 1);
+                var b = frame.pixels.get(offset + 2);
+                var a = frame.pixels.get(offset + 3);
+
+                // RGBA -> ARGB
+                argb.writeByte(a);
+                argb.writeByte(r);
+                argb.writeByte(g);
+                argb.writeByte(b);
+            }
+        }
 
         argb.position = 0;
 
-        bitmap.setPixels(
-            new Rectangle(
-                0,
-                0,
-                frame.width,
-                frame.height
-            ),
-            argb
-        );
+        bitmap.lock();
+
+        try
+        {
+            bitmap.setPixels(
+                new Rectangle(
+                    0,
+                    0,
+                    frame.width,
+                    frame.height
+                ),
+                argb
+            );
+        }
+        catch (error:Dynamic)
+        {
+            trace("[HxVideo] Bitmap upload error: " + error);
+        }
+
+        bitmap.unlock();
 
         lastSequence = frame.sequence;
+
         frame.dispose();
     }
 
