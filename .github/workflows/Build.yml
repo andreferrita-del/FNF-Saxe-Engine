@@ -69,7 +69,6 @@ jobs:
           haxelib install flixel-ui --quiet
           haxelib install hscript --quiet
           haxelib install linc_luajit --quiet
-          haxelib install hxvlc 2.0.1 --quiet
 
       - name: Run Lime Setup
         run: |
@@ -139,7 +138,6 @@ jobs:
           haxelib install flixel-ui --quiet
           haxelib install hscript --quiet
           haxelib install linc_luajit --quiet
-          haxelib install hxvlc 2.0.1 --quiet
 
       - name: Run Lime Setup
         shell: powershell
