@@ -7,11 +7,12 @@ import flixel.FlxState;
 import flixel.util.FlxTimer;
 import hxvlc.flixel.FlxVideoSprite;
 
+import haxe.Int64;
+import haxe.io.Path;
+
 #if sys
 import sys.FileSystem;
 #end
-
-import haxe.io.Path;
 
 class ModVideo
 {
@@ -204,7 +205,7 @@ class ModVideo
         if (current == null || current.bitmap == null)
             return 0;
 
-        return current.bitmap.time;
+        return Int64.toFloat(current.bitmap.time);
     }
 
     public static function isPlaying():Bool
