@@ -18,8 +18,8 @@ class ModVideo
 {
     public static var current:Video = null;
 
-    static var owner:FlxState = null;
-    static var savedMusic:Dynamic = null;
+    static var owner:FlxState;
+    static var savedMusic:Dynamic;
     static var resumeMusicOnFinish:Bool = false;
 
     public static function play(
@@ -36,43 +36,28 @@ class ModVideo
         if (game == null || scriptPath == null || file == null)
             return false;
 
-        var modRoot = findModRoot(scriptPath);
+        var root = findModRoot(scriptPath);
+        if (root == null) return false;
 
-        if (modRoot == null)
-        {
-            trace("[ModVideo] Mod directory not found.");
+        var path = resolveVideoPath(root, file);
+        if (path == null || !FileSystem.exists(path))
             return false;
-        }
-
-        var videoPath = resolveVideoPath(modRoot, file);
-
-        if (videoPath == null || !FileSystem.exists(videoPath))
-        {
-            trace("[ModVideo] Video not found: " + file);
-            return false;
-        }
 
         stop();
 
-        var backend = VideoBackendFactory.create();
-
-        if (backend == null)
-        {
-            trace("[ModVideo] Native backend unavailable.");
+        var nativeBackend:VideoBackend = VideoBackendFactory.create();
+        if (nativeBackend == null)
             return false;
-        }
 
-        var video = new Video(backend);
+        var video = new Video(nativeBackend);
 
-        if (!video.open(videoPath))
+        if (!video.open(path))
         {
             video.destroy();
-            trace("[ModVideo] Failed to open video.");
             return false;
         }
 
         var music = FlxG.sound.music;
-
         savedMusic = music;
         resumeMusicOnFinish = music != null && music.playing;
 
@@ -88,15 +73,14 @@ class ModVideo
             return false;
         }
 
-        trace("[ModVideo] Playing: " + videoPath);
+        trace("[ModVideo] Started: " + path);
         return true;
         #end
     }
 
     public static function update():Void
     {
-        if (current == null)
-            return;
+        if (current == null) return;
 
         current.update();
 
@@ -115,25 +99,21 @@ class ModVideo
 
     public static function pause():Void
     {
-        if (current != null)
-            current.pause();
+        if (current != null) current.pause();
     }
 
     public static function resume():Void
     {
-        if (current != null)
-            current.play();
+        if (current != null) current.play();
     }
 
     public static function stop():Void
     {
-        var video = current;
-
+        var old = current;
         current = null;
         owner = null;
 
-        if (video != null)
-            video.destroy();
+        if (old != null) old.destroy();
 
         restoreMusic();
     }
@@ -183,21 +163,15 @@ class ModVideo
         if (scriptPath == null || scriptPath.length == 0)
             return null;
 
-        var directory = Path.directory(
-            FileSystem.fullPath(scriptPath)
-        );
+        var directory = Path.directory(FileSystem.fullPath(scriptPath));
 
         while (directory != null && directory.length > 0)
         {
-            var manifest = Path.join([directory, "mod.json"]);
-
-            if (FileSystem.exists(manifest))
+            if (FileSystem.exists(Path.join([directory, "mod.json"])))
                 return directory;
 
             var parent = Path.directory(directory);
-
-            if (parent == directory)
-                break;
+            if (parent == directory) break;
 
             directory = parent;
         }
@@ -205,31 +179,25 @@ class ModVideo
         return null;
     }
 
-    static function resolveVideoPath(
-        modRoot:String,
-        file:String
-    ):Null<String>
+    static function resolveVideoPath(root:String, file:String):Null<String>
     {
-        var cleanFile = file.split("\\").join("/");
+        var clean = file.split("\\").join("/");
 
-        while (StringTools.startsWith(cleanFile, "/"))
-            cleanFile = cleanFile.substr(1);
+        while (StringTools.startsWith(clean, "/"))
+            clean = clean.substr(1);
 
-        if (StringTools.startsWith(cleanFile, "videos/"))
-            cleanFile = cleanFile.substr(7);
+        if (StringTools.startsWith(clean, "videos/"))
+            clean = clean.substr(7);
 
-        var normalized = Path.normalize(cleanFile);
+        var normalized = Path.normalize(clean);
 
         if (normalized == ".."
             || StringTools.startsWith(normalized, "../")
             || Path.isAbsolute(normalized))
-        {
-            trace("[ModVideo] Invalid video path.");
             return null;
-        }
 
         return FileSystem.fullPath(
-            Path.join([modRoot, "videos", normalized])
+            Path.join([root, "videos", normalized])
         );
     }
     #end

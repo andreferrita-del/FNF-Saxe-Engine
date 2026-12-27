@@ -1,0 +1,29 @@
+name: HxVideo Windows checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: krdlab/setup-haxe@master
+        with:
+          haxe-version: 4.3.6
+
+      - name: Install Haxe dependencies
+        shell: pwsh
+        run: |
+          haxelib setup "$HOME/haxelib"
+          haxelib install lime --quiet
+          haxelib install openfl --quiet
+          haxelib install flixel --quiet
+
+      - name: Check HxVideo API
+        run: haxe -cp source -main hxvideo.Video --no-output

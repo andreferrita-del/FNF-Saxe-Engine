@@ -2,28 +2,26 @@ package hxvideo;
 
 class VideoBackendFactory
 {
-    static var creator:Void->VideoBackend = null;
+    static var factory:Void->VideoBackend;
 
-    public static function register(
-        factory:Void->VideoBackend
-    ):Void
+    public static function register(value:Void->VideoBackend):Void
     {
-        creator = factory;
+        factory = value;
     }
 
     public static function create():Null<VideoBackend>
     {
-        if (creator == null)
+        if (factory == null)
         {
-            trace("[HxVideo] No native backend registered.");
+            trace("[HxVideo] Native backend is not registered.");
             return null;
         }
 
-        return creator();
+        return factory();
     }
 
     public static function isAvailable():Bool
     {
-        return creator != null;
+        return factory != null;
     }
 }

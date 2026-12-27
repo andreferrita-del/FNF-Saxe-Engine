@@ -2,7 +2,7 @@ package hxvideo;
 
 class Video
 {
-    private var backend:VideoBackend;
+    private var backend:Null<VideoBackend>;
     private var destroyed:Bool = false;
 
     public var status(get, never):VideoStatus;
@@ -21,10 +21,8 @@ class Video
 
     public function open(path:String):Bool
     {
-        if (destroyed || path == null || path.length == 0)
-            return false;
-
-        return backend.open(path);
+        return !destroyed && path != null && path.length > 0
+            && backend.open(path);
     }
 
     public function play():Bool
@@ -34,75 +32,63 @@ class Video
 
     public function pause():Void
     {
-        if (!destroyed)
-            backend.pause();
+        if (!destroyed) backend.pause();
     }
 
     public function stop():Void
     {
-        if (!destroyed)
-            backend.stop();
+        if (!destroyed) backend.stop();
     }
 
     public function seek(position:Float):Bool
     {
-        if (destroyed || position < 0)
-            return false;
-
-        return backend.seek(position);
+        return !destroyed && position >= 0 && backend.seek(position);
     }
 
     public function update():Void
     {
-        if (!destroyed)
-            backend.update();
+        if (!destroyed) backend.update();
     }
 
     public function destroy():Void
     {
-        if (destroyed)
-            return;
+        if (destroyed) return;
 
         destroyed = true;
         backend.dispose();
         backend = null;
     }
 
-    private function get_status():VideoStatus
+    function get_status():VideoStatus
     {
         return destroyed ? Stopped : backend.getStatus();
     }
 
-    private function get_position():Float
+    function get_position():Float
     {
         return destroyed ? 0 : backend.getPosition();
     }
 
-    private function get_duration():Float
+    function get_duration():Float
     {
         return destroyed ? 0 : backend.getDuration();
     }
 
-    private function get_info():Null<VideoInfo>
+    function get_info():Null<VideoInfo>
     {
         return destroyed ? null : backend.getInfo();
     }
 
-    private function get_volume():Float
+    function get_volume():Float
     {
         return destroyed ? 0 : backend.getVolume();
     }
 
-    private function set_volume(value:Float):Float
+    function set_volume(value:Float):Float
     {
-        if (destroyed)
-            return 0;
+        if (destroyed) return 0;
 
-        if (value < 0)
-            value = 0;
-        else if (value > 1)
-            value = 1;
-
+        value = Math.max(0, Math.min(1, value));
         backend.setVolume(value);
         return value;
     }
