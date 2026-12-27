@@ -201,12 +201,15 @@ class ModVideo
     }
 
     public static function getPosition():Float
-    {
-        if (current == null || current.bitmap == null)
-            return 0;
+{
+    if (current == null || current.bitmap == null)
+        return 0;
 
-        return Int64.toFloat(current.bitmap.time);
-    }
+    var time:Int64 = current.bitmap.time;
+
+    return Int64.getHigh(time) * 4294967296.0
+        + (Int64.getLow(time) >>> 0);
+}
 
     public static function isPlaying():Bool
     {
