@@ -1,3 +1,4 @@
+
 package hxvideo.flixel;
 
 import flixel.FlxSprite;
@@ -12,10 +13,14 @@ class FlxVideoSprite extends FlxSprite
     public var video(default, null):Video;
 
     private var bitmap:BitmapData;
-    private var graphic:FlxGraphic;
+    private var videoGraphic:FlxGraphic;
     private var lastSequence:Int = -1;
 
-    public function new(x:Float = 0, y:Float = 0, ?video:Video)
+    public function new(
+        x:Float = 0,
+        y:Float = 0,
+        ?video:Video
+    )
     {
         super(x, y);
 
@@ -29,6 +34,12 @@ class FlxVideoSprite extends FlxSprite
         lastSequence = -1;
     }
 
+    public function detach():Void
+    {
+        video = null;
+        lastSequence = -1;
+    }
+
     override public function update(elapsed:Float):Void
     {
         super.update(elapsed);
@@ -36,7 +47,7 @@ class FlxVideoSprite extends FlxSprite
         if (video == null)
             return;
 
-        var frame = video.readFrame();
+        var frame:Null<VideoFrame> = video.readFrame();
 
         if (frame != null)
             uploadFrame(frame);
@@ -44,7 +55,27 @@ class FlxVideoSprite extends FlxSprite
 
     private function uploadFrame(frame:VideoFrame):Void
     {
+        if (frame == null)
+            return;
+
         if (frame.sequence == lastSequence)
+        {
+            frame.dispose();
+            return;
+        }
+
+        if (frame.width <= 0
+            || frame.height <= 0
+            || frame.stride < frame.width * 4)
+        {
+            frame.dispose();
+            return;
+        }
+
+        var requiredBytes = frame.stride * frame.height;
+
+        if (frame.pixels == null
+            || frame.pixels.length < requiredBytes)
         {
             frame.dispose();
             return;
@@ -63,15 +94,15 @@ class FlxVideoSprite extends FlxSprite
                 0x00000000
             );
 
-            graphic = FlxGraphic.fromBitmapData(
+            videoGraphic = FlxGraphic.fromBitmapData(
                 bitmap,
                 false,
                 null,
                 false
             );
 
-            if (graphic != null)
-                loadGraphic(graphic);
+            if (videoGraphic != null)
+                loadGraphic(videoGraphic);
         }
 
         if (bitmap == null)
@@ -115,13 +146,13 @@ class FlxVideoSprite extends FlxSprite
             bitmap = null;
         }
 
-        graphic = null;
+        videoGraphic = null;
     }
 
     override public function destroy():Void
     {
+        detach();
         disposeBitmap();
-        video = null;
 
         super.destroy();
     }
