@@ -1,13 +1,13 @@
-
 package backend;
 
 import flixel.FlxG;
-import flixel.FlxCamera;
 import flixel.FlxState;
-import flixel.util.FlxTimer;
-import hxvlc.flixel.FlxVideoSprite;
 
-import haxe.Int64;
+import hxvideo.Video;
+import hxvideo.VideoBackend;
+import hxvideo.VideoBackendFactory;
+import hxvideo.VideoStatus;
+
 import haxe.io.Path;
 
 #if sys
@@ -16,7 +16,7 @@ import sys.FileSystem;
 
 class ModVideo
 {
-    public static var current:FlxVideoSprite = null;
+    public static var current:Video = null;
 
     static var owner:FlxState = null;
     static var savedMusic:Dynamic = null;
@@ -29,20 +29,18 @@ class ModVideo
         cameraName:String = "game"
     ):Bool
     {
-        #if !cpp
-        trace("[ModVideo] hxvlc requires the C++ target.");
+        #if !sys
+        trace("[ModVideo] Filesystem unavailable.");
         return false;
         #else
         if (game == null || scriptPath == null || file == null)
             return false;
 
-        var state:FlxState = cast game;
-
         var modRoot = findModRoot(scriptPath);
 
         if (modRoot == null)
         {
-            trace("[ModVideo] Unable to locate the mod directory.");
+            trace("[ModVideo] Mod directory not found.");
             return false;
         }
 
@@ -56,7 +54,22 @@ class ModVideo
 
         stop();
 
-        owner = state;
+        var backend = VideoBackendFactory.create();
+
+        if (backend == null)
+        {
+            trace("[ModVideo] Native backend unavailable.");
+            return false;
+        }
+
+        var video = new Video(backend);
+
+        if (!video.open(videoPath))
+        {
+            video.destroy();
+            trace("[ModVideo] Failed to open video.");
+            return false;
+        }
 
         var music = FlxG.sound.music;
 
@@ -66,156 +79,90 @@ class ModVideo
         if (resumeMusicOnFinish)
             music.pause();
 
-        var video = new FlxVideoSprite(null, 0, 0);
-
         current = video;
+        owner = cast game;
 
-        video.antialiasing = true;
-        video.scrollFactor.set(0, 0);
-
-        var camera = getCamera(game, cameraName);
-
-        if (camera != null)
-            video.cameras = [camera];
-
-        video.bitmap.onVideoFormatSetup.add(function():Void
+        if (!video.play())
         {
-            if (current != video || video.bitmap == null)
-                return;
-
-            var bitmapData = video.bitmap.bitmapData;
-
-            if (bitmapData == null)
-                return;
-
-            var videoWidth = bitmapData.width;
-            var videoHeight = bitmapData.height;
-
-            if (videoWidth <= 0 || videoHeight <= 0)
-                return;
-
-            var scaleX = FlxG.width / videoWidth;
-            var scaleY = FlxG.height / videoHeight;
-            var scale = Math.min(scaleX, scaleY);
-
-            video.setGraphicSize(
-                Std.int(videoWidth * scale),
-                Std.int(videoHeight * scale)
-            );
-
-            video.updateHitbox();
-            video.screenCenter();
-        });
-
-        video.bitmap.onEndReached.add(function():Void
-        {
-            if (current == video)
-                stop();
-        });
-
-        video.bitmap.onEncounteredError.add(function(error:String):Void
-        {
-            trace("[ModVideo] Playback error: " + error);
-
-            if (current == video)
-                stop();
-        });
-
-        state.add(video);
-
-        if (!video.load(videoPath))
-        {
-            trace("[ModVideo] Failed to load: " + videoPath);
             stop();
             return false;
         }
 
-        FlxTimer.wait(0.05, function():Void
-        {
-            if (current == video && video.exists)
-                video.play();
-        });
-
         trace("[ModVideo] Playing: " + videoPath);
-
         return true;
         #end
     }
 
+    public static function update():Void
+    {
+        if (current == null)
+            return;
+
+        current.update();
+
+        switch (current.status)
+        {
+            case Completed, Stopped:
+                stop();
+
+            case Error(message):
+                trace("[ModVideo] " + message);
+                stop();
+
+            default:
+        }
+    }
+
     public static function pause():Void
     {
-        if (current != null && current.bitmap != null)
+        if (current != null)
             current.pause();
     }
 
     public static function resume():Void
     {
-        if (current != null && current.bitmap != null)
-            current.resume();
+        if (current != null)
+            current.play();
     }
 
     public static function stop():Void
     {
         var video = current;
+
         current = null;
+        owner = null;
 
         if (video != null)
-        {
-            if (owner != null)
-                owner.remove(video, true);
-
-            video.stop();
             video.destroy();
-        }
-
-        owner = null;
 
         restoreMusic();
     }
 
-    public static function setCamera(cameraName:String):Void
-    {
-        if (current == null || owner == null)
-            return;
-
-        var camera = getCamera(owner, cameraName);
-
-        if (camera != null)
-            current.cameras = [camera];
-    }
-
     public static function setVolume(value:Float):Void
     {
-        if (current == null || current.bitmap == null)
-            return;
-
-        current.bitmap.volume = Math.max(0, Math.min(1, value));
+        if (current != null)
+            current.volume = Math.max(0, Math.min(1, value));
     }
 
     public static function setPosition(milliseconds:Float):Void
     {
-        if (current == null || current.bitmap == null)
-            return;
-
-        current.bitmap.time = Std.int(Math.max(0, milliseconds));
+        if (current != null)
+            current.seek(Math.max(0, milliseconds));
     }
 
     public static function getPosition():Float
-{
-    if (current == null || current.bitmap == null)
-        return 0;
+    {
+        return current == null ? 0 : current.position;
+    }
 
-    var time:Int64 = current.bitmap.time;
-
-    return Int64.getHigh(time) * 4294967296.0
-        + (Int64.getLow(time) >>> 0);
-}
+    public static function getDuration():Float
+    {
+        return current == null ? 0 : current.duration;
+    }
 
     public static function isPlaying():Bool
     {
-        return current != null
-            && current.bitmap != null
-            && current.bitmap.isPlaying;
+        return current != null && current.status == Playing;
     }
 
     static function restoreMusic():Void
@@ -228,31 +175,6 @@ class ModVideo
 
         savedMusic = null;
         resumeMusicOnFinish = false;
-    }
-
-    static function getCamera(game:Dynamic, cameraName:String):FlxCamera
-    {
-        var camera:Dynamic = null;
-
-        switch (cameraName.toLowerCase())
-        {
-            case "hud", "camhud":
-                camera = Reflect.field(game, "camHUD");
-
-            case "other", "camother":
-                camera = Reflect.field(game, "camOther");
-
-            case "game", "camgame":
-                camera = Reflect.field(game, "camGame");
-
-            default:
-                camera = Reflect.field(game, cameraName);
-        }
-
-        if (camera == null)
-            camera = FlxG.camera;
-
-        return cast camera;
     }
 
     #if sys
@@ -306,13 +228,9 @@ class ModVideo
             return null;
         }
 
-        var result = Path.join([
-            modRoot,
-            "videos",
-            normalized
-        ]);
-
-        return FileSystem.fullPath(result);
+        return FileSystem.fullPath(
+            Path.join([modRoot, "videos", normalized])
+        );
     }
     #end
 }
