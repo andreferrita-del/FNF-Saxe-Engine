@@ -1,3 +1,4 @@
+
 package backend;
 
 import flixel.FlxG;
@@ -21,8 +22,8 @@ class ModVideo
     public static var sprite:FlxVideoSprite = null;
     public static var cameraName:String = "game";
 
-    static var owner:FlxState;
-    static var savedMusic:Dynamic;
+    static var owner:FlxState = null;
+    static var savedMusic:Dynamic = null;
     static var resumeMusicOnFinish:Bool = false;
 
     public static function play(
@@ -40,11 +41,16 @@ class ModVideo
         if (game == null || scriptPath == null || file == null)
             return false;
 
+        var gameState:FlxState = cast game;
+
+        if (gameState == null)
+            return false;
+
         var root = findModRoot(scriptPath);
 
         if (root == null)
         {
-            trace("[ModVideo] mod.json not found.");
+            trace("[ModVideo] Mod root not found.");
             return false;
         }
 
@@ -63,7 +69,7 @@ class ModVideo
 
         if (backend == null)
         {
-            trace("[ModVideo] Backend unavailable.");
+            trace("[ModVideo] Video backend unavailable.");
             return false;
         }
 
@@ -76,24 +82,21 @@ class ModVideo
             return false;
         }
 
-        var music = FlxG.sound.music;
-
-        savedMusic = music;
-        resumeMusicOnFinish = music != null && music.playing;
-
-        if (resumeMusicOnFinish)
-            music.pause();
-
         current = video;
-        owner = cast game;
+        owner = gameState;
 
         setCamera(camera);
 
-        sprite = new FlxVideoSprite(0, 0, video);
+        // Create the sprite using only the inherited x/y arguments.
+        // Attach the video separately to avoid constructor ambiguity.
+        sprite = new FlxVideoSprite(0, 0);
+        sprite.attach(video);
+
         sprite.antialiasing = true;
         sprite.scrollFactor.set(0, 0);
 
         applyCamera(sprite);
+
         owner.add(sprite);
 
         if (!video.play())
@@ -103,7 +106,17 @@ class ModVideo
             return false;
         }
 
+        // Pause music only after video playback starts successfully.
+        var music = FlxG.sound.music;
+
+        savedMusic = music;
+        resumeMusicOnFinish = music != null && music.playing;
+
+        if (resumeMusicOnFinish)
+            music.pause();
+
         trace("[ModVideo] Playing: " + path);
+
         return true;
         #end
     }
@@ -166,6 +179,11 @@ class ModVideo
     {
         if (current != null)
             current.volume = Math.max(0, Math.min(1, value));
+    }
+
+    public static function getVolume():Float
+    {
+        return current == null ? 0 : current.volume;
     }
 
     public static function setPosition(milliseconds:Float):Void
@@ -272,7 +290,9 @@ class ModVideo
 
         try
         {
-            directory = Path.directory(FileSystem.fullPath(scriptPath));
+            directory = Path.directory(
+                FileSystem.fullPath(scriptPath)
+            );
         }
         catch (e:Dynamic)
         {
@@ -281,7 +301,9 @@ class ModVideo
 
         while (directory != null && directory.length > 0)
         {
-            if (FileSystem.exists(Path.join([directory, "mod.json"])))
+            if (FileSystem.exists(
+                Path.join([directory, "mod.json"])
+            ))
                 return directory;
 
             var parent = Path.directory(directory);
