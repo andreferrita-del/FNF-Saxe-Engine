@@ -281,6 +281,28 @@ ModScriptManager.loadSongScripts(
 );
         ModScriptManager.createPost();
 
+        var video = new hxvideo.flixel.LimeVideoSprite(0, 0);
+
+video.onComplete = function()
+{
+    trace("Video completed!");
+};
+
+video.onError = function(error:String)
+{
+    trace("Error: " + error);
+};
+
+video.onReady = function()
+{
+    trace("Video uploaded!z");
+};
+
+/*if (video.open("assets/videos/intro.mp4"))
+{
+    add(video);
+}*/
+
         startedCountdown = false;
 generatedMusic = false;
 
