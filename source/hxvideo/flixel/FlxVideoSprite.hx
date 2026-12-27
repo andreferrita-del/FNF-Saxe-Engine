@@ -4,6 +4,8 @@ package hxvideo.flixel;
 import flixel.FlxSprite;
 import flixel.graphics.FlxGraphic;
 import openfl.display.BitmapData;
+import openfl.geom.Rectangle;
+import openfl.utils.ByteArray;
 
 import hxvideo.Video;
 import hxvideo.VideoFrame;
@@ -47,7 +49,7 @@ class FlxVideoSprite extends FlxSprite
         if (video == null)
             return;
 
-        var frame:Null<VideoFrame> = video.readFrame();
+        var frame = video.readFrame();
 
         if (frame != null)
             uploadFrame(frame);
@@ -111,28 +113,27 @@ class FlxVideoSprite extends FlxSprite
             return;
         }
 
-        for (y in 0...frame.height)
-        {
-            var sourceOffset = y * frame.stride;
+        var argb = new ByteArray();
 
-            for (x in 0...frame.width)
-            {
-                var offset = sourceOffset + x * 4;
+        // BitmapData.setPixels expects ARGB byte order.
+        // The Java backend must provide ARGB bytes.
+        argb.writeBytes(
+            frame.pixels,
+            0,
+            frame.width * frame.height * 4
+        );
 
-                var r = frame.pixels.get(offset);
-                var g = frame.pixels.get(offset + 1);
-                var b = frame.pixels.get(offset + 2);
-                var a = frame.pixels.get(offset + 3);
+        argb.position = 0;
 
-                var color:Int =
-                    (a << 24)
-                    | (r << 16)
-                    | (g << 8)
-                    | b;
-
-                bitmap.setPixel32(x, y, color);
-            }
-        }
+        bitmap.setPixels(
+            new Rectangle(
+                0,
+                0,
+                frame.width,
+                frame.height
+            ),
+            argb
+        );
 
         lastSequence = frame.sequence;
         frame.dispose();
