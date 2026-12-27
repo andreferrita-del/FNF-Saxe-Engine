@@ -21,75 +21,109 @@ class Video
 
     public function open(path:String):Bool
     {
-        return !destroyed && path != null && path.length > 0
+        return !destroyed
+            && backend != null
+            && path != null
+            && path.length > 0
             && backend.open(path);
     }
 
     public function play():Bool
     {
-        return !destroyed && backend.play();
+        return !destroyed && backend != null && backend.play();
     }
 
     public function pause():Void
     {
-        if (!destroyed) backend.pause();
+        if (!destroyed && backend != null)
+            backend.pause();
     }
 
     public function stop():Void
     {
-        if (!destroyed) backend.stop();
+        if (!destroyed && backend != null)
+            backend.stop();
     }
 
     public function seek(position:Float):Bool
     {
-        return !destroyed && position >= 0 && backend.seek(position);
+        if (destroyed || backend == null || position < 0)
+            return false;
+
+        return backend.seek(position);
     }
 
     public function update():Void
     {
-        if (!destroyed) backend.update();
+        if (!destroyed && backend != null)
+            backend.update();
+    }
+
+    public function readFrame():Null<VideoFrame>
+    {
+        if (destroyed || backend == null)
+            return null;
+
+        return backend.readFrame();
     }
 
     public function destroy():Void
     {
-        if (destroyed) return;
+        if (destroyed)
+            return;
 
         destroyed = true;
-        backend.dispose();
-        backend = null;
+
+        if (backend != null)
+        {
+            backend.dispose();
+            backend = null;
+        }
     }
 
-    function get_status():VideoStatus
+    private function get_status():VideoStatus
     {
-        return destroyed ? Stopped : backend.getStatus();
+        return destroyed || backend == null
+            ? Stopped
+            : backend.getStatus();
     }
 
-    function get_position():Float
+    private function get_position():Float
     {
-        return destroyed ? 0 : backend.getPosition();
+        return destroyed || backend == null
+            ? 0
+            : backend.getPosition();
     }
 
-    function get_duration():Float
+    private function get_duration():Float
     {
-        return destroyed ? 0 : backend.getDuration();
+        return destroyed || backend == null
+            ? 0
+            : backend.getDuration();
     }
 
-    function get_info():Null<VideoInfo>
+    private function get_info():Null<VideoInfo>
     {
-        return destroyed ? null : backend.getInfo();
+        return destroyed || backend == null
+            ? null
+            : backend.getInfo();
     }
 
-    function get_volume():Float
+    private function get_volume():Float
     {
-        return destroyed ? 0 : backend.getVolume();
+        return destroyed || backend == null
+            ? 0
+            : backend.getVolume();
     }
 
-    function set_volume(value:Float):Float
+    private function set_volume(value:Float):Float
     {
-        if (destroyed) return 0;
+        if (destroyed || backend == null)
+            return 0;
 
         value = Math.max(0, Math.min(1, value));
         backend.setVolume(value);
+
         return value;
     }
 }

@@ -1,4 +1,3 @@
-
 package backend;
 
 import flixel.FlxG;
@@ -8,6 +7,7 @@ import hxvideo.Video;
 import hxvideo.VideoBackend;
 import hxvideo.VideoBackendFactory;
 import hxvideo.VideoStatus;
+import hxvideo.flixel.FlxVideoSprite;
 
 import haxe.io.Path;
 
@@ -18,7 +18,7 @@ import sys.FileSystem;
 class ModVideo
 {
     public static var current:Video = null;
-
+    public static var sprite:FlxVideoSprite = null;
     public static var cameraName:String = "game";
 
     static var owner:FlxState;
@@ -36,42 +36,43 @@ class ModVideo
         trace("[ModVideo] Filesystem unavailable.");
         return false;
         #else
+
         if (game == null || scriptPath == null || file == null)
             return false;
 
-        setCamera(camera);
-
         var root = findModRoot(scriptPath);
+
         if (root == null)
         {
-            trace("[ModVideo] Mod root not found.");
+            trace("[ModVideo] mod.json not found.");
             return false;
         }
 
         var path = resolveVideoPath(root, file);
 
-        if (path == null || !FileSystem.exists(path))
+        if (path == null || !FileSystem.exists(path)
+            || FileSystem.isDirectory(path))
         {
-            trace("[ModVideo] Video file not found: " + file);
+            trace("[ModVideo] Video not found: " + file);
             return false;
         }
 
         stop();
 
-        var nativeBackend:VideoBackend = VideoBackendFactory.create();
+        var backend:VideoBackend = VideoBackendFactory.create();
 
-        if (nativeBackend == null)
+        if (backend == null)
         {
-            trace("[ModVideo] No video backend available.");
+            trace("[ModVideo] Backend unavailable.");
             return false;
         }
 
-        var video = new Video(nativeBackend);
+        var video = new Video(backend);
 
         if (!video.open(path))
         {
-            trace("[ModVideo] Failed to open video: " + path);
             video.destroy();
+            trace("[ModVideo] Failed to open: " + path);
             return false;
         }
 
@@ -86,16 +87,23 @@ class ModVideo
         current = video;
         owner = cast game;
 
+        setCamera(camera);
+
+        sprite = new FlxVideoSprite(0, 0, video);
+        sprite.antialiasing = true;
+        sprite.scrollFactor.set(0, 0);
+
+        applyCamera(sprite);
+        owner.add(sprite);
+
         if (!video.play())
         {
-            trace("[ModVideo] Failed to start playback.");
+            trace("[ModVideo] Playback failed.");
             stop();
             return false;
         }
 
-        trace("[ModVideo] Started: " + path);
-        trace("[ModVideo] Camera: " + cameraName);
-
+        trace("[ModVideo] Playing: " + path);
         return true;
         #end
     }
@@ -113,7 +121,7 @@ class ModVideo
                 stop();
 
             case Error(message):
-                trace("[ModVideo] Playback error: " + message);
+                trace("[ModVideo] " + message);
                 stop();
 
             default:
@@ -134,38 +142,24 @@ class ModVideo
 
     public static function stop():Void
     {
-        var old = current;
+        var oldVideo = current;
+        var oldSprite = sprite;
+        var oldOwner = owner;
 
         current = null;
+        sprite = null;
         owner = null;
 
-        if (old != null)
-            old.destroy();
+        if (oldOwner != null && oldSprite != null)
+            oldOwner.remove(oldSprite, true);
+
+        if (oldSprite != null)
+            oldSprite.destroy();
+
+        if (oldVideo != null)
+            oldVideo.destroy();
 
         restoreMusic();
-    }
-
-    public static function setCamera(name:String):Void
-    {
-        if (name == null || name.length == 0)
-            name = "game";
-
-        switch (name.toLowerCase())
-        {
-            case "hud", "camhud":
-                cameraName = "hud";
-
-            case "other", "camother":
-                cameraName = "other";
-
-            default:
-                cameraName = "game";
-        }
-    }
-
-    public static function getCamera():String
-    {
-        return cameraName;
     }
 
     public static function setVolume(value:Float):Void
@@ -205,6 +199,56 @@ class ModVideo
         return current != null;
     }
 
+    public static function getCamera():String
+    {
+        return cameraName;
+    }
+
+    public static function setCamera(name:String):Void
+    {
+        if (name == null || name.length == 0)
+            name = "game";
+
+        switch (name.toLowerCase())
+        {
+            case "hud", "camhud":
+                cameraName = "hud";
+
+            case "other", "camother":
+                cameraName = "other";
+
+            default:
+                cameraName = "game";
+        }
+
+        if (sprite != null)
+            applyCamera(sprite);
+    }
+
+    static function applyCamera(target:FlxVideoSprite):Void
+    {
+        if (target == null)
+            return;
+
+        var cameras = FlxG.cameras.list;
+
+        switch (cameraName)
+        {
+            case "hud":
+                target.cameras = [
+                    cameras.length > 1 ? cameras[1] : FlxG.camera
+                ];
+
+            case "other":
+                target.cameras = [
+                    cameras.length > 2 ? cameras[2] : FlxG.camera
+                ];
+
+            default:
+                target.cameras = [FlxG.camera];
+        }
+    }
+
     static function restoreMusic():Void
     {
         if (resumeMusicOnFinish && savedMusic != null)
@@ -224,18 +268,21 @@ class ModVideo
         if (scriptPath == null || scriptPath.length == 0)
             return null;
 
-        var directory = Path.directory(
-            FileSystem.fullPath(scriptPath)
-        );
+        var directory:String;
+
+        try
+        {
+            directory = Path.directory(FileSystem.fullPath(scriptPath));
+        }
+        catch (e:Dynamic)
+        {
+            return null;
+        }
 
         while (directory != null && directory.length > 0)
         {
-            if (FileSystem.exists(
-                Path.join([directory, "mod.json"])
-            ))
-            {
+            if (FileSystem.exists(Path.join([directory, "mod.json"])))
                 return directory;
-            }
 
             var parent = Path.directory(directory);
 
@@ -253,6 +300,9 @@ class ModVideo
         file:String
     ):Null<String>
     {
+        if (file == null || file.length == 0)
+            return null;
+
         var clean = file.split("\\").join("/");
 
         while (StringTools.startsWith(clean, "/"))
@@ -266,27 +316,24 @@ class ModVideo
         if (normalized == ".."
             || StringTools.startsWith(normalized, "../")
             || Path.isAbsolute(normalized))
-        {
-            trace("[ModVideo] Invalid video path.");
             return null;
-        }
 
-        var result = FileSystem.fullPath(
-            Path.join([root, "videos", normalized])
-        );
-
-        var videosRoot = FileSystem.fullPath(
+        var videoRoot = FileSystem.fullPath(
             Path.join([root, "videos"])
         );
 
-        if (!StringTools.startsWith(
-            result,
-            videosRoot + Path.addTrailingSlash("")
-        ) && result != videosRoot)
-        {
-            trace("[ModVideo] Path outside mod videos directory.");
+        var result = FileSystem.fullPath(
+            Path.join([videoRoot, normalized])
+        );
+
+        var prefix = videoRoot;
+
+        if (!StringTools.endsWith(prefix, "/"))
+            prefix += "/";
+
+        if (result != videoRoot
+            && !StringTools.startsWith(result, prefix))
             return null;
-        }
 
         return result;
     }

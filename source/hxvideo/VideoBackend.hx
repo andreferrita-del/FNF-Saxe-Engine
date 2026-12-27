@@ -16,6 +16,8 @@ interface VideoBackend
     public function getStatus():VideoStatus;
     public function getInfo():Null<VideoInfo>;
 
+    public function readFrame():Null<VideoFrame>;
+
     public function update():Void;
     public function dispose():Void;
 }
