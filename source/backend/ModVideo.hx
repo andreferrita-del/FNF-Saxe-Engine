@@ -1,3 +1,4 @@
+
 package backend;
 
 import flixel.FlxG;
@@ -18,6 +19,8 @@ class ModVideo
 {
     public static var current:Video = null;
 
+    public static var cameraName:String = "game";
+
     static var owner:FlxState;
     static var savedMusic:Dynamic;
     static var resumeMusicOnFinish:Bool = false;
@@ -26,7 +29,7 @@ class ModVideo
         game:Dynamic,
         scriptPath:String,
         file:String,
-        cameraName:String = "game"
+        camera:String = "game"
     ):Bool
     {
         #if !sys
@@ -36,28 +39,44 @@ class ModVideo
         if (game == null || scriptPath == null || file == null)
             return false;
 
+        setCamera(camera);
+
         var root = findModRoot(scriptPath);
-        if (root == null) return false;
+        if (root == null)
+        {
+            trace("[ModVideo] Mod root not found.");
+            return false;
+        }
 
         var path = resolveVideoPath(root, file);
+
         if (path == null || !FileSystem.exists(path))
+        {
+            trace("[ModVideo] Video file not found: " + file);
             return false;
+        }
 
         stop();
 
         var nativeBackend:VideoBackend = VideoBackendFactory.create();
+
         if (nativeBackend == null)
+        {
+            trace("[ModVideo] No video backend available.");
             return false;
+        }
 
         var video = new Video(nativeBackend);
 
         if (!video.open(path))
         {
+            trace("[ModVideo] Failed to open video: " + path);
             video.destroy();
             return false;
         }
 
         var music = FlxG.sound.music;
+
         savedMusic = music;
         resumeMusicOnFinish = music != null && music.playing;
 
@@ -69,18 +88,22 @@ class ModVideo
 
         if (!video.play())
         {
+            trace("[ModVideo] Failed to start playback.");
             stop();
             return false;
         }
 
         trace("[ModVideo] Started: " + path);
+        trace("[ModVideo] Camera: " + cameraName);
+
         return true;
         #end
     }
 
     public static function update():Void
     {
-        if (current == null) return;
+        if (current == null)
+            return;
 
         current.update();
 
@@ -90,7 +113,7 @@ class ModVideo
                 stop();
 
             case Error(message):
-                trace("[ModVideo] " + message);
+                trace("[ModVideo] Playback error: " + message);
                 stop();
 
             default:
@@ -99,23 +122,50 @@ class ModVideo
 
     public static function pause():Void
     {
-        if (current != null) current.pause();
+        if (current != null)
+            current.pause();
     }
 
     public static function resume():Void
     {
-        if (current != null) current.play();
+        if (current != null)
+            current.play();
     }
 
     public static function stop():Void
     {
         var old = current;
+
         current = null;
         owner = null;
 
-        if (old != null) old.destroy();
+        if (old != null)
+            old.destroy();
 
         restoreMusic();
+    }
+
+    public static function setCamera(name:String):Void
+    {
+        if (name == null || name.length == 0)
+            name = "game";
+
+        switch (name.toLowerCase())
+        {
+            case "hud", "camhud":
+                cameraName = "hud";
+
+            case "other", "camother":
+                cameraName = "other";
+
+            default:
+                cameraName = "game";
+        }
+    }
+
+    public static function getCamera():String
+    {
+        return cameraName;
     }
 
     public static function setVolume(value:Float):Void
@@ -145,6 +195,16 @@ class ModVideo
         return current != null && current.status == Playing;
     }
 
+    public static function isPaused():Bool
+    {
+        return current != null && current.status == Paused;
+    }
+
+    public static function isLoaded():Bool
+    {
+        return current != null;
+    }
+
     static function restoreMusic():Void
     {
         if (resumeMusicOnFinish && savedMusic != null)
@@ -158,20 +218,29 @@ class ModVideo
     }
 
     #if sys
+
     static function findModRoot(scriptPath:String):Null<String>
     {
         if (scriptPath == null || scriptPath.length == 0)
             return null;
 
-        var directory = Path.directory(FileSystem.fullPath(scriptPath));
+        var directory = Path.directory(
+            FileSystem.fullPath(scriptPath)
+        );
 
         while (directory != null && directory.length > 0)
         {
-            if (FileSystem.exists(Path.join([directory, "mod.json"])))
+            if (FileSystem.exists(
+                Path.join([directory, "mod.json"])
+            ))
+            {
                 return directory;
+            }
 
             var parent = Path.directory(directory);
-            if (parent == directory) break;
+
+            if (parent == directory)
+                break;
 
             directory = parent;
         }
@@ -179,7 +248,10 @@ class ModVideo
         return null;
     }
 
-    static function resolveVideoPath(root:String, file:String):Null<String>
+    static function resolveVideoPath(
+        root:String,
+        file:String
+    ):Null<String>
     {
         var clean = file.split("\\").join("/");
 
@@ -194,11 +266,30 @@ class ModVideo
         if (normalized == ".."
             || StringTools.startsWith(normalized, "../")
             || Path.isAbsolute(normalized))
+        {
+            trace("[ModVideo] Invalid video path.");
             return null;
+        }
 
-        return FileSystem.fullPath(
+        var result = FileSystem.fullPath(
             Path.join([root, "videos", normalized])
         );
+
+        var videosRoot = FileSystem.fullPath(
+            Path.join([root, "videos"])
+        );
+
+        if (!StringTools.startsWith(
+            result,
+            videosRoot + Path.addTrailingSlash("")
+        ) && result != videosRoot)
+        {
+            trace("[ModVideo] Path outside mod videos directory.");
+            return null;
+        }
+
+        return result;
     }
+
     #end
 }
