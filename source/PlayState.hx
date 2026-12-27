@@ -29,6 +29,7 @@ import scripting.SXCValue;
 
 import backend.ModManager;
 import backend.ModScriptManager;
+import backend.ModVideo;
 
 using StringTools;
 
@@ -1772,6 +1773,9 @@ function updateCharactersBeat():Void
 
     updateBPM();
 
+    // Decode one video frame before FlxVideoSprite updates.
+    ModVideo.update();
+
     super.update(elapsed);
 
     // ESC can cancel the countdown.
@@ -1860,6 +1864,9 @@ function updateCharactersBeat():Void
 
     override public function destroy():Void
    {
+    // Release active mod video before destroying the game state.
+    ModVideo.stop();
+
     if (stageManager != null)
     {
         stageManager.destroy();

@@ -13,6 +13,13 @@ class VideoBackendFactory
     {
         if (factory == null)
         {
+            #if android
+            AndroidVideoBackend.register();
+            #end
+        }
+
+        if (factory == null)
+        {
             trace("[HxVideo] Native backend is not registered.");
             return null;
         }
@@ -22,6 +29,11 @@ class VideoBackendFactory
 
     public static function isAvailable():Bool
     {
+        #if android
+        if (factory == null)
+            AndroidVideoBackend.register();
+        #end
+
         return factory != null;
     }
 }
