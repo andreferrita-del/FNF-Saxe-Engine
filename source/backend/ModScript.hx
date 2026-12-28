@@ -165,6 +165,7 @@ class ModScript
             callbackPrefix = "__saxelua_" + nextID++;
 
             registerAPI();
+            registerGroupAPI();
             registerTweenAPI();
             registerVideoAPI();
 
@@ -206,6 +207,160 @@ class ModScript
         }
         #end
     }
+
+    // ============================================================
+// STRUM GROUP API
+// ============================================================
+
+function getStrumGroupMember(
+    groupName:String,
+    index:Int
+):Dynamic
+{
+    if (api == null || index < 0)
+        return null;
+
+    // Only expose the receptor groups.
+    switch (groupName)
+    {
+        case "playerStrums",
+             "opponentStrums",
+             "strumLineNotes":
+
+        default:
+            return null;
+    }
+
+    var group = Reflect.getProperty(api, groupName);
+
+    if (group == null)
+        return null;
+
+    var members:Dynamic = Reflect.getProperty(
+        group,
+        "members"
+    );
+
+    if (members == null || !Std.isOfType(members, Array))
+        return null;
+
+    var array:Array<Dynamic> = cast members;
+
+    if (index >= array.length)
+        return null;
+
+    return array[index];
+}
+
+function registerGroupAPI():Void
+{
+    // --------------------------------------------------------
+    // getPropertyFromGroup
+    // --------------------------------------------------------
+
+    registerLuaFunction(
+        "getPropertyFromGroup",
+        function(args:Array<Dynamic>):Dynamic
+        {
+            if (args == null || args.length < 3)
+                return "@NIL";
+
+            var groupName = Std.string(args[0]);
+            var index = Std.parseInt(Std.string(args[1]));
+            var property = Std.string(args[2]);
+
+            if (index == null || property.length == 0)
+                return "@NIL";
+
+            var member = getStrumGroupMember(
+                groupName,
+                index
+            );
+
+            if (member == null)
+                return "@NIL";
+
+            var value = Reflect.getProperty(
+                member,
+                property
+            );
+
+            if (value == null)
+                return "@NIL";
+
+            if (Reflect.isFunction(value))
+                return "@NIL";
+
+            switch (Type.typeof(value))
+            {
+                case TBool, TInt, TFloat:
+                    return value;
+
+                case TEnum(_):
+                    return Std.string(value);
+
+                default:
+                    if (Std.isOfType(value, String))
+                        return value;
+
+                    return "@NIL";
+            }
+        }
+    );
+
+    // --------------------------------------------------------
+    // setPropertyFromGroup
+    // --------------------------------------------------------
+
+    registerLuaFunction(
+        "setPropertyFromGroup",
+        function(args:Array<Dynamic>):Dynamic
+        {
+            if (args == null || args.length < 4)
+                return false;
+
+            var groupName = Std.string(args[0]);
+            var index = Std.parseInt(Std.string(args[1]));
+            var property = Std.string(args[2]);
+            var value = args[3];
+
+            if (
+                index == null ||
+                property.length == 0 ||
+                value == null
+            )
+                return false;
+
+            var member = getStrumGroupMember(
+                groupName,
+                index
+            );
+
+            if (member == null)
+                return false;
+
+            if (!Reflect.hasField(member, property))
+            {
+                // Haxe properties can also be exposed through accessors.
+                var current = Reflect.getProperty(
+                    member,
+                    property
+                );
+
+                if (current == null)
+                    return false;
+            }
+
+            Reflect.setProperty(
+                member,
+                property,
+                value
+            );
+
+            return true;
+        }
+    );
+}
 
     // ============================================================
     // API PROXY
@@ -1107,6 +1262,9 @@ class ModScript
                     "_get",
                     "_set",
                     "_call",
+
+                    "_getPropertyFromGroup",
+                    "_setPropertyFromGroup",
 
                     "_doTweenX",
                     "_doTweenY",
