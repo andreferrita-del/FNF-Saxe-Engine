@@ -4,11 +4,7 @@ package backend;
 import flixel.FlxG;
 import flixel.FlxState;
 
-import hxvideo.Video;
-import hxvideo.VideoBackend;
-import hxvideo.VideoBackendFactory;
-import hxvideo.VideoStatus;
-import hxvideo.flixel.FlxVideoSprite;
+import hxvideo.flixel.LimeVideoSprite;
 
 import haxe.io.Path;
 
@@ -16,10 +12,11 @@ import haxe.io.Path;
 import sys.FileSystem;
 #end
 
+using StringTools;
+
 class ModVideo
 {
-    public static var current:Video = null;
-    public static var sprite:FlxVideoSprite = null;
+    public static var sprite:LimeVideoSprite = null;
     public static var cameraName:String = "game";
 
     static var owner:FlxState = null;
@@ -56,8 +53,9 @@ class ModVideo
 
         var path = resolveVideoPath(root, file);
 
-        if (path == null || !FileSystem.exists(path)
-            || FileSystem.isDirectory(path))
+        if (path == null ||
+            !FileSystem.exists(path) ||
+            FileSystem.isDirectory(path))
         {
             trace("[ModVideo] Video not found: " + file);
             return false;
@@ -65,48 +63,45 @@ class ModVideo
 
         stop();
 
-        var backend:VideoBackend = VideoBackendFactory.create();
+        var videoSprite = new LimeVideoSprite(0, 0);
 
-        if (backend == null)
+        videoSprite.antialiasing = true;
+        videoSprite.scrollFactor.set(0, 0);
+
+        videoSprite.onError = function(message:String):Void
         {
-            trace("[ModVideo] Video backend unavailable.");
-            return false;
-        }
+            trace("[ModVideo] Video error: " + message);
 
-        var video = new Video(backend);
+            if (sprite == videoSprite)
+                stop();
+        };
 
-        if (!video.open(path))
+        videoSprite.onComplete = function():Void
         {
-            video.destroy();
+            if (sprite == videoSprite)
+                stop();
+        };
+
+        videoSprite.onReady = function():Void
+        {
+            trace("[ModVideo] Video ready: " + path);
+        };
+
+        if (!videoSprite.open(path, false))
+        {
+            videoSprite.destroy();
             trace("[ModVideo] Failed to open: " + path);
             return false;
         }
 
-        current = video;
+        sprite = videoSprite;
         owner = gameState;
 
         setCamera(camera);
+        applyCamera(videoSprite);
 
-        // Create the sprite using only the inherited x/y arguments.
-        // Attach the video separately to avoid constructor ambiguity.
-        sprite = new FlxVideoSprite(0, 0);
-        sprite.attach(video);
+        owner.add(videoSprite);
 
-        sprite.antialiasing = true;
-        sprite.scrollFactor.set(0, 0);
-
-        applyCamera(sprite);
-
-        owner.add(sprite);
-
-        if (!video.play())
-        {
-            trace("[ModVideo] Playback failed.");
-            stop();
-            return false;
-        }
-
-        // Pause music only after video playback starts successfully.
         var music = FlxG.sound.music;
 
         savedMusic = music;
@@ -114,6 +109,8 @@ class ModVideo
 
         if (resumeMusicOnFinish)
             music.pause();
+
+        videoSprite.play();
 
         trace("[ModVideo] Playing: " + path);
 
@@ -123,43 +120,33 @@ class ModVideo
 
     public static function update():Void
     {
-        if (current == null)
+        if (sprite == null)
             return;
 
-        current.update();
-
-        switch (current.status)
+        if (sprite.isLoaded && !sprite.playing)
         {
-            case Completed, Stopped:
-                stop();
-
-            case Error(message):
-                trace("[ModVideo] " + message);
-                stop();
-
-            default:
+            // O vídeo pode estar pausado intencionalmente.
+            return;
         }
     }
 
     public static function pause():Void
     {
-        if (current != null)
-            current.pause();
+        if (sprite != null)
+            sprite.pause();
     }
 
     public static function resume():Void
     {
-        if (current != null)
-            current.play();
+        if (sprite != null)
+            sprite.play();
     }
 
     public static function stop():Void
     {
-        var oldVideo = current;
         var oldSprite = sprite;
         var oldOwner = owner;
 
-        current = null;
         sprite = null;
         owner = null;
 
@@ -167,54 +154,54 @@ class ModVideo
             oldOwner.remove(oldSprite, true);
 
         if (oldSprite != null)
+        {
+            oldSprite.close();
             oldSprite.destroy();
-
-        if (oldVideo != null)
-            oldVideo.destroy();
+        }
 
         restoreMusic();
     }
 
     public static function setVolume(value:Float):Void
     {
-        if (current != null)
-            current.volume = Math.max(0, Math.min(1, value));
+        if (sprite != null)
+            sprite.volume = Math.max(0, Math.min(1, value));
     }
 
     public static function getVolume():Float
     {
-        return current == null ? 0 : current.volume;
+        return sprite == null ? 0 : sprite.volume;
     }
 
     public static function setPosition(milliseconds:Float):Void
     {
-        if (current != null)
-            current.seek(Math.max(0, milliseconds));
+        if (sprite != null)
+            sprite.seek(Math.max(0, milliseconds) / 1000);
     }
 
     public static function getPosition():Float
     {
-        return current == null ? 0 : current.position;
+        return sprite == null ? 0 : sprite.position * 1000;
     }
 
     public static function getDuration():Float
     {
-        return current == null ? 0 : current.duration;
+        return sprite == null ? 0 : sprite.duration * 1000;
     }
 
     public static function isPlaying():Bool
     {
-        return current != null && current.status == Playing;
+        return sprite != null && sprite.playing;
     }
 
     public static function isPaused():Bool
     {
-        return current != null && current.status == Paused;
+        return sprite != null && sprite.isLoaded && !sprite.playing;
     }
 
     public static function isLoaded():Bool
     {
-        return current != null;
+        return sprite != null && sprite.isLoaded;
     }
 
     public static function getCamera():String
@@ -243,7 +230,7 @@ class ModVideo
             applyCamera(sprite);
     }
 
-    static function applyCamera(target:FlxVideoSprite):Void
+    static function applyCamera(target:LimeVideoSprite):Void
     {
         if (target == null)
             return;
@@ -335,9 +322,9 @@ class ModVideo
 
         var normalized = Path.normalize(clean);
 
-        if (normalized == ".."
-            || StringTools.startsWith(normalized, "../")
-            || Path.isAbsolute(normalized))
+        if (normalized == ".." ||
+            StringTools.startsWith(normalized, "../") ||
+            Path.isAbsolute(normalized))
             return null;
 
         var videoRoot = FileSystem.fullPath(
@@ -353,8 +340,8 @@ class ModVideo
         if (!StringTools.endsWith(prefix, "/"))
             prefix += "/";
 
-        if (result != videoRoot
-            && !StringTools.startsWith(result, prefix))
+        if (result != videoRoot &&
+            !StringTools.startsWith(result, prefix))
             return null;
 
         return result;
