@@ -17,7 +17,7 @@ class LimeVideoSprite extends FlxSprite
     private var video:Null<VideoSource>;
     private var videoFrame:VideoFrame;
     private var bitmap:Null<BitmapData>;
-    private var pixels:ByteArray;
+    private var videoPixels:ByteArray;
 
     private var disposed:Bool = false;
     private var loaded:Bool = false;
@@ -38,8 +38,8 @@ class LimeVideoSprite extends FlxSprite
 
         videoFrame = new VideoFrame();
 
-        pixels = new ByteArray();
-        pixels.endian = Endian.BIG_ENDIAN;
+        videoPixels = new ByteArray();
+        videoPixels.endian = Endian.BIG_ENDIAN;
 
         antialiasing = true;
         visible = false;
@@ -158,6 +158,9 @@ class LimeVideoSprite extends FlxSprite
             bitmap.width != width ||
             bitmap.height != height)
         {
+            if (bitmap != null)
+                bitmap.dispose();
+
             var newBitmap = new BitmapData(
                 width,
                 height,
@@ -178,15 +181,15 @@ class LimeVideoSprite extends FlxSprite
             updateHitbox();
         }
 
-        pixels.length = 0;
-        pixels.position = 0;
+        videoPixels.length = 0;
+        videoPixels.position = 0;
 
         for (i in 0...requiredBytes)
         {
-            pixels.writeByte(videoFrame.data[i]);
+            videoPixels.writeByte(videoFrame.data[i]);
         }
 
-        pixels.position = 0;
+        videoPixels.position = 0;
 
         bitmap.lock();
 
@@ -194,7 +197,7 @@ class LimeVideoSprite extends FlxSprite
         {
             bitmap.setPixels(
                 new Rectangle(0, 0, width, height),
-                pixels
+                videoPixels
             );
         }
         catch (error:Dynamic)
@@ -247,10 +250,10 @@ class LimeVideoSprite extends FlxSprite
 
         videoFrame = new VideoFrame();
 
-        if (pixels != null)
+        if (videoPixels != null)
         {
-            pixels.length = 0;
-            pixels.position = 0;
+            videoPixels.length = 0;
+            videoPixels.position = 0;
         }
     }
 
@@ -319,8 +322,6 @@ class LimeVideoSprite extends FlxSprite
         if (disposed)
             return;
 
-        disposed = true;
-
         close();
 
         if (bitmap != null)
@@ -329,8 +330,9 @@ class LimeVideoSprite extends FlxSprite
             bitmap = null;
         }
 
-        pixels = null;
+        videoPixels = null;
         videoFrame = null;
+        disposed = true;
 
         super.destroy();
     }
