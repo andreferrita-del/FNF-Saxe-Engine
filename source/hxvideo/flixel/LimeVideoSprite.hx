@@ -55,7 +55,7 @@ class LimeVideoSprite extends FlxSprite
 
         if (!VideoSource.isSupported)
         {
-            reportError("Lime VideoSource não é suportado nesta plataforma.");
+            reportError("Lime Video not has suport to your platform.");
             return false;
         }
 
@@ -68,14 +68,14 @@ class LimeVideoSprite extends FlxSprite
             if (!video.open(path, VideoFrameFormat.ARGB))
             {
                 close();
-                reportError("Não foi possível abrir: " + path);
+                reportError("It was not possible to open: " + path);
                 return false;
             }
 
             if (video.source == null)
             {
                 close();
-                reportError("O Lime não conseguiu carregar o vídeo.");
+                reportError("Lima is unable to start the video.");
                 return false;
             }
 
@@ -150,7 +150,7 @@ class LimeVideoSprite extends FlxSprite
 
         if (videoFrame.length < requiredBytes)
         {
-            reportError("Frame incompleto recebido do Lime.");
+            reportError("incomplete frame received from lime.");
             return;
         }
 
@@ -203,7 +203,7 @@ class LimeVideoSprite extends FlxSprite
         catch (error:Dynamic)
         {
             bitmap.unlock();
-            reportError("Erro ao atualizar BitmapData: " + Std.string(error));
+            reportError("Error updating bitmap data: " + Std.string(error));
             return;
         }
 
