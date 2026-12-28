@@ -57,6 +57,9 @@ jobs:
             "build-tools;30.0.3" \
             "ndk;21.4.7075529" \
             "cmake;3.18.1"
+          
+      - name: Run lime clean
+        run: haxelib run lime clean
 
       - name: Install Libraries
         run: |
