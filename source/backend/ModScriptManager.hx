@@ -9,7 +9,12 @@ using StringTools;
 
 class ModScriptManager
 {
+    // Lua scripts
     public static var scripts:Array<ModScript> = [];
+
+    // HScript scripts
+    public static var hscriptScripts:Array<ModHScript> = [];
+
     public static var currentSong:String = "";
     public static var isLoaded:Bool = false;
 
@@ -32,7 +37,7 @@ class ModScriptManager
 
         if (!ModManager.initialized)
         {
-            trace("[SaxeLua] Mod manager is not initialized.");
+            trace("[SaxeMods] Mod manager is not initialized.");
             return;
         }
 
@@ -53,26 +58,55 @@ class ModScriptManager
 
             for (file in files)
             {
-                var script = new ModScript();
+                var extension = file.toLowerCase();
 
-                if (script.load(file, api))
+                // ------------------------------------------------
+                // LUA
+                // ------------------------------------------------
+
+                if (extension.endsWith(".lua"))
                 {
-                    scripts.push(script);
+                    var script = new ModScript();
 
-                    trace("[SaxeLua] Loaded script: " + file);
-
-                    if (script.customEventName != "")
+                    if (script.load(file, api))
                     {
-                        trace(
-                            "[SaxeEvents] Registered event: " +
-                            script.customEventName +
-                            " from " + file
-                        );
+                        scripts.push(script);
+
+                        trace("[SaxeLua] Loaded script: " + file);
+
+                        if (script.customEventName != "")
+                        {
+                            trace(
+                                "[SaxeEvents] Registered event: " +
+                                script.customEventName +
+                                " from " + file
+                            );
+                        }
+                    }
+                    else
+                    {
+                        script.destroy();
                     }
                 }
-                else
+
+                // ------------------------------------------------
+                // HSCRIPT
+                // ------------------------------------------------
+
+                else if (extension.endsWith(".hx"))
                 {
-                    script.destroy();
+                    var script = new ModHScript();
+
+                    if (script.load(file, api))
+                    {
+                        hscriptScripts.push(script);
+
+                        trace("[SaxeHScript] Loaded script: " + file);
+                    }
+                    else
+                    {
+                        script.destroy();
+                    }
                 }
             }
         }
@@ -81,8 +115,12 @@ class ModScriptManager
         isLoaded = true;
 
         trace(
-            "[SaxeLua] Loaded " + scripts.length +
-            " scripts for " + song
+            "[SaxeMods] Loaded " +
+            getLoadedCount() +
+            " scripts for " +
+            song +
+            " (Lua: " + scripts.length +
+            ", HScript: " + hscriptScripts.length + ")"
         );
 
         call("onCreate");
@@ -110,6 +148,7 @@ class ModScriptManager
                 "Cannot read script directory " +
                 directory + ": " + Std.string(e)
             );
+
             return;
         }
 
@@ -127,8 +166,15 @@ class ModScriptManager
                     continue;
                 }
 
-                if (entry.toLowerCase().endsWith(".lua"))
+                var lower = entry.toLowerCase();
+
+                if (
+                    lower.endsWith(".lua") ||
+                    lower.endsWith(".hx")
+                )
+                {
                     result.push(fullPath);
+                }
             }
             catch (e:Dynamic)
             {
@@ -153,7 +199,17 @@ class ModScriptManager
         if (!isLoaded)
             return;
 
+        // Lua callbacks
         for (script in scripts.copy())
+        {
+            if (script == null || !script.loaded)
+                continue;
+
+            script.call(name, args);
+        }
+
+        // HScript callbacks
+        for (script in hscriptScripts.copy())
         {
             if (script == null || !script.loaded)
                 continue;
@@ -331,12 +387,13 @@ class ModScriptManager
      * Executes a chart event.
      *
      * onEvent:
-     *   Called by every loaded script.
+     *   Called by every loaded Lua and HScript.
      *
      * onCustomEvent:
-     *   Called only by the script that registered
-     *   the matching custom EventName.
+     *   Currently supported by Lua scripts that register
+     *   a matching custom EventName.
      */
+
     public static function event(
         eventName:String,
         value1:String,
@@ -347,6 +404,7 @@ class ModScriptManager
         if (!isLoaded)
             return;
 
+        // Lua events and custom events
         for (script in scripts.copy())
         {
             if (script == null || !script.loaded)
@@ -372,6 +430,20 @@ class ModScriptManager
                 );
             }
         }
+
+        // HScript events
+        for (script in hscriptScripts.copy())
+        {
+            if (script == null || !script.loaded)
+                continue;
+
+            script.call("onEvent", [
+                eventName,
+                value1,
+                value2,
+                strumTime
+            ]);
+        }
     }
 
     // ============================================================
@@ -382,6 +454,7 @@ class ModScriptManager
     {
         var result:Array<String> = [];
 
+        // Custom event registration is currently Lua-only.
         for (script in scripts)
         {
             if (
@@ -407,7 +480,9 @@ class ModScriptManager
                 script.loaded &&
                 script.customEventName == eventName
             )
+            {
                 return true;
+            }
         }
 
         return false;
@@ -487,16 +562,26 @@ class ModScriptManager
         if (isLoaded)
             call("onDestroy");
 
-        // Stop any remaining mod video when unloading song scripts.
+        // Stop any remaining mod video.
         ModVideo.stop();
 
+        // Destroy Lua scripts.
         for (script in scripts.copy())
         {
             if (script != null)
                 script.destroy();
         }
 
+        // Destroy HScript scripts.
+        for (script in hscriptScripts.copy())
+        {
+            if (script != null)
+                script.destroy();
+        }
+
         scripts = [];
+        hscriptScripts = [];
+
         currentSong = "";
         isLoaded = false;
     }
@@ -507,6 +592,16 @@ class ModScriptManager
 
     public static function getLoadedCount():Int
     {
+        return scripts.length + hscriptScripts.length;
+    }
+
+    public static function getLuaCount():Int
+    {
         return scripts.length;
+    }
+
+    public static function getHScriptCount():Int
+    {
+        return hscriptScripts.length;
     }
 }
