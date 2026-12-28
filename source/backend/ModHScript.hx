@@ -8,6 +8,7 @@ import hscript.Expr;
 import flixel.FlxG;
 import flixel.FlxSprite;
 import flixel.graphics.frames.FlxAtlasFrames;
+import flixel.addons.effects.FlxTrail;
 import openfl.display.BitmapData;
 import openfl.media.Sound;
 
@@ -27,16 +28,12 @@ class ModHScript
     public var parser:Parser;
     public var interpreter:Interp;
 
-    // Sons iniciados por este script.
     var modSounds:Array<Dynamic> = [];
+    var modTrails:Array<FlxTrail> = [];
 
     public function new()
     {
     }
-
-    // ============================================================
-    // LOAD
-    // ============================================================
 
     public function load(file:String, gameAPI:Dynamic):Bool
     {
@@ -54,22 +51,18 @@ class ModHScript
             parser = new Parser();
             interpreter = new Interp();
 
-            // Haxe standard classes
             interpreter.variables.set("Math", Math);
             interpreter.variables.set("Std", Std);
             interpreter.variables.set("Type", Type);
             interpreter.variables.set("Reflect", Reflect);
             interpreter.variables.set("StringTools", StringTools);
 
-            // Saxe API
             interpreter.variables.set("Saxe", gameAPI);
             interpreter.variables.set("game", gameAPI);
             interpreter.variables.set("PlayState", gameAPI);
 
-            // Script path
             interpreter.variables.set("scriptPath", file);
 
-            // Mod resource API
             interpreter.variables.set(
                 "getModImage",
                 function(name:String):String
@@ -122,16 +115,47 @@ class ModHScript
                 }
             );
 
-            // Read source
-            var source:String = File.getContent(file);
+            interpreter.variables.set(
+                "createTrail",
+                function(
+                    target:FlxSprite,
+                    ?length:Int,
+                    ?delay:Int,
+                    ?alpha:Float,
+                    ?diff:Float
+                ):FlxTrail
+                {
+                    return createTrail(
+                        target,
+                        length == null ? 4 : length,
+                        delay == null ? 24 : delay,
+                        alpha == null ? 0.3 : alpha,
+                        diff == null ? 0.069 : diff
+                    );
+                }
+            );
 
-            // Resolve imports before parsing
+            interpreter.variables.set(
+                "destroyTrail",
+                function(trail:FlxTrail):Void
+                {
+                    destroyTrail(trail);
+                }
+            );
+
+            interpreter.variables.set(
+                "destroyAllTrails",
+                function():Void
+                {
+                    destroyAllTrails();
+                }
+            );
+
+            var source:String = File.getContent(file);
             source = resolveImports(source);
 
-            // Parse HScript
             var expression:Expr = parser.parseString(source);
 
-            // Execute script
             interpreter.execute(expression);
 
             loaded = true;
@@ -151,10 +175,6 @@ class ModHScript
         #end
     }
 
-    // ============================================================
-    // MOD ROOT
-    // ============================================================
-
     function getModRoot():String
     {
         if (path == null || path == "")
@@ -167,7 +187,6 @@ class ModHScript
         if (index >= 0)
             return normalized.substr(0, index);
 
-        // Support relative paths beginning with data/scripts/.
         marker = "data/scripts/";
         index = normalized.indexOf(marker);
 
@@ -183,10 +202,6 @@ class ModHScript
 
         return "";
     }
-
-    // ============================================================
-    // SAFE MOD PATH
-    // ============================================================
 
     function isSafeRelativePath(name:String):Bool
     {
@@ -208,10 +223,6 @@ class ModHScript
 
         return true;
     }
-
-    // ============================================================
-    // RESOURCE PATH
-    // ============================================================
 
     #if sys
     function findModFile(folder:String, name:String, extensions:Array<String>):String
@@ -262,13 +273,10 @@ class ModHScript
                 trace("[SaxeMods] Cannot inspect resource: " + candidate);
             }
         }
+
         return "";
     }
     #end
-
-    // ============================================================
-    // IMAGES
-    // ============================================================
 
     public function getModImage(name:String):String
     {
@@ -278,10 +286,6 @@ class ModHScript
         return "";
         #end
     }
-
-    // ============================================================
-    // SOUNDS
-    // ============================================================
 
     public function getModSound(name:String):String
     {
@@ -361,10 +365,6 @@ class ModHScript
 
         modSounds = [];
     }
-
-    // ============================================================
-    // SPARROW SPRITESHEETS
-    // ============================================================
 
     public function loadModSparrow(
         sprite:FlxSprite,
@@ -464,9 +464,61 @@ class ModHScript
         return sprite;
     }
 
-    // ============================================================
-    // IMPORT RESOLVER
-    // ============================================================
+    public function createTrail(
+        target:FlxSprite,
+        length:Int = 4,
+        delay:Int = 24,
+        alpha:Float = 0.3,
+        diff:Float = 0.069
+    ):FlxTrail
+    {
+        if (target == null)
+            return null;
+
+        var trail = new FlxTrail(
+            target,
+            null,
+            length,
+            delay,
+            alpha,
+            diff
+        );
+
+        if (api != null)
+            api.add(trail);
+
+        modTrails.push(trail);
+
+        return trail;
+    }
+
+    public function destroyTrail(trail:FlxTrail):Void
+    {
+        if (trail == null)
+            return;
+
+        if (api != null)
+            api.remove(trail);
+
+        trail.destroy();
+        modTrails.remove(trail);
+    }
+
+    public function destroyAllTrails():Void
+    {
+        for (trail in modTrails)
+        {
+            if (trail == null)
+                continue;
+
+            if (api != null)
+                api.remove(trail);
+
+            trail.destroy();
+        }
+
+        modTrails = [];
+    }
 
     function resolveImports(source:String):String
     {
@@ -537,10 +589,6 @@ class ModHScript
         throw "Could not resolve import: " + declaration;
     }
 
-    // ============================================================
-    // CALLBACK
-    // ============================================================
-
     public function call(
         name:String,
         args:Array<Dynamic> = null
@@ -573,13 +621,10 @@ class ModHScript
         return null;
     }
 
-    // ============================================================
-    // DESTROY
-    // ============================================================
-
     public function destroy():Void
     {
         stopModSounds();
+        destroyAllTrails();
 
         loaded = false;
 
@@ -589,10 +634,6 @@ class ModHScript
         api = null;
         path = "";
     }
-
-    // ============================================================
-    // ERROR
-    // ============================================================
 
     function report(message:String):Void
     {
