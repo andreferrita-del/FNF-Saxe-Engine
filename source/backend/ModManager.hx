@@ -405,10 +405,30 @@ class ModManager
     }
 
     public static function addError(message:String):Void
+{
+    errors.push(message);
+
+    trace("SAXE MOD ERROR: " + message);
+
+    #if lime
+    try
     {
-        errors.push(message);
-        trace("SAXE MOD ERROR: " + message);
+        var app = lime.app.Application.current;
+
+        if (app != null && app.window != null)
+        {
+            app.window.alert(
+                message,
+                "Saxe Engine - Mod Error"
+            );
+        }
     }
+    catch (e:Dynamic)
+    {
+        trace("Cannot show error alert: " + Std.string(e));
+    }
+    #end
+}
 
     // =====================================================
     // GETTERS
