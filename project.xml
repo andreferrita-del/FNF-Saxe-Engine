@@ -4,7 +4,7 @@
          file="SaxeEngine"
          package="com.saxengine.game"
          path="export"
-         version="0.1.7"
+         version="0.1.8"
          company="Saxe Engine" />
 
     <meta title="Saxe Engine"
@@ -59,7 +59,10 @@
     <!-- Defines -->
     <define name="FLX_NO_DEBUG" />
 
-<!-- Android storage permissions -->
+    <!-- Android architecture: ARM64 only -->
+    <set name="ANDROID_ARCHS" value="arm64-v8a" />
+
+    <!-- Android storage permissions -->
     <android permission="android.permission.READ_EXTERNAL_STORAGE" />
     <android permission="android.permission.WRITE_EXTERNAL_STORAGE" />
     <android permission="android.permission.MANAGE_EXTERNAL_STORAGE" />
