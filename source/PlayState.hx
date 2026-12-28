@@ -1783,79 +1783,85 @@ function updateCharactersBeat():Void
 }
     override public function update(elapsed:Float):Void
 {
-    if (
-        FlxG.sound.music != null
-        && generatedMusic
-        && !endingSong
-    )
-    {
-        Conductor.lastSongPos = Conductor.songPosition;
-        Conductor.songPosition = FlxG.sound.music.time;
-    }
-
-    updateBPM();
-
-    // Decode one video frame before FlxVideoSprite updates.
-    ModVideo.update();
-
-    super.update(elapsed);
-
-    // ESC can cancel the countdown.
-    if (FlxG.keys.justPressed.ESCAPE)
-    {
-        if (FlxG.sound.music != null)
-            FlxG.sound.music.stop();
-
-        if (countdownTimer != null)
-        {
-            countdownTimer.cancel();
-            countdownTimer = null;
-        }
-
-        FlxG.switchState(() -> new MainMenuState());
-        return;
-    }
-
-    // Wait until the countdown finishes.
-    if (countdownActive)
-    {
-        updateCameraFollow(elapsed);
-        return;
-    }
     
-    if (endingSong)
-        return;
+if (
+    FlxG.sound.music != null
+    && generatedMusic
+    && !endingSong
+)
+{
+    Conductor.lastSongPos = Conductor.songPosition;
+    Conductor.songPosition = FlxG.sound.music.time;
+}
 
-    if (sxc != null)
-        sxc.call("onUpdate", [SXCValue.VNumber(elapsed)]);
-    
-    updateCameraBeat(elapsed);
+updateBPM();
+
+// Decode one video frame before FlxVideoSprite updates.
+ModVideo.update();
+
+super.update(elapsed);
+
+// ESC can cancel the countdown.
+if (FlxG.keys.justPressed.ESCAPE)
+{
+    if (FlxG.sound.music != null)
+        FlxG.sound.music.stop();
+
+    if (countdownTimer != null)
+    {
+        countdownTimer.cancel();
+        countdownTimer = null;
+    }
+
+    FlxG.switchState(() -> new MainMenuState());
+    return;
+}
+
+// Wait until the countdown finishes.
+if (countdownActive)
+{
     updateCameraFollow(elapsed);
+    return;
+}
 
-    updateCharactersBeat();
-    updateSXCStep();
-    updateBoyfriendDance(elapsed);
+if (endingSong)
+    return;
 
-    spawnNotes();
-    updateNotePositions();
-    updateInputs();
+if (sxc != null)
+    sxc.call("onUpdate", [SXCValue.VNumber(elapsed)]);
 
-    #if mobile
-    updateMobileArrows();
-    #end
+updateCameraBeat(elapsed);
+updateCameraFollow(elapsed);
 
-    updateOpponentNotes();
-    updateMisses();
-    updateHUD();
-    updateBotplayNotes();
-    checkGameOver();
-    checkSongEnd();
+updateCharactersBeat();
+updateSXCStep();
+updateBoyfriendDance(elapsed);
 
-    if (eventLoader != null && startedCountdown && !endingSong)
+// Spawn notes first.
+spawnNotes();
+
+// Move strums through mod scripts.
+ModScriptManager.update(elapsed);
+ModScriptManager.updatePost(elapsed);
+
+// Now notes follow the updated strum positions.
+updateNotePositions();
+updateInputs();
+
+#if mobile
+updateMobileArrows();
+#end
+
+updateOpponentNotes();
+updateMisses();
+updateHUD();
+updateBotplayNotes();
+checkGameOver();
+checkSongEnd();
+
+if (eventLoader != null && startedCountdown && !endingSong)
     eventLoader.update(Conductor.songPosition);
 
-    ModScriptManager.update(elapsed);
-    ModScriptManager.updatePost(elapsed);
 }
 
     function updateSXCStep():Void
