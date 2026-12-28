@@ -58,6 +58,7 @@
 
     <!-- Defines -->
     <define name="FLX_NO_DEBUG" />
+    <define name="DISABLED_SCRIPTABLE" />
 
     <!-- Android architecture: ARM64 only -->
     <set name="ANDROID_ARCHS" value="arm64-v8a" />
