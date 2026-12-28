@@ -46,12 +46,20 @@ class ModHScript
             interpreter = new Interp();
 
             // Saxe API
-            interpreter.variables.set("Saxe", gameAPI);
-            interpreter.variables.set("game", gameAPI);
-            interpreter.variables.set("PlayState", gameAPI);
+            // Haxe standard classes
+interpreter.variables.set("Math", Math);
+interpreter.variables.set("Std", Std);
+interpreter.variables.set("Type", Type);
+interpreter.variables.set("Reflect", Reflect);
+interpreter.variables.set("StringTools", StringTools);
 
-            // Script path
-            interpreter.variables.set("scriptPath", file);
+// Saxe API
+interpreter.variables.set("Saxe", gameAPI);
+interpreter.variables.set("game", gameAPI);
+interpreter.variables.set("PlayState", gameAPI);
+
+// Script path
+interpreter.variables.set("scriptPath", file);
 
             // Read source
             var source:String = File.getContent(file);
