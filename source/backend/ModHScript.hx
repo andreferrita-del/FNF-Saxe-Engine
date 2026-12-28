@@ -57,6 +57,7 @@ interpreter.variables.set("StringTools", StringTools);
 interpreter.variables.set("Saxe", gameAPI);
 interpreter.variables.set("game", gameAPI);
 interpreter.variables.set("PlayState", gameAPI);
+    interpreter.variables.set("getModImage", getModImage);
 
 // Script path
 interpreter.variables.set("scriptPath", file);
@@ -116,6 +117,24 @@ interpreter.variables.set("scriptPath", file);
 
         return output.join("\n");
     }
+    
+    public function getModImage(name:String):String
+{
+    #if sys
+    if (path == null || path == "")
+        return "";
+
+    var modPath = path;
+
+    var imagesPath = modPath.split("/data/scripts/")[0]
+        + "/images/" + name;
+
+    if (sys.FileSystem.exists(imagesPath))
+        return imagesPath;
+    #end
+
+    return "";
+}
 
     function resolveImport(line:String):Void
     {
