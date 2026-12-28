@@ -1,3 +1,4 @@
+
 package hxvideo.flixel;
 
 import flixel.FlxSprite;
@@ -14,7 +15,7 @@ import openfl.utils.Endian;
 class LimeVideoSprite extends FlxSprite
 {
     private var video:Null<VideoSource>;
-    private var frame:VideoFrame;
+    private var videoFrame:VideoFrame;
     private var bitmap:Null<BitmapData>;
     private var pixels:ByteArray;
 
@@ -29,14 +30,13 @@ class LimeVideoSprite extends FlxSprite
     public var duration(get, never):Float;
     public var volume(get, set):Float;
     public var playing(get, never):Bool;
-
     public var isLoaded(get, never):Bool;
 
     public function new(?x:Float = 0, ?y:Float = 0)
     {
         super(x, y);
 
-        frame = new VideoFrame();
+        videoFrame = new VideoFrame();
 
         pixels = new ByteArray();
         pixels.endian = Endian.BIG_ENDIAN;
@@ -59,7 +59,7 @@ class LimeVideoSprite extends FlxSprite
             return false;
         }
 
-        frame = new VideoFrame();
+        videoFrame = new VideoFrame();
 
         try
         {
@@ -123,7 +123,7 @@ class LimeVideoSprite extends FlxSprite
         if (disposed || video == null)
             return;
 
-        if (!video.readFrame(frame))
+        if (!video.readFrame(videoFrame))
             return;
 
         uploadFrame();
@@ -131,16 +131,16 @@ class LimeVideoSprite extends FlxSprite
 
     private function uploadFrame():Void
     {
-        if (frame == null || frame.data == null)
+        if (videoFrame == null || videoFrame.data == null)
             return;
 
-        var width:Int = frame.width;
-        var height:Int = frame.height;
+        var width:Int = videoFrame.width;
+        var height:Int = videoFrame.height;
 
         if (width <= 0 || height <= 0)
             return;
 
-        if (frame.format != VideoFrameFormat.ARGB)
+        if (videoFrame.format != VideoFrameFormat.ARGB)
         {
             reportError("Formato de frame inesperado: esperado ARGB.");
             return;
@@ -148,7 +148,7 @@ class LimeVideoSprite extends FlxSprite
 
         var requiredBytes:Int = width * height * 4;
 
-        if (frame.length < requiredBytes)
+        if (videoFrame.length < requiredBytes)
         {
             reportError("Frame incompleto recebido do Lime.");
             return;
@@ -181,17 +181,9 @@ class LimeVideoSprite extends FlxSprite
         pixels.length = 0;
         pixels.position = 0;
 
-        // Lime ARGB:
-        // A, R, G, B
-        //
-        // OpenFL setPixels:
-        // 32-bit ARGB em big-endian.
-        //
-        // Portanto, não é necessário trocar os canais.
-
         for (i in 0...requiredBytes)
         {
-            pixels.writeByte(frame.data[i]);
+            pixels.writeByte(videoFrame.data[i]);
         }
 
         pixels.position = 0;
@@ -239,7 +231,6 @@ class LimeVideoSprite extends FlxSprite
             return false;
 
         video.currentTime = Std.int(seconds * 1000);
-
         return true;
     }
 
@@ -254,7 +245,7 @@ class LimeVideoSprite extends FlxSprite
         loaded = false;
         visible = false;
 
-        frame = new VideoFrame();
+        videoFrame = new VideoFrame();
 
         if (pixels != null)
         {
@@ -339,7 +330,7 @@ class LimeVideoSprite extends FlxSprite
         }
 
         pixels = null;
-        frame = null;
+        videoFrame = null;
 
         super.destroy();
     }
