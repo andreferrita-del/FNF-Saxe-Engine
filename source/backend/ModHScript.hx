@@ -1,3 +1,4 @@
+
 package backend;
 
 import hscript.Parser;
@@ -9,13 +10,11 @@ import flixel.FlxSprite;
 import flixel.FlxCamera;
 import flixel.graphics.frames.FlxAtlasFrames;
 import flixel.addons.effects.FlxTrail;
+import flixel.addons.display.FlxShaderTranslator;
+import flixel.system.FlxAssets.FlxShader;
+
 import openfl.display.BitmapData;
 import openfl.media.Sound;
-import openfl.filters.ShaderFilter;
-
-#if (FLX_DRAW_QUADS && !flash)
-import flixel.addons.display.FlxRuntimeShader;
-#end
 
 #if sys
 import sys.FileSystem;
@@ -36,14 +35,16 @@ class ModHScript
     var modSounds:Array<Dynamic> = [];
     var modTrails:Array<FlxTrail> = [];
 
-    #if (FLX_DRAW_QUADS && !flash)
-    var modShaders:Array<FlxRuntimeShader> = [];
+    var modShaders:Array<FlxShader> = [];
     var appliedShaders:Array<Dynamic> = [];
-    #end
 
     public function new()
     {
     }
+
+    // ============================================================
+    // LOAD
+    // ============================================================
 
     public function load(file:String, gameAPI:Dynamic):Bool
     {
@@ -470,13 +471,11 @@ class ModHScript
     }
 
     // ============================================================
-    // SHADERS
+    // SHADER API REGISTRATION
     // ============================================================
 
     function registerShaderAPI():Void
     {
-        #if (FLX_DRAW_QUADS && !flash)
-
         interpreter.variables.set("loadModShader", loadModShader);
         interpreter.variables.set("applyModShader", applyModShader);
         interpreter.variables.set("removeModShader", removeModShader);
@@ -502,358 +501,494 @@ class ModHScript
 
         interpreter.variables.set("setShaderSampler2D", setShaderSampler2D);
         interpreter.variables.set("getShaderSampler2D", getShaderSampler2D);
-
-        #end
     }
 
-    #if (FLX_DRAW_QUADS && !flash)
+    // ============================================================
+    // SHADER LOADING
+    // ============================================================
 
     public function loadModShader(
-    name:String,
-    ?vertexName:String
-):FlxRuntimeShader
-{
-    #if sys
-    try
+        name:String,
+        ?vertexName:String
+    ):FlxShader
     {
-        var fragmentPath = findModFile(
-            "data/shaders",
-            name,
-            [".frag"]
-        );
-
-        trace("[SaxeShaders] Searching: " + name);
-        trace("[SaxeShaders] Path: " + fragmentPath);
-
-        if (fragmentPath == "")
+        #if sys
+        try
         {
-            trace("[SaxeShaders] ERROR: Fragment not found!");
-            return null;
-        }
-
-        var fragmentSource = File.getContent(fragmentPath);
-
-        if (fragmentSource == null || fragmentSource == "")
-        {
-            trace("[SaxeShaders] ERROR: Empty fragment source!");
-            return null;
-        }
-
-        var vertexSource:String = null;
-
-        if (vertexName != null && vertexName != "")
-        {
-            var vertexPath = findModFile(
+            var fragmentPath = findModFile(
                 "data/shaders",
-                vertexName,
-                [".vert"]
+                name,
+                [".frag"]
             );
 
-            if (vertexPath == "")
+            trace("[SaxeShaders] Searching: " + name);
+            trace("[SaxeShaders] Path: " + fragmentPath);
+
+            if (fragmentPath == "")
+                throw "Fragment shader not found: " + name;
+
+            var fragmentSource = File.getContent(fragmentPath);
+
+            if (fragmentSource == null || fragmentSource == "")
+                throw "Fragment shader is empty: " + name;
+
+            var vertexSource:String = null;
+
+            if (vertexName != null && vertexName != "")
             {
-                trace("[SaxeShaders] ERROR: Vertex not found!");
-                return null;
+                var vertexPath = findModFile(
+                    "data/shaders",
+                    vertexName,
+                    [".vert"]
+                );
+
+                if (vertexPath == "")
+                    throw "Vertex shader not found: " + vertexName;
+
+                vertexSource = File.getContent(vertexPath);
+
+                if (vertexSource == null || vertexSource == "")
+                    throw "Vertex shader is empty: " + vertexName;
             }
 
-            vertexSource = File.getContent(vertexPath);
+            var shader:FlxShader = FlxShaderTranslator.fromSource(
+                fragmentSource,
+                vertexSource
+            );
+
+            if (shader == null)
+                throw "FlxShaderTranslator returned null";
+
+            modShaders.push(shader);
+
+            trace("[SaxeShaders] Shader created: " + name);
+
+            return shader;
         }
-
-        var shader = new FlxRuntimeShader(
-            fragmentSource,
-            vertexSource
-        );
-
-        if (shader == null)
+        catch (e:Dynamic)
         {
-            trace("[SaxeShaders] ERROR: Shader creation failed!");
-            return null;
+            report("Shader loading error (" + name + "): " + Std.string(e));
         }
+        #else
+        report("Shader filesystem is unavailable on this target.");
+        #end
 
-        modShaders.push(shader);
-
-        trace("[SaxeShaders] Shader created successfully: " + name);
-
-        return shader;
+        return null;
     }
-    catch (e:Dynamic)
-    {
-        trace("[SaxeShaders] LOAD ERROR: " + Std.string(e));
-    }
-    #else
-    trace("[SaxeShaders] Filesystem unavailable.");
-    #end
 
-    return null;
-}
+    // ============================================================
+    // SHADER APPLICATION
+    // ============================================================
 
     public function applyModShader(
-    target:Dynamic,
-    shader:FlxRuntimeShader
-):Bool
-{
-    if (target == null)
+        target:Dynamic,
+        shader:FlxShader
+    ):Bool
     {
-        trace("[SaxeShaders] ERROR: Target is null!");
-        return false;
-    }
-
-    if (shader == null)
-    {
-        trace("[SaxeShaders] ERROR: Shader is null!");
-        return false;
-    }
-
-    try
-    {
-        if (Std.isOfType(target, FlxSprite))
+        try
         {
-            var sprite:FlxSprite = cast target;
+            if (target == null)
+                throw "Shader target is null";
+
+            if (shader == null)
+                throw "Shader is null";
 
             removeModShader(target);
 
+            var success = FlxShaderTranslator.apply(
+                target,
+                shader
+            );
+
+            if (!success)
+                throw "FlxShaderTranslator failed to apply shader";
+
             appliedShaders.push({
                 target: target,
-                previous: sprite.shader,
-                shader: shader,
-                camera: false
+                shader: shader
             });
 
-            sprite.shader = shader;
+            trace("[SaxeShaders] Shader applied successfully!");
 
-            trace("[SaxeShaders] Applied to sprite!");
             return true;
         }
-
-        if (Std.isOfType(target, FlxCamera))
+        catch (e:Dynamic)
         {
-            var camera:FlxCamera = cast target;
-
-            removeModShader(target);
-
-            var previousFilters = camera.filters == null
-                ? []
-                : camera.filters.copy();
-
-            var filters = previousFilters.copy();
-            filters.push(new ShaderFilter(shader));
-
-            appliedShaders.push({
-                target: target,
-                previous: previousFilters,
-                shader: shader,
-                camera: true
-            });
-
-            camera.filters = filters;
-
-            trace("[SaxeShaders] Applied to camera!");
-            trace("[SaxeShaders] Filter count: " + camera.filters.length);
-
-            return true;
+            report("Shader application error: " + Std.string(e));
         }
 
-        trace("[SaxeShaders] ERROR: Unsupported target!");
-    }
-    catch (e:Dynamic)
-    {
-        trace("[SaxeShaders] APPLY ERROR: " + Std.string(e));
+        return false;
     }
 
-    return false;
-}
+    // ============================================================
+    // SHADER REMOVAL
+    // ============================================================
 
     public function removeModShader(target:Dynamic):Void
     {
         if (target == null)
             return;
 
-        for (entry in appliedShaders.copy())
+        try
         {
-            if (entry == null || entry.target != target)
-                continue;
+            FlxShaderTranslator.remove(target);
 
-            try
+            for (entry in appliedShaders.copy())
             {
-                if (entry.camera)
-                {
-                    var camera:FlxCamera = cast target;
-                    camera.filters = entry.previous;
-                }
-                else
-                {
-                    var sprite:FlxSprite = cast target;
-                    sprite.shader = entry.previous;
-                }
-            }
-            catch (e:Dynamic)
-            {
-                trace("[SaxeShaders] Could not restore shader: " + Std.string(e));
+                if (entry != null && entry.target == target)
+                    appliedShaders.remove(entry);
             }
 
-            appliedShaders.remove(entry);
+            trace("[SaxeShaders] Shader removed.");
+        }
+        catch (e:Dynamic)
+        {
+            report("Shader removal error: " + Std.string(e));
         }
     }
 
     public function removeAllModShaders():Void
     {
-        for (entry in appliedShaders.copy())
+        try
         {
-            if (entry != null)
-                removeModShader(entry.target);
-        }
+            for (entry in appliedShaders.copy())
+            {
+                if (entry == null || entry.target == null)
+                    continue;
 
-        appliedShaders = [];
-        modShaders = [];
+                FlxShaderTranslator.remove(entry.target);
+            }
+
+            appliedShaders = [];
+            modShaders = [];
+
+            trace("[SaxeShaders] All mod shaders removed.");
+        }
+        catch (e:Dynamic)
+        {
+            report("Shader cleanup error: " + Std.string(e));
+        }
     }
 
+    // ============================================================
+    // SHADER UNIFORM HELPERS
+    // ============================================================
+
+    function getUniform(shader:FlxShader, name:String):Dynamic
+    {
+        if (shader == null)
+            throw "Shader is null";
+
+        if (shader.data == null)
+            throw "Shader data is null";
+
+        var uniform = Reflect.field(shader.data, name);
+
+        if (uniform == null)
+            throw "Uniform not found: " + name;
+
+        return uniform;
+    }
+
+    function setUniformValue(
+        shader:FlxShader,
+        name:String,
+        value:Dynamic
+    ):Void
+    {
+        var uniform = getUniform(shader, name);
+
+        Reflect.setField(uniform, "value", value);
+    }
+
+    function getUniformValue(
+        shader:FlxShader,
+        name:String
+    ):Dynamic
+    {
+        var uniform = getUniform(shader, name);
+
+        return Reflect.field(uniform, "value");
+    }
+
+    // ============================================================
+    // FLOAT
+    // ============================================================
+
     public function setShaderFloat(
-        shader:FlxRuntimeShader,
+        shader:FlxShader,
         name:String,
         value:Float
     ):Void
     {
-        if (shader != null)
-            shader.setFloat(name, value);
+        try
+        {
+            FlxShaderTranslator.setFloat(shader, name, value);
+        }
+        catch (e:Dynamic)
+        {
+            report("Shader float error: " + Std.string(e));
+        }
     }
 
     public function getShaderFloat(
-        shader:FlxRuntimeShader,
+        shader:FlxShader,
         name:String
     ):Null<Float>
     {
-        if (shader == null)
-            return null;
+        try
+        {
+            var value:Dynamic = getUniformValue(shader, name);
 
-        return shader.getFloat(name);
+            if (value == null || value.length == 0)
+                return null;
+
+            return cast value[0];
+        }
+        catch (e:Dynamic)
+        {
+            report("Shader float read error: " + Std.string(e));
+        }
+
+        return null;
     }
 
+    // ============================================================
+    // FLOAT ARRAY
+    // ============================================================
+
     public function setShaderFloatArray(
-        shader:FlxRuntimeShader,
+        shader:FlxShader,
         name:String,
         value:Array<Float>
     ):Void
     {
-        if (shader != null)
-            shader.setFloatArray(name, value);
+        try
+        {
+            FlxShaderTranslator.setFloatArray(shader, name, value);
+        }
+        catch (e:Dynamic)
+        {
+            report("Shader float array error: " + Std.string(e));
+        }
     }
 
     public function getShaderFloatArray(
-        shader:FlxRuntimeShader,
+        shader:FlxShader,
         name:String
     ):Array<Float>
     {
-        if (shader == null)
-            return null;
+        try
+        {
+            return cast getUniformValue(shader, name);
+        }
+        catch (e:Dynamic)
+        {
+            report("Shader float array read error: " + Std.string(e));
+        }
 
-        return shader.getFloatArray(name);
+        return null;
     }
 
+    // ============================================================
+    // INT
+    // ============================================================
+
     public function setShaderInt(
-        shader:FlxRuntimeShader,
+        shader:FlxShader,
         name:String,
         value:Int
     ):Void
     {
-        if (shader != null)
-            shader.setInt(name, value);
+        try
+        {
+            FlxShaderTranslator.setInt(shader, name, value);
+        }
+        catch (e:Dynamic)
+        {
+            report("Shader int error: " + Std.string(e));
+        }
     }
 
     public function getShaderInt(
-        shader:FlxRuntimeShader,
+        shader:FlxShader,
         name:String
     ):Null<Int>
     {
-        if (shader == null)
-            return null;
+        try
+        {
+            var value:Dynamic = getUniformValue(shader, name);
 
-        return shader.getInt(name);
+            if (value == null || value.length == 0)
+                return null;
+
+            return cast value[0];
+        }
+        catch (e:Dynamic)
+        {
+            report("Shader int read error: " + Std.string(e));
+        }
+
+        return null;
     }
 
+    // ============================================================
+    // INT ARRAY
+    // ============================================================
+
     public function setShaderIntArray(
-        shader:FlxRuntimeShader,
+        shader:FlxShader,
         name:String,
         value:Array<Int>
     ):Void
     {
-        if (shader != null)
-            shader.setIntArray(name, value);
+        try
+        {
+            FlxShaderTranslator.setIntArray(shader, name, value);
+        }
+        catch (e:Dynamic)
+        {
+            report("Shader int array error: " + Std.string(e));
+        }
     }
 
     public function getShaderIntArray(
-        shader:FlxRuntimeShader,
+        shader:FlxShader,
         name:String
     ):Array<Int>
     {
-        if (shader == null)
-            return null;
+        try
+        {
+            return cast getUniformValue(shader, name);
+        }
+        catch (e:Dynamic)
+        {
+            report("Shader int array read error: " + Std.string(e));
+        }
 
-        return shader.getIntArray(name);
+        return null;
     }
 
+    // ============================================================
+    // BOOL
+    // ============================================================
+
     public function setShaderBool(
-        shader:FlxRuntimeShader,
+        shader:FlxShader,
         name:String,
         value:Bool
     ):Void
     {
-        if (shader != null)
-            shader.setBool(name, value);
+        try
+        {
+            FlxShaderTranslator.setBool(shader, name, value);
+        }
+        catch (e:Dynamic)
+        {
+            report("Shader bool error: " + Std.string(e));
+        }
     }
 
     public function getShaderBool(
-        shader:FlxRuntimeShader,
+        shader:FlxShader,
         name:String
     ):Null<Bool>
     {
-        if (shader == null)
-            return null;
+        try
+        {
+            var value:Dynamic = getUniformValue(shader, name);
 
-        return shader.getBool(name);
+            if (value == null || value.length == 0)
+                return null;
+
+            return cast value[0];
+        }
+        catch (e:Dynamic)
+        {
+            report("Shader bool read error: " + Std.string(e));
+        }
+
+        return null;
     }
 
+    // ============================================================
+    // BOOL ARRAY
+    // ============================================================
+
     public function setShaderBoolArray(
-        shader:FlxRuntimeShader,
+        shader:FlxShader,
         name:String,
         value:Array<Bool>
     ):Void
     {
-        if (shader != null)
-            shader.setBoolArray(name, value);
+        try
+        {
+            FlxShaderTranslator.setBoolArray(shader, name, value);
+        }
+        catch (e:Dynamic)
+        {
+            report("Shader bool array error: " + Std.string(e));
+        }
     }
 
     public function getShaderBoolArray(
-        shader:FlxRuntimeShader,
+        shader:FlxShader,
         name:String
     ):Array<Bool>
     {
-        if (shader == null)
-            return null;
+        try
+        {
+            return cast getUniformValue(shader, name);
+        }
+        catch (e:Dynamic)
+        {
+            report("Shader bool array read error: " + Std.string(e));
+        }
 
-        return shader.getBoolArray(name);
+        return null;
     }
 
+    // ============================================================
+    // SAMPLER 2D
+    // ============================================================
+
     public function setShaderSampler2D(
-        shader:FlxRuntimeShader,
+        shader:FlxShader,
         name:String,
         value:BitmapData
     ):Void
     {
-        if (shader != null)
-            shader.setSampler2D(name, value);
+        try
+        {
+            FlxShaderTranslator.setSampler2D(
+                shader,
+                name,
+                value
+            );
+        }
+        catch (e:Dynamic)
+        {
+            report("Shader sampler error: " + Std.string(e));
+        }
     }
 
     public function getShaderSampler2D(
-        shader:FlxRuntimeShader,
+        shader:FlxShader,
         name:String
     ):BitmapData
     {
-        if (shader == null)
-            return null;
+        try
+        {
+            var uniform = getUniform(shader, name);
+            return cast Reflect.field(uniform, "input");
+        }
+        catch (e:Dynamic)
+        {
+            report("Shader sampler read error: " + Std.string(e));
+        }
 
-        return shader.getSampler2D(name);
+        return null;
     }
-
-    #end
 
     // ============================================================
     // IMPORTS
@@ -970,9 +1105,7 @@ class ModHScript
         stopModSounds();
         destroyAllTrails();
 
-        #if (FLX_DRAW_QUADS && !flash)
         removeAllModShaders();
-        #end
 
         loaded = false;
 
@@ -988,9 +1121,9 @@ class ModHScript
     // ============================================================
 
     function report(message:String):Void
-{
-    ModManager.addError(
-        "[HScript] " + message
-    );
-}
+    {
+        ModManager.addError(
+            "[HScript] " + message
+        );
+    }
 }
