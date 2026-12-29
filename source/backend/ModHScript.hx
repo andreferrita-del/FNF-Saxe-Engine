@@ -1,4 +1,3 @@
-
 package backend;
 
 import hscript.Parser;
@@ -7,10 +6,16 @@ import hscript.Expr;
 
 import flixel.FlxG;
 import flixel.FlxSprite;
+import flixel.FlxCamera;
 import flixel.graphics.frames.FlxAtlasFrames;
 import flixel.addons.effects.FlxTrail;
 import openfl.display.BitmapData;
 import openfl.media.Sound;
+import openfl.filters.ShaderFilter;
+
+#if (FLX_DRAW_QUADS && !flash)
+import flixel.addons.display.FlxRuntimeShader;
+#end
 
 #if sys
 import sys.FileSystem;
@@ -30,6 +35,11 @@ class ModHScript
 
     var modSounds:Array<Dynamic> = [];
     var modTrails:Array<FlxTrail> = [];
+
+    #if (FLX_DRAW_QUADS && !flash)
+    var modShaders:Array<FlxRuntimeShader> = [];
+    var appliedShaders:Array<Dynamic> = [];
+    #end
 
     public function new()
     {
@@ -63,93 +73,20 @@ class ModHScript
 
             interpreter.variables.set("scriptPath", file);
 
-            interpreter.variables.set(
-                "getModImage",
-                function(name:String):String
-                {
-                    return getModImage(name);
-                }
-            );
+            interpreter.variables.set("getModImage", getModImage);
+            interpreter.variables.set("getModSound", getModSound);
 
-            interpreter.variables.set(
-                "getModSound",
-                function(name:String):String
-                {
-                    return getModSound(name);
-                }
-            );
+            interpreter.variables.set("playModSound", playModSound);
+            interpreter.variables.set("stopModSound", stopModSounds);
 
-            interpreter.variables.set(
-                "playModSound",
-                function(name:String, ?volume:Float, ?looped:Bool):Dynamic
-                {
-                    return playModSound(
-                        name,
-                        volume == null ? 1 : volume,
-                        looped == null ? false : looped
-                    );
-                }
-            );
+            interpreter.variables.set("loadModSparrow", loadModSparrow);
+            interpreter.variables.set("createModSprite", createModSprite);
 
-            interpreter.variables.set(
-                "stopModSound",
-                function():Void
-                {
-                    stopModSounds();
-                }
-            );
+            interpreter.variables.set("createTrail", createTrail);
+            interpreter.variables.set("destroyTrail", destroyTrail);
+            interpreter.variables.set("destroyAllTrails", destroyAllTrails);
 
-            interpreter.variables.set(
-                "loadModSparrow",
-                function(sprite:FlxSprite, name:String):Bool
-                {
-                    return loadModSparrow(sprite, name);
-                }
-            );
-
-            interpreter.variables.set(
-                "createModSprite",
-                function(x:Float, y:Float, name:String):FlxSprite
-                {
-                    return createModSprite(x, y, name);
-                }
-            );
-
-            interpreter.variables.set(
-                "createTrail",
-                function(
-                    target:FlxSprite,
-                    ?length:Int,
-                    ?delay:Int,
-                    ?alpha:Float,
-                    ?diff:Float
-                ):FlxTrail
-                {
-                    return createTrail(
-                        target,
-                        length == null ? 4 : length,
-                        delay == null ? 24 : delay,
-                        alpha == null ? 0.3 : alpha,
-                        diff == null ? 0.069 : diff
-                    );
-                }
-            );
-
-            interpreter.variables.set(
-                "destroyTrail",
-                function(trail:FlxTrail):Void
-                {
-                    destroyTrail(trail);
-                }
-            );
-
-            interpreter.variables.set(
-                "destroyAllTrails",
-                function():Void
-                {
-                    destroyAllTrails();
-                }
-            );
+            registerShaderAPI();
 
             var source:String = File.getContent(file);
             source = resolveImports(source);
@@ -174,6 +111,10 @@ class ModHScript
         return false;
         #end
     }
+
+    // ============================================================
+    // MOD ROOT
+    // ============================================================
 
     function getModRoot():String
     {
@@ -203,6 +144,10 @@ class ModHScript
         return "";
     }
 
+    // ============================================================
+    // PATH VALIDATION
+    // ============================================================
+
     function isSafeRelativePath(name:String):Bool
     {
         if (name == null || name == "")
@@ -224,13 +169,27 @@ class ModHScript
         return true;
     }
 
+    // ============================================================
+    // FILE SEARCH
+    // ============================================================
+
     #if sys
-    function findModFile(folder:String, name:String, extensions:Array<String>):String
+    function findModFile(
+        folder:String,
+        name:String,
+        extensions:Array<String>
+    ):String
     {
         var root = getModRoot();
 
-        if (root == "" || !isSafeRelativePath(name))
+        if (
+            root == "" ||
+            !isSafeRelativePath(name) ||
+            !isSafeRelativePath(folder)
+        )
+        {
             return "";
+        }
 
         var relative = name.split("\\").join("/");
         var hasExtension = false;
@@ -278,6 +237,10 @@ class ModHScript
     }
     #end
 
+    // ============================================================
+    // IMAGES
+    // ============================================================
+
     public function getModImage(name:String):String
     {
         #if sys
@@ -286,6 +249,10 @@ class ModHScript
         return "";
         #end
     }
+
+    // ============================================================
+    // SOUNDS
+    // ============================================================
 
     public function getModSound(name:String):String
     {
@@ -316,10 +283,7 @@ class ModHScript
             var sound = Sound.fromFile(soundPath);
 
             if (sound == null)
-            {
-                trace("[SaxeMods] Could not load sound: " + soundPath);
                 return null;
-            }
 
             if (Math.isNaN(volume))
                 volume = 1;
@@ -366,6 +330,10 @@ class ModHScript
         modSounds = [];
     }
 
+    // ============================================================
+    // SPARROW
+    // ============================================================
+
     public function loadModSparrow(
         sprite:FlxSprite,
         name:String
@@ -377,50 +345,30 @@ class ModHScript
             if (sprite == null)
                 return false;
 
-            var imagePath = findModFile(
-                "images",
-                name,
-                [".png"]
-            );
+            var imagePath = findModFile("images", name, [".png"]);
 
             if (imagePath == "")
-            {
-                trace("[SaxeMods] Spritesheet PNG not found: " + name);
                 return false;
-            }
 
             var xmlName = name;
 
             if (xmlName.toLowerCase().endsWith(".png"))
                 xmlName = xmlName.substr(0, xmlName.length - 4);
 
-            var xmlPath = findModFile(
-                "images",
-                xmlName,
-                [".xml"]
-            );
+            var xmlPath = findModFile("images", xmlName, [".xml"]);
 
             if (xmlPath == "")
-            {
-                trace("[SaxeMods] Spritesheet XML not found: " + xmlName);
                 return false;
-            }
 
             var bitmap = BitmapData.fromFile(imagePath);
 
             if (bitmap == null)
-            {
-                trace("[SaxeMods] Could not load spritesheet image: " + imagePath);
                 return false;
-            }
 
             var xmlContent = File.getContent(xmlPath);
 
             if (xmlContent == null || xmlContent == "")
-            {
-                trace("[SaxeMods] Spritesheet XML is empty: " + xmlPath);
                 return false;
-            }
 
             var frames = FlxAtlasFrames.fromSparrow(
                 bitmap,
@@ -428,14 +376,11 @@ class ModHScript
             );
 
             if (frames == null)
-            {
-                trace("[SaxeMods] Could not parse Sparrow spritesheet: " + name);
                 return false;
-            }
 
             sprite.frames = frames;
 
-            trace("[SaxeMods] Loaded Sparrow spritesheet: " + name);
+            trace("[SaxeMods] Loaded Sparrow: " + name);
             return true;
         }
         catch (e:Dynamic)
@@ -463,6 +408,10 @@ class ModHScript
 
         return sprite;
     }
+
+    // ============================================================
+    // TRAILS
+    // ============================================================
 
     public function createTrail(
         target:FlxSprite,
@@ -506,7 +455,7 @@ class ModHScript
 
     public function destroyAllTrails():Void
     {
-        for (trail in modTrails)
+        for (trail in modTrails.copy())
         {
             if (trail == null)
                 continue;
@@ -519,6 +468,369 @@ class ModHScript
 
         modTrails = [];
     }
+
+    // ============================================================
+    // SHADERS
+    // ============================================================
+
+    function registerShaderAPI():Void
+    {
+        #if (FLX_DRAW_QUADS && !flash)
+
+        interpreter.variables.set("loadModShader", loadModShader);
+        interpreter.variables.set("applyModShader", applyModShader);
+        interpreter.variables.set("removeModShader", removeModShader);
+        interpreter.variables.set("removeAllModShaders", removeAllModShaders);
+
+        interpreter.variables.set("setShaderFloat", setShaderFloat);
+        interpreter.variables.set("getShaderFloat", getShaderFloat);
+
+        interpreter.variables.set("setShaderFloatArray", setShaderFloatArray);
+        interpreter.variables.set("getShaderFloatArray", getShaderFloatArray);
+
+        interpreter.variables.set("setShaderInt", setShaderInt);
+        interpreter.variables.set("getShaderInt", getShaderInt);
+
+        interpreter.variables.set("setShaderIntArray", setShaderIntArray);
+        interpreter.variables.set("getShaderIntArray", getShaderIntArray);
+
+        interpreter.variables.set("setShaderBool", setShaderBool);
+        interpreter.variables.set("getShaderBool", getShaderBool);
+
+        interpreter.variables.set("setShaderBoolArray", setShaderBoolArray);
+        interpreter.variables.set("getShaderBoolArray", getShaderBoolArray);
+
+        interpreter.variables.set("setShaderSampler2D", setShaderSampler2D);
+        interpreter.variables.set("getShaderSampler2D", getShaderSampler2D);
+
+        #end
+    }
+
+    #if (FLX_DRAW_QUADS && !flash)
+
+    public function loadModShader(
+        name:String,
+        ?vertexName:String
+    ):FlxRuntimeShader
+    {
+        #if sys
+        try
+        {
+            var fragmentPath = findModFile(
+                "data/shaders",
+                name,
+                [".frag"]
+            );
+
+            if (fragmentPath == "")
+            {
+                trace("[SaxeShaders] Fragment shader not found: " + name);
+                return null;
+            }
+
+            var fragmentSource = File.getContent(fragmentPath);
+
+            if (fragmentSource == null || fragmentSource == "")
+                return null;
+
+            var vertexSource:String = null;
+
+            if (vertexName != null && vertexName != "")
+            {
+                var vertexPath = findModFile(
+                    "data/shaders",
+                    vertexName,
+                    [".vert"]
+                );
+
+                if (vertexPath == "")
+                {
+                    trace("[SaxeShaders] Vertex shader not found: " + vertexName);
+                    return null;
+                }
+
+                vertexSource = File.getContent(vertexPath);
+            }
+
+            var shader = new FlxRuntimeShader(
+                fragmentSource,
+                vertexSource
+            );
+
+            if (shader == null)
+                return null;
+
+            modShaders.push(shader);
+
+            trace("[SaxeShaders] Loaded: " + name);
+
+            return shader;
+        }
+        catch (e:Dynamic)
+        {
+            report("Shader load error (" + name + "): " + Std.string(e));
+        }
+        #else
+        trace("[SaxeShaders] Filesystem unavailable.");
+        #end
+
+        return null;
+    }
+
+    public function applyModShader(
+        target:Dynamic,
+        shader:FlxRuntimeShader
+    ):Bool
+    {
+        if (target == null || shader == null)
+            return false;
+
+        try
+        {
+            removeModShader(target);
+
+            if (Std.isOfType(target, FlxSprite))
+            {
+                var sprite:FlxSprite = cast target;
+
+                appliedShaders.push({
+                    target: target,
+                    previous: sprite.shader,
+                    shader: shader,
+                    camera: false
+                });
+
+                sprite.shader = shader;
+                return true;
+            }
+
+            if (Std.isOfType(target, FlxCamera))
+            {
+                var camera:FlxCamera = cast target;
+                var previousFilters = camera.filters == null
+                    ? []
+                    : camera.filters.copy();
+
+                var filters = previousFilters.copy();
+                filters.push(new ShaderFilter(shader));
+
+                appliedShaders.push({
+                    target: target,
+                    previous: previousFilters,
+                    shader: shader,
+                    camera: true
+                });
+
+                camera.setFilters(filters);
+                return true;
+            }
+
+            return false;
+        }
+        catch (e:Dynamic)
+        {
+            report("Could not apply shader: " + Std.string(e));
+        }
+
+        return false;
+    }
+
+    public function removeModShader(target:Dynamic):Void
+    {
+        if (target == null)
+            return;
+
+        for (entry in appliedShaders.copy())
+        {
+            if (entry == null || entry.target != target)
+                continue;
+
+            try
+            {
+                if (entry.camera)
+                {
+                    var camera:FlxCamera = cast target;
+                    camera.setFilters(entry.previous);
+                }
+                else
+                {
+                    var sprite:FlxSprite = cast target;
+                    sprite.shader = entry.previous;
+                }
+            }
+            catch (e:Dynamic)
+            {
+                trace("[SaxeShaders] Could not restore shader: " + Std.string(e));
+            }
+
+            appliedShaders.remove(entry);
+        }
+    }
+
+    public function removeAllModShaders():Void
+    {
+        for (entry in appliedShaders.copy())
+        {
+            if (entry != null)
+                removeModShader(entry.target);
+        }
+
+        appliedShaders = [];
+        modShaders = [];
+    }
+
+    public function setShaderFloat(
+        shader:FlxRuntimeShader,
+        name:String,
+        value:Float
+    ):Void
+    {
+        if (shader != null)
+            shader.setFloat(name, value);
+    }
+
+    public function getShaderFloat(
+        shader:FlxRuntimeShader,
+        name:String
+    ):Null<Float>
+    {
+        if (shader == null)
+            return null;
+
+        return shader.getFloat(name);
+    }
+
+    public function setShaderFloatArray(
+        shader:FlxRuntimeShader,
+        name:String,
+        value:Array<Float>
+    ):Void
+    {
+        if (shader != null)
+            shader.setFloatArray(name, value);
+    }
+
+    public function getShaderFloatArray(
+        shader:FlxRuntimeShader,
+        name:String
+    ):Array<Float>
+    {
+        if (shader == null)
+            return null;
+
+        return shader.getFloatArray(name);
+    }
+
+    public function setShaderInt(
+        shader:FlxRuntimeShader,
+        name:String,
+        value:Int
+    ):Void
+    {
+        if (shader != null)
+            shader.setInt(name, value);
+    }
+
+    public function getShaderInt(
+        shader:FlxRuntimeShader,
+        name:String
+    ):Null<Int>
+    {
+        if (shader == null)
+            return null;
+
+        return shader.getInt(name);
+    }
+
+    public function setShaderIntArray(
+        shader:FlxRuntimeShader,
+        name:String,
+        value:Array<Int>
+    ):Void
+    {
+        if (shader != null)
+            shader.setIntArray(name, value);
+    }
+
+    public function getShaderIntArray(
+        shader:FlxRuntimeShader,
+        name:String
+    ):Array<Int>
+    {
+        if (shader == null)
+            return null;
+
+        return shader.getIntArray(name);
+    }
+
+    public function setShaderBool(
+        shader:FlxRuntimeShader,
+        name:String,
+        value:Bool
+    ):Void
+    {
+        if (shader != null)
+            shader.setBool(name, value);
+    }
+
+    public function getShaderBool(
+        shader:FlxRuntimeShader,
+        name:String
+    ):Null<Bool>
+    {
+        if (shader == null)
+            return null;
+
+        return shader.getBool(name);
+    }
+
+    public function setShaderBoolArray(
+        shader:FlxRuntimeShader,
+        name:String,
+        value:Array<Bool>
+    ):Void
+    {
+        if (shader != null)
+            shader.setBoolArray(name, value);
+    }
+
+    public function getShaderBoolArray(
+        shader:FlxRuntimeShader,
+        name:String
+    ):Array<Bool>
+    {
+        if (shader == null)
+            return null;
+
+        return shader.getBoolArray(name);
+    }
+
+    public function setShaderSampler2D(
+        shader:FlxRuntimeShader,
+        name:String,
+        value:BitmapData
+    ):Void
+    {
+        if (shader != null)
+            shader.setSampler2D(name, value);
+    }
+
+    public function getShaderSampler2D(
+        shader:FlxRuntimeShader,
+        name:String
+    ):BitmapData
+    {
+        if (shader == null)
+            return null;
+
+        return shader.getSampler2D(name);
+    }
+
+    #end
+
+    // ============================================================
+    // IMPORTS
+    // ============================================================
 
     function resolveImports(source:String):String
     {
@@ -589,6 +901,10 @@ class ModHScript
         throw "Could not resolve import: " + declaration;
     }
 
+    // ============================================================
+    // CALLBACKS
+    // ============================================================
+
     public function call(
         name:String,
         args:Array<Dynamic> = null
@@ -612,19 +928,24 @@ class ModHScript
         }
         catch (e:Dynamic)
         {
-            report(
-                "Callback " + name + ": " +
-                Std.string(e)
-            );
+            report("Callback " + name + ": " + Std.string(e));
         }
 
         return null;
     }
 
+    // ============================================================
+    // DESTROY
+    // ============================================================
+
     public function destroy():Void
     {
         stopModSounds();
         destroyAllTrails();
+
+        #if (FLX_DRAW_QUADS && !flash)
+        removeAllModShaders();
+        #end
 
         loaded = false;
 
@@ -635,9 +956,15 @@ class ModHScript
         path = "";
     }
 
+    // ============================================================
+    // ERROR REPORT
+    // ============================================================
+
     function report(message:String):Void
     {
         trace("[SaxeHScript] ERROR: " + message);
-        ModManager.addError("[HScript] " + message);
+
+        // Keep the error local to this script.
+        // ModManager.addError may trigger a state transition.
     }
 }
