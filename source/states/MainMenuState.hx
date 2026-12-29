@@ -232,71 +232,101 @@ class MainMenuState extends FlxState
 
     // UPDATE CHECKER
 
-    private function checkForUpdates():Void
+    
+private function checkForUpdates():Void
+{
+    var loader = new URLLoader();
+
+    loader.addEventListener(Event.COMPLETE, function(e:Event):Void
     {
-        var loader = new URLLoader();
+        var data:String = Std.string(loader.data);
 
-        loader.addEventListener(
-            Event.COMPLETE,
-            function(e:Event):Void
-            {
-                var data:String = Std.string(loader.data);
+        trace("UPDATE: Changelog received");
 
-                if (data == null || data.length == 0)
-                    return;
+        if (data == null || data.length == 0)
+        {
+            trace("UPDATE ERROR: Empty changelog");
+            updateCheckStarted = false;
+            return;
+        }
 
-                var lines = data.split("\n");
+        var lines = data.split("\n");
 
-                if (lines.length == 0)
-                    return;
+        if (lines.length == 0)
+        {
+            trace("UPDATE ERROR: No lines");
+            updateCheckStarted = false;
+            return;
+        }
 
-                var firstLine = StringTools.trim(lines[0]);
-
-                if (!StringTools.startsWith(firstLine, "Version:"))
-                    return;
-
-                var latestVersion = StringTools.trim(
-                    firstLine.substr("Version:".length)
-                );
-
-                var installedVersion = Std.string(
-                    Application.current.meta.get("version")
-                );
-
-                if (latestVersion == "" || installedVersion == "")
-                    return;
-
-                if (isNewerVersion(latestVersion, installedVersion))
-                {
-                    openSubState(
-                        new UpdatePromptSubState(
-                            latestVersion,
-                            installedVersion,
-                            RELEASES_URL,
-                            data
-                        )
-                    );
-                }
-            }
+        var firstLine = StringTools.trim(
+            StringTools.replace(lines[0], "\r", "")
         );
 
-        loader.addEventListener(
-            IOErrorEvent.IO_ERROR,
-            function(e:IOErrorEvent):Void
-            {
-                trace("Update checker: " + e.text);
-            }
+        trace("UPDATE: First line = " + firstLine);
+
+        if (!StringTools.startsWith(firstLine, "Version:"))
+        {
+            trace("UPDATE ERROR: Invalid version format");
+            updateCheckStarted = false;
+            return;
+        }
+
+        var latestVersion = StringTools.trim(
+            firstLine.substr("Version:".length)
         );
 
-        try
+        var installedVersion = Std.string(
+            Application.current.meta.get("version")
+        );
+
+        trace("UPDATE: Latest = " + latestVersion);
+        trace("UPDATE: Installed = " + installedVersion);
+
+        if (isNewerVersion(latestVersion, installedVersion))
+{
+    trace("UPDATE: New version detected!");
+
+    Application.current.window.alert(
+        "A new update was detected!\n\nInstalled: "
+        + installedVersion
+        + "\nLatest: "
+        + latestVersion,
+        "Saxe Engine - Update Checker"
+    );
+
+    openSubState(
+        new UpdatePromptSubState(
+            latestVersion,
+            installedVersion,
+            RELEASES_URL,
+            data
+        )
+    );
+}
+        else
         {
-            loader.load(new URLRequest(CHANGELOG_URL));
+            trace("UPDATE: No update available");
         }
-        catch (e:Dynamic)
-        {
-            trace("Update checker error: " + Std.string(e));
-        }
+    });
+
+    loader.addEventListener(IOErrorEvent.IO_ERROR, function(e:IOErrorEvent):Void
+    {
+        trace("UPDATE ERROR: " + e.text);
+        updateCheckStarted = false;
+    });
+
+    try
+    {
+        loader.load(new URLRequest(CHANGELOG_URL));
     }
+    catch (e:Dynamic)
+    {
+        trace("UPDATE ERROR: " + Std.string(e));
+        updateCheckStarted = false;
+    }
+}
+
 
     private function isNewerVersion(
         latest:String,
