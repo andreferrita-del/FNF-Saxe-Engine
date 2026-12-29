@@ -4,9 +4,12 @@ package substates;
 import flixel.FlxG;
 import flixel.FlxCamera;
 import flixel.FlxSubState;
+import flixel.FlxSprite;
 import flixel.text.FlxText;
 import flixel.ui.FlxButton;
 import flixel.util.FlxColor;
+import flixel.tweens.FlxTween;
+import flixel.tweens.FlxEase;
 import flixel.addons.display.FlxBackdrop;
 
 import openfl.Lib;
@@ -17,8 +20,6 @@ import openfl.geom.Rectangle;
 import ui.FlxVirtualPad;
 import ui.FlxDPadMode;
 import ui.FlxActionMode;
-
-import states.TitleState;
 
 class UpdatePromptSubState extends FlxSubState
 {
@@ -31,7 +32,8 @@ class UpdatePromptSubState extends FlxSubState
     var changelogText:FlxText;
     var changelogCamera:FlxCamera;
 
-    var checkerBackdrop:FlxBackdrop;
+    var checker:FlxSprite;
+    var checkerTween:FlxTween;
 
     var answered:Bool = false;
     var maxScroll:Float = 0;
@@ -55,7 +57,7 @@ class UpdatePromptSubState extends FlxSubState
     {
         super.create();
 
-        createCheckerboard();
+        createChecker();
 
         var message = new FlxText(
             0,
@@ -64,13 +66,7 @@ class UpdatePromptSubState extends FlxSubState
             "Update detected, do you want to update?"
         );
 
-        message.setFormat(
-            null,
-            20,
-            FlxColor.WHITE,
-            CENTER
-        );
-
+        message.setFormat(null, 20, FlxColor.WHITE, CENTER);
         add(message);
 
         var versionText = new FlxText(
@@ -81,13 +77,7 @@ class UpdatePromptSubState extends FlxSubState
             + "    Latest: " + latestVersion
         );
 
-        versionText.setFormat(
-            null,
-            14,
-            FlxColor.GRAY,
-            CENTER
-        );
-
+        versionText.setFormat(null, 14, FlxColor.GRAY, CENTER);
         add(versionText);
 
         var changelogTitle = new FlxText(
@@ -97,13 +87,7 @@ class UpdatePromptSubState extends FlxSubState
             "CHANGELOG"
         );
 
-        changelogTitle.setFormat(
-            null,
-            18,
-            FlxColor.YELLOW,
-            CENTER
-        );
-
+        changelogTitle.setFormat(null, 18, FlxColor.YELLOW, CENTER);
         add(changelogTitle);
 
         changelogCamera = new FlxCamera(
@@ -114,7 +98,6 @@ class UpdatePromptSubState extends FlxSubState
         );
 
         changelogCamera.bgColor = FlxColor.TRANSPARENT;
-
         FlxG.cameras.add(changelogCamera, false);
 
         changelogText = new FlxText(
@@ -124,38 +107,14 @@ class UpdatePromptSubState extends FlxSubState
             changelog
         );
 
-        changelogText.setFormat(
-            null,
-            16,
-            FlxColor.WHITE,
-            LEFT
-        );
-
+        changelogText.setFormat(null, 16, FlxColor.WHITE, LEFT);
         changelogText.cameras = [changelogCamera];
-
         add(changelogText);
 
         maxScroll = Math.max(
             0,
             changelogText.height - changelogCamera.height
         );
-
-        var yesButton = new FlxButton(
-            FlxG.width / 2 - 110,
-            FlxG.height - 85,
-            "Yes",
-            acceptUpdate
-        );
-
-        var noButton = new FlxButton(
-            FlxG.width / 2 + 20,
-            FlxG.height - 85,
-            "No",
-            declineUpdate
-        );
-
-        add(yesButton);
-        add(noButton);
 
         virtualPad = new FlxVirtualPad(
             FlxDPadMode.NONE,
@@ -171,7 +130,7 @@ class UpdatePromptSubState extends FlxSubState
         add(virtualPad);
     }
 
-    function createCheckerboard():Void
+    function createChecker():Void
     {
         var tileSize:Int = 32;
 
@@ -192,13 +151,43 @@ class UpdatePromptSubState extends FlxSubState
             0x665A8DFF
         );
 
-        checkerBackdrop = new FlxBackdrop(bitmap);
+        checker = new FlxSprite();
 
-        checkerBackdrop.alpha = 0.55;
-        checkerBackdrop.scrollFactor.set(0, 0);
-        checkerBackdrop.velocity.set(12, 8);
+        checker.loadGraphic(bitmap);
+        checker.setGraphicSize(FlxG.width + 128, FlxG.height + 128);
+        checker.updateHitbox();
 
-        add(checkerBackdrop);
+        checker.alpha = 0.35;
+        checker.scrollFactor.set(0, 0);
+
+        add(checker);
+
+        moveChecker();
+    }
+
+    function moveChecker():Void
+    {
+        if (checker == null || answered)
+            return;
+
+        var targetX = FlxG.random.float(-64, 64);
+        var targetY = FlxG.random.float(-64, 64);
+
+        checkerTween = FlxTween.tween(
+            checker,
+            {
+                x: targetX,
+                y: targetY
+            },
+            FlxG.random.float(5, 9),
+            {
+                ease: FlxEase.sineInOut,
+                onComplete: function(tween:FlxTween)
+                {
+                    moveChecker();
+                }
+            }
+        );
     }
 
     function acceptUpdate():Void
@@ -220,7 +209,7 @@ class UpdatePromptSubState extends FlxSubState
 
         answered = true;
 
-        FlxG.switchState(new TitleState());
+        close();
     }
 
     function scrollChangelog(amount:Float):Void
@@ -281,18 +270,19 @@ class UpdatePromptSubState extends FlxSubState
 
     override public function destroy():Void
     {
+        if (checkerTween != null)
+        {
+            checkerTween.cancel();
+            checkerTween = null;
+        }
+
         if (changelogCamera != null)
         {
             FlxG.cameras.remove(changelogCamera, true);
             changelogCamera = null;
         }
 
-        if (checkerBackdrop != null)
-        {
-            checkerBackdrop.destroy();
-            checkerBackdrop = null;
-        }
-
+        checker = null;
         virtualPad = null;
         changelogText = null;
 
