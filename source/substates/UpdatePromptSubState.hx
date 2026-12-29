@@ -18,8 +18,8 @@ import openfl.display.BitmapData;
 import openfl.geom.Rectangle;
 
 import ui.FlxVirtualPad;
-import ui.FlxDPadMode;
-import ui.FlxActionMode;
+import ui.FlxVirtualPad.FlxDPadMode;
+import ui.FlxVirtualPad.FlxActionMode;
 
 class UpdatePromptSubState extends FlxSubState
 {
