@@ -1,34 +1,37 @@
 
-package substates;
+package states;
 
 import flixel.FlxG;
 import flixel.FlxCamera;
-import flixel.FlxSubState;
+import flixel.FlxState;
 import flixel.FlxSprite;
 import flixel.text.FlxText;
-import flixel.ui.FlxButton;
 import flixel.util.FlxColor;
 import flixel.tweens.FlxTween;
 import flixel.tweens.FlxEase;
-import flixel.addons.display.FlxBackdrop;
 
 import openfl.Lib;
 import openfl.net.URLRequest;
 import openfl.display.BitmapData;
 import openfl.geom.Rectangle;
 
+#if mobile
 import ui.FlxVirtualPad;
 import ui.FlxVirtualPad.FlxDPadMode;
 import ui.FlxVirtualPad.FlxActionMode;
+#end
 
-class UpdatePromptSubState extends FlxSubState
+class UpdatePromptState extends FlxState
 {
     var latestVersion:String;
     var installedVersion:String;
     var releaseURL:String;
     var changelog:String;
 
+    #if mobile
     var virtualPad:FlxVirtualPad;
+    #end
+        
     var changelogText:FlxText;
     var changelogCamera:FlxCamera;
 
@@ -45,7 +48,7 @@ class UpdatePromptSubState extends FlxSubState
         fullChangelog:String
     )
     {
-        super(0xCC000000);
+        super();
 
         latestVersion = latest;
         installedVersion = installed;
@@ -56,6 +59,8 @@ class UpdatePromptSubState extends FlxSubState
     override public function create():Void
     {
         super.create();
+
+        FlxG.mouse.visible = true;
 
         createChecker();
 
@@ -109,12 +114,15 @@ class UpdatePromptSubState extends FlxSubState
 
         changelogText.setFormat(null, 16, FlxColor.WHITE, LEFT);
         changelogText.cameras = [changelogCamera];
+
         add(changelogText);
 
         maxScroll = Math.max(
             0,
             changelogText.height - changelogCamera.height
         );
+
+        #if mobile
 
         virtualPad = new FlxVirtualPad(
             FlxDPadMode.NONE,
@@ -128,6 +136,8 @@ class UpdatePromptSubState extends FlxSubState
             virtualPad.buttonB.onDown.callback = declineUpdate;
 
         add(virtualPad);
+
+        #end
     }
 
     function createChecker():Void
@@ -154,9 +164,12 @@ class UpdatePromptSubState extends FlxSubState
         checker = new FlxSprite();
 
         checker.loadGraphic(bitmap);
-        checker.setGraphicSize(FlxG.width + 128, FlxG.height + 128);
-        checker.updateHitbox();
+        checker.setGraphicSize(
+            FlxG.width + 128,
+            FlxG.height + 128
+        );
 
+        checker.updateHitbox();
         checker.alpha = 0.35;
         checker.scrollFactor.set(0, 0);
 
@@ -199,7 +212,7 @@ class UpdatePromptSubState extends FlxSubState
 
         Lib.getURL(new URLRequest(releaseURL));
 
-        close();
+        returnToMenu();
     }
 
     function declineUpdate():Void
@@ -209,7 +222,18 @@ class UpdatePromptSubState extends FlxSubState
 
         answered = true;
 
-        close();
+        returnToMenu();
+    }
+
+    function returnToMenu():Void
+    {
+        if (checkerTween != null)
+        {
+            checkerTween.cancel();
+            checkerTween = null;
+        }
+
+        FlxG.switchState(() -> new MainMenuState());
     }
 
     function scrollChangelog(amount:Float):Void
@@ -258,6 +282,7 @@ class UpdatePromptSubState extends FlxSubState
             declineUpdate();
             return;
         }
+        /*
 
         #if android
         if (FlxG.android.justPressed.BACK)
@@ -265,7 +290,7 @@ class UpdatePromptSubState extends FlxSubState
             declineUpdate();
             return;
         }
-        #end
+        #end*/
     }
 
     override public function destroy():Void
@@ -283,7 +308,11 @@ class UpdatePromptSubState extends FlxSubState
         }
 
         checker = null;
+        
+        #if mobile 
         virtualPad = null;
+        #end
+            
         changelogText = null;
 
         super.destroy();
