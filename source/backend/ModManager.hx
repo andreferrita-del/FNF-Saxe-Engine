@@ -2,6 +2,7 @@
 package backend;
 
 import haxe.Json;
+import flixel.FlxG;
 
 #if android
 import lime.system.JNI;
@@ -411,23 +412,26 @@ class ModManager
     trace("SAXE MOD ERROR: " + message);
 
     #if lime
-    try
-    {
-        var app = lime.app.Application.current;
+try
+{
+    var app = lime.app.Application.current;
 
-        if (app != null && app.window != null)
-        {
-            app.window.alert(
-                message,
-                "Saxe Engine - Mod Error"
-            );
-        }
-    }
-    catch (e:Dynamic)
+    if (app != null && app.window != null)
     {
-        trace("Cannot show error alert: " + Std.string(e));
+        app.window.alert(
+            message,
+            "Saxe Engine - Mod Error"
+        );
     }
-    #end
+
+    FlxG.switchState(() -> new states.MainMenuState());
+}
+catch (e:Dynamic)
+{
+    trace("Cannot show error alert: " + Std.string(e));
+    FlxG.switchState(() -> new states.MainMenuState());
+}
+#end
 }
 
     // =====================================================
