@@ -509,7 +509,6 @@ class ModHScript
     #if (FLX_DRAW_QUADS && !flash)
 
     public function loadModShader(
-    public function loadModShader(
     name:String,
     ?vertexName:String
 ):FlxRuntimeShader
