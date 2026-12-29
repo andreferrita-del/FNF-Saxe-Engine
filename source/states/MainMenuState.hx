@@ -21,7 +21,7 @@ import openfl.events.Event;
 import openfl.events.IOErrorEvent;
 
 import options.OptionsState;
-import substates.UpdatePromptSubState;
+import states.UpdatePromptState;
 
 class MainMenuState extends FlxState
 {
@@ -295,14 +295,14 @@ private function checkForUpdates():Void
         "Saxe Engine - Update Checker"
     );
 
-    openSubState(
-        new UpdatePromptSubState(
-            latestVersion,
-            installedVersion,
-            RELEASES_URL,
-            data
-        )
-    );
+    FlxG.switchState(
+    () -> new UpdatePromptState(
+        latestVersion,
+        installedVersion,
+        RELEASES_URL,
+        data
+    )
+);
 }
         else
         {
