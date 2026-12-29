@@ -14,11 +14,11 @@ class VerticalWaveShader extends FlxShader
 
         vec2 sineWave(vec2 pt)
         {
-            float offsetX = sin(
-                pt.y * uFrequency + uTime * uSpeed
+            float offsetY = sin(
+                pt.x * uFrequency + uTime * uSpeed
             ) * uWaveAmplitude;
 
-            pt.x += offsetX;
+            pt.y += offsetY;
 
             return pt;
         }
