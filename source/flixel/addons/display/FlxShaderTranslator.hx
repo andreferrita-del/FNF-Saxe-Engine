@@ -490,12 +490,4 @@ class FlxShaderTranslator
 
         return Reflect.fields(shader.data);
     }
-
-    public static function getUniform(
-        shader:FlxShader,
-        name:String
-    ):Dynamic
-    {
-        return getUniform(shader, name);
-    }
 }
