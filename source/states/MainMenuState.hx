@@ -3,8 +3,6 @@ package states;
 
 import flixel.FlxG;
 import flixel.FlxState;
-import openfl.system.Capabilities;
-import lime.app.Application;
 import flixel.FlxSprite;
 import flixel.group.FlxGroup.FlxTypedGroup;
 import flixel.text.FlxText;
@@ -15,11 +13,26 @@ import flixel.tweens.FlxTween;
 import flixel.tweens.FlxEase;
 import flixel.graphics.frames.FlxAtlasFrames;
 
+import lime.app.Application;
+
+import openfl.net.URLLoader;
+import openfl.net.URLRequest;
+import openfl.events.Event;
+import openfl.events.IOErrorEvent;
+
 import options.OptionsState;
+import substates.UpdatePromptSubState;
 
 class MainMenuState extends FlxState
 {
     public static var curSelected:Int = 0;
+    public static var updateCheckStarted:Bool = false;
+
+    private static inline var CHANGELOG_URL:String =
+        "https://raw.githubusercontent.com/andreferrita-del/FNF-Saxe-Engine/main/changelog.md";
+
+    private static inline var RELEASES_URL:String =
+        "https://github.com/andreferrita-del/FNF-Saxe-Engine/releases";
 
     private var menuItems:FlxTypedGroup<FlxSprite>;
 
@@ -146,13 +159,11 @@ class MainMenuState extends FlxState
                 "assets/images/mainmenu/menu_" +
                 name + ".xml";
 
-            // Load PNG + XML atlas
             item.frames = FlxAtlasFrames.fromSparrow(
                 imagePath,
                 xmlPath
             );
 
-            // Actual prefixes from the XML files
             item.animation.addByPrefix(
                 "idle",
                 name + " basic",
@@ -169,11 +180,9 @@ class MainMenuState extends FlxState
 
             item.animation.play("idle");
 
-            // Size
             item.scale.set(0.65, 0.65);
             item.updateHitbox();
 
-            // Position
             item.x = (FlxG.width - item.width) / 2;
             item.y = startY + (i * spacing);
 
@@ -183,12 +192,13 @@ class MainMenuState extends FlxState
             menuItems.add(item);
         }
 
-var version = new FlxText(
-    12,
-    FlxG.height - 30,
-    FlxG.width,
-    "Saxe Engine " + Application.current.meta.get("version")
-);
+        // Version
+        var version = new FlxText(
+            12,
+            FlxG.height - 30,
+            FlxG.width,
+            "Saxe Engine " + Application.current.meta.get("version")
+        );
 
         version.setFormat(
             null,
@@ -211,6 +221,116 @@ var version = new FlxText(
             0.7,
             true
         );
+
+        // Update checker
+        if (!updateCheckStarted)
+        {
+            updateCheckStarted = true;
+            checkForUpdates();
+        }
+    }
+
+    // UPDATE CHECKER
+
+    private function checkForUpdates():Void
+    {
+        var loader = new URLLoader();
+
+        loader.addEventListener(
+            Event.COMPLETE,
+            function(e:Event):Void
+            {
+                var data:String = Std.string(loader.data);
+
+                if (data == null || data.length == 0)
+                    return;
+
+                var lines = data.split("\n");
+
+                if (lines.length == 0)
+                    return;
+
+                var firstLine = StringTools.trim(lines[0]);
+
+                if (!StringTools.startsWith(firstLine, "Version:"))
+                    return;
+
+                var latestVersion = StringTools.trim(
+                    firstLine.substr("Version:".length)
+                );
+
+                var installedVersion = Std.string(
+                    Application.current.meta.get("version")
+                );
+
+                if (latestVersion == "" || installedVersion == "")
+                    return;
+
+                if (isNewerVersion(latestVersion, installedVersion))
+                {
+                    openSubState(
+                        new UpdatePromptSubState(
+                            latestVersion,
+                            installedVersion,
+                            RELEASES_URL,
+                            data
+                        )
+                    );
+                }
+            }
+        );
+
+        loader.addEventListener(
+            IOErrorEvent.IO_ERROR,
+            function(e:IOErrorEvent):Void
+            {
+                trace("Update checker: " + e.text);
+            }
+        );
+
+        try
+        {
+            loader.load(new URLRequest(CHANGELOG_URL));
+        }
+        catch (e:Dynamic)
+        {
+            trace("Update checker error: " + Std.string(e));
+        }
+    }
+
+    private function isNewerVersion(
+        latest:String,
+        installed:String
+    ):Bool
+    {
+        var latestParts = latest.split(".");
+        var installedParts = installed.split(".");
+
+        var count = Std.int(
+            Math.max(latestParts.length, installedParts.length)
+        );
+
+        for (i in 0...count)
+        {
+            var latestPart = i < latestParts.length
+                ? Std.parseInt(latestParts[i])
+                : 0;
+
+            var installedPart = i < installedParts.length
+                ? Std.parseInt(installedParts[i])
+                : 0;
+
+            if (latestPart == null || installedPart == null)
+                return false;
+
+            if (latestPart > installedPart)
+                return true;
+
+            if (latestPart < installedPart)
+                return false;
+        }
+
+        return false;
     }
 
     override public function update(elapsed:Float):Void
@@ -322,6 +442,16 @@ var version = new FlxText(
         if (selectedSomething)
             return;
 
+        // Donate opens the website without activating selection.
+        if (curSelected == 2)
+        {
+            FlxG.openURL(
+                "https://github.com/andreferrita-del/FNF-Saxe-Engine/"
+            );
+
+            return;
+        }
+
         selectedSomething = true;
 
         playSound("confirmMenu");
@@ -375,10 +505,6 @@ var version = new FlxText(
                     FlxG.switchState(
                         () -> new FreeplayState()
                     );
-
-                case 2:
-                    FlxG.openURL("https://github.com/andreferrita-del/FNF-Saxe-Engine/");
-                    selectedSomething = false;
 
                 case 3:
                     FlxG.switchState(
