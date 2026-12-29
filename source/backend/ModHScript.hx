@@ -989,10 +989,9 @@ class ModHScript
     // ============================================================
 
     function report(message:String):Void
-    {
-        trace("[SaxeHScript] ERROR: " + message);
-
-        // Keep the error local to this script.
-        // ModManager.addError may trigger a state transition.
-    }
+{
+    ModManager.addError(
+        "[HScript] " + message
+    );
+}
 }
