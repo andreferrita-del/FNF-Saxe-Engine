@@ -621,7 +621,7 @@ class ModHScript
                     camera: true
                 });
 
-                camera.setFilters(filters);
+                camera.filters = filters;
                 return true;
             }
 
@@ -650,7 +650,7 @@ class ModHScript
                 if (entry.camera)
                 {
                     var camera:FlxCamera = cast target;
-                    camera.setFilters(entry.previous);
+                    camera.filters = entry.previous;
                 }
                 else
                 {
