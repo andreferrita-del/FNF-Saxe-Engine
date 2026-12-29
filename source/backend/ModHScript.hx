@@ -509,131 +509,159 @@ class ModHScript
     #if (FLX_DRAW_QUADS && !flash)
 
     public function loadModShader(
-        name:String,
-        ?vertexName:String
-    ):FlxRuntimeShader
+    public function loadModShader(
+    name:String,
+    ?vertexName:String
+):FlxRuntimeShader
+{
+    #if sys
+    try
     {
-        #if sys
-        try
+        var fragmentPath = findModFile(
+            "data/shaders",
+            name,
+            [".frag"]
+        );
+
+        trace("[SaxeShaders] Searching: " + name);
+        trace("[SaxeShaders] Path: " + fragmentPath);
+
+        if (fragmentPath == "")
         {
-            var fragmentPath = findModFile(
+            trace("[SaxeShaders] ERROR: Fragment not found!");
+            return null;
+        }
+
+        var fragmentSource = File.getContent(fragmentPath);
+
+        if (fragmentSource == null || fragmentSource == "")
+        {
+            trace("[SaxeShaders] ERROR: Empty fragment source!");
+            return null;
+        }
+
+        var vertexSource:String = null;
+
+        if (vertexName != null && vertexName != "")
+        {
+            var vertexPath = findModFile(
                 "data/shaders",
-                name,
-                [".frag"]
+                vertexName,
+                [".vert"]
             );
 
-            if (fragmentPath == "")
+            if (vertexPath == "")
             {
-                trace("[SaxeShaders] Fragment shader not found: " + name);
+                trace("[SaxeShaders] ERROR: Vertex not found!");
                 return null;
             }
 
-            var fragmentSource = File.getContent(fragmentPath);
-
-            if (fragmentSource == null || fragmentSource == "")
-                return null;
-
-            var vertexSource:String = null;
-
-            if (vertexName != null && vertexName != "")
-            {
-                var vertexPath = findModFile(
-                    "data/shaders",
-                    vertexName,
-                    [".vert"]
-                );
-
-                if (vertexPath == "")
-                {
-                    trace("[SaxeShaders] Vertex shader not found: " + vertexName);
-                    return null;
-                }
-
-                vertexSource = File.getContent(vertexPath);
-            }
-
-            var shader = new FlxRuntimeShader(
-                fragmentSource,
-                vertexSource
-            );
-
-            if (shader == null)
-                return null;
-
-            modShaders.push(shader);
-
-            trace("[SaxeShaders] Loaded: " + name);
-
-            return shader;
+            vertexSource = File.getContent(vertexPath);
         }
-        catch (e:Dynamic)
+
+        var shader = new FlxRuntimeShader(
+            fragmentSource,
+            vertexSource
+        );
+
+        if (shader == null)
         {
-            report("Shader load error (" + name + "): " + Std.string(e));
+            trace("[SaxeShaders] ERROR: Shader creation failed!");
+            return null;
         }
-        #else
-        trace("[SaxeShaders] Filesystem unavailable.");
-        #end
 
-        return null;
+        modShaders.push(shader);
+
+        trace("[SaxeShaders] Shader created successfully: " + name);
+
+        return shader;
     }
+    catch (e:Dynamic)
+    {
+        trace("[SaxeShaders] LOAD ERROR: " + Std.string(e));
+    }
+    #else
+    trace("[SaxeShaders] Filesystem unavailable.");
+    #end
+
+    return null;
+}
 
     public function applyModShader(
-        target:Dynamic,
-        shader:FlxRuntimeShader
-    ):Bool
+    target:Dynamic,
+    shader:FlxRuntimeShader
+):Bool
+{
+    if (target == null)
     {
-        if (target == null || shader == null)
-            return false;
-
-        try
-        {
-            removeModShader(target);
-
-            if (Std.isOfType(target, FlxSprite))
-            {
-                var sprite:FlxSprite = cast target;
-
-                appliedShaders.push({
-                    target: target,
-                    previous: sprite.shader,
-                    shader: shader,
-                    camera: false
-                });
-
-                sprite.shader = shader;
-                return true;
-            }
-
-            if (Std.isOfType(target, FlxCamera))
-            {
-                var camera:FlxCamera = cast target;
-                var previousFilters = camera.filters == null
-                    ? []
-                    : camera.filters.copy();
-
-                var filters = previousFilters.copy();
-                filters.push(new ShaderFilter(shader));
-
-                appliedShaders.push({
-                    target: target,
-                    previous: previousFilters,
-                    shader: shader,
-                    camera: true
-                });
-
-                camera.filters = filters;
-                return true;
-            }
-
-            return false;
-        }
-        catch (e:Dynamic)
-        {
-            report("Could not apply shader: " + Std.string(e));
-        }
-
+        trace("[SaxeShaders] ERROR: Target is null!");
         return false;
     }
+
+    if (shader == null)
+    {
+        trace("[SaxeShaders] ERROR: Shader is null!");
+        return false;
+    }
+
+    try
+    {
+        if (Std.isOfType(target, FlxSprite))
+        {
+            var sprite:FlxSprite = cast target;
+
+            removeModShader(target);
+
+            appliedShaders.push({
+                target: target,
+                previous: sprite.shader,
+                shader: shader,
+                camera: false
+            });
+
+            sprite.shader = shader;
+
+            trace("[SaxeShaders] Applied to sprite!");
+            return true;
+        }
+
+        if (Std.isOfType(target, FlxCamera))
+        {
+            var camera:FlxCamera = cast target;
+
+            removeModShader(target);
+
+            var previousFilters = camera.filters == null
+                ? []
+                : camera.filters.copy();
+
+            var filters = previousFilters.copy();
+            filters.push(new ShaderFilter(shader));
+
+            appliedShaders.push({
+                target: target,
+                previous: previousFilters,
+                shader: shader,
+                camera: true
+            });
+
+            camera.filters = filters;
+
+            trace("[SaxeShaders] Applied to camera!");
+            trace("[SaxeShaders] Filter count: " + camera.filters.length);
+
+            return true;
+        }
+
+        trace("[SaxeShaders] ERROR: Unsupported target!");
+    }
+    catch (e:Dynamic)
+    {
+        trace("[SaxeShaders] APPLY ERROR: " + Std.string(e));
+    }
+
+    return false;
+}
 
     public function removeModShader(target:Dynamic):Void
     {
