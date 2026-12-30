@@ -644,274 +644,12 @@ function updateCameraBeat(elapsed:Float):Void
 
     add(healthBar);
 }
-
-    /*function createHealthIcons():Void
-{
-    iconP1 = new FlxSprite();
-    iconP2 = new FlxSprite();
-
-    var player:String = SONG.player1;
-    var opponent:String = SONG.player2;
-
-    if (player == null || player.length == 0)
-        player = "bf";
-
-    if (opponent == null || opponent.length == 0)
-        opponent = "dad";
-
-    loadHealthIcon(iconP1, player, true);
-    loadHealthIcon(iconP2, opponent, false);
-
-    iconP1.setGraphicSize(150);
-    iconP2.setGraphicSize(150);
-
-    iconP1.updateHitbox();
-    iconP2.updateHitbox();
-
-    iconP1BaseScale = iconP1.scale.x;
-    iconP2BaseScale = iconP2.scale.x;
-
-    iconP1.y = healthBar.y - iconP1.height / 2;
-    iconP2.y = healthBar.y - iconP2.height / 2;
-
-    iconP1.cameras = [camHUD];
-    iconP2.cameras = [camHUD];
-
-    iconP1.scrollFactor.set(0, 0);
-    iconP2.scrollFactor.set(0, 0);
-
-    add(iconP1);
-    add(iconP2);
-}*/
-
-/*function loadHealthIcon(
-    icon:FlxSprite,
-    character:String,
-    isPlayer:Bool
-):Void
-{
-    var path:String =
-        "assets/images/icons/icon-" + character + ".png";
-
-    if (!Assets.exists(path))
-        path = "assets/images/icons/" + character + ".png";
-
-    if (!Assets.exists(path))
-        path = "assets/images/icons/icon-face.png";
-
-    if (!Assets.exists(path))
-    {
-        trace("Saxe: Health icon not found: " + character);
-        return;
-    }
-
-    var bitmap = Assets.getBitmapData(path);
-
-    var frameWidth:Int = Std.int(bitmap.width / 2);
-    var frameHeight:Int = bitmap.height;
-
-    icon.loadGraphic(
-        bitmap,
-        true,
-        frameWidth,
-        frameHeight
-    );
-
-    icon.animation.add(
-        character,
-        [0, 1],
-        0,
-        false,
-        isPlayer
-    );
-
-    icon.animation.play(character);
-
-    icon.antialiasing = !character.endsWith("-pixel");
-
-    if (isPlayer)
-        iconP1Character = character;
-    else
-        iconP2Character = character;
-}*/
-
-/*function loadHealthIcon(
-    icon:FlxSprite,
-    character:String,
-    isPlayer:Bool
-):Void
-{
-    var path:String =
-        "assets/images/icons/icon-" + character + ".png";
-
-    if (!Assets.exists(path))
-        path = "assets/images/icons/" + character + ".png";
-
-    if (!Assets.exists(path))
-        path = "assets/images/icons/icon-face.png";
-
-    if (!Assets.exists(path))
-    {
-        trace("Saxe: Health icon not found: " + character);
-        return;
-    }
-
-    var bitmap = Assets.getBitmapData(path);
-
-    icon.loadGraphic(
-        bitmap,
-        true,
-        Std.int(bitmap.width / 2),
-        bitmap.height
-    );
-
-    icon.animation.add(
-        character,
-        [0, 1],
-        0,
-        false,
-        isPlayer
-    );
-
-    icon.animation.play(character);
-
-    icon.flipX = isPlayer;
-    icon.antialiasing = true;
-
-    if (isPlayer)
-        iconP1Character = character;
-    else
-        iconP2Character = character;
-}
-    
-public function changeHealthIcon(
-    character:String,
-    isPlayer:Bool
-):Void
-{
-    if (isPlayer)
-    {
-        iconP1Character = character;
-        loadHealthIcon(iconP1, character, true);
-    }
-    else
-    {
-        iconP2Character = character;
-        loadHealthIcon(iconP2, character, false);
-    }
-
-    if (iconP1 != null)
-    {
-        iconP1.setGraphicSize(75, 75);
-        iconP1.updateHitbox();
-    }
-
-    if (iconP2 != null)
-    {
-        iconP2.setGraphicSize(75, 75);
-        iconP2.updateHitbox();
-    }
-}*/
-
-   /* function beatHit():Void
-{
-    if (iconP1 != null)
-    {
-        FlxTween.cancelTweensOf(iconP1.scale);
-
-        iconP1.scale.set(
-            iconP1BaseScale * 1.2,
-            iconP1BaseScale * 1.2
-        );
-
-        FlxTween.tween(
-            iconP1.scale,
-            {
-                x: iconP1BaseScale,
-                y: iconP1BaseScale
-            },
-            0.2,
-            {ease: FlxEase.quadOut}
-        );
-    }
-
-    if (iconP2 != null)
-    {
-        FlxTween.cancelTweensOf(iconP2.scale);
-
-        iconP2.scale.set(
-            iconP2BaseScale * 1.2,
-            iconP2BaseScale * 1.2
-        );
-
-        FlxTween.tween(
-            iconP2.scale,
-            {
-                x: iconP2BaseScale,
-                y: iconP2BaseScale
-            },
-            0.2,
-            {ease: FlxEase.quadOut}
-        );
-    }
-}*/
-
-/*function updateHealthIcons():Void
-{
-    if (healthBar == null || iconP1 == null || iconP2 == null)
-        return;
-
-    health = FlxMath.bound(health, 0, 2);
-
-    iconP1.setGraphicSize(
-        Std.int(FlxMath.lerp(150, iconP1.width, 0.50))
-    );
-
-    iconP2.setGraphicSize(
-        Std.int(FlxMath.lerp(150, iconP2.width, 0.50))
-    );
-
-    iconP1.updateHitbox();
-    iconP2.updateHitbox();
-
-    var iconOffset:Int = 26;*/
-
-   /* var healthPercent:Float = FlxMath.remapToRange(
-        healthBar.percent,
-        0,
-        100,
-        100,
-        0
-    ) * 0.01;*/
-
- /*   iconP1.x = healthBar.x +
-        (healthBar.width * healthPercent) - iconOffset;
-
-    iconP2.x = healthBar.x +
-        (healthBar.width * healthPercent) -
-        (iconP2.width - iconOffset);
-
-    iconP1.y = healthBar.y - iconP1.height / 2;
-    iconP2.y = healthBar.y - iconP2.height / 2;
-
-    if (iconP1.animation.curAnim != null)
-    {
-        iconP1.animation.curAnim.curFrame =
-            healthBar.percent < 20 ? 1 : 0;
-    }
-
-    if (iconP2.animation.curAnim != null)
-    {
-        iconP2.animation.curAnim.curFrame =
-            healthBar.percent > 80 ? 1 : 0;
-    }*/
-/*}*/
-
-
+                    
 #if mobile
 function createMobileArrows():Void
 {
     var laneWidth:Float = FlxG.width / 4;
+    var mostrar:Bool = FlxG.save.data.hitboxVisible != false;
 
     for (i in 0...4)
     {
@@ -921,13 +659,9 @@ function createMobileArrows():Void
             Math.ceil(i == 3 ? FlxG.width - i * laneWidth : laneWidth)
         );
 
-        button.makeGraphic(
-            width,
-            FlxG.height,
-            mobileColors[i]
-        );
+        button.makeGraphic(width, FlxG.height, mobileColors[i]);
 
-        button.alpha = 0.30;
+        button.alpha = mostrar ? 0.15 : 0;
         button.scrollFactor.set(0, 0);
         button.cameras = [camOther];
         button.allowSwiping = false;
@@ -936,11 +670,11 @@ function createMobileArrows():Void
         add(button);
     }
 }
-#end
 
-#if mobile
 function updateMobileArrows():Void
 {
+    var mostrar:Bool = FlxG.save.data.hitboxVisible != false;
+
     for (i in 0...mobileButtons.length)
     {
         var button = mobileButtons[i];
@@ -952,19 +686,12 @@ function updateMobileArrows():Void
         }
 
         if (button.pressed)
-        {
             holdLane(i);
-            button.alpha = 0.25;
-        }
-        else
-        {
-            button.alpha = 0.15;
-        }
+
+        button.alpha = mostrar ? (button.pressed ? 0.25 : 0.15) : 0;
 
         if (button.justReleased)
-        {
             playReceptorAnimation(i, "static");
-        }
     }
 }
 #end
