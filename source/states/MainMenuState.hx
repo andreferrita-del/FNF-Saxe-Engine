@@ -232,7 +232,7 @@ class MainMenuState extends FlxState
         }
 
         hitboxText = new FlxText(0, FlxG.height - 70, FlxG.width, "");
-        hitboxText.setFormat(null, 32, FlxColor.WHITE, FlxTextAlign.CENTER);
+        hitboxText.setFormat(null, 32, FlxColor.BLACK, FlxTextAlign.CENTER);
         hitboxText.alpha = 0;
         add(hitboxText);
     }
