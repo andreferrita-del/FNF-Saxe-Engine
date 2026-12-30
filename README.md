@@ -8,6 +8,8 @@ A Friday night Funkin' Engine
 - HaxeFlixel
 - Lime
 - OpenFL
+- Hscript
+- Lua
 
 ## status
 
