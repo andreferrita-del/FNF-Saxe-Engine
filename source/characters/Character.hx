@@ -2,8 +2,8 @@
 package characters;
 
 import flixel.FlxSprite;
-import flixel.graphics.frames.FlxAtlasFrames;
 import flixel.math.FlxPoint;
+import flixel.graphics.frames.FlxAtlasFrames;
 import openfl.utils.Assets;
 import openfl.display.BitmapData;
 import haxe.Json;
@@ -11,6 +11,10 @@ import backend.ModPaths;
 
 #if sys
 import sys.FileSystem;
+#end
+
+#if flxanimate
+import flxanimate.PsychFlxAnimate;
 #end
 
 typedef CharacterAnimation =
@@ -51,6 +55,11 @@ class Character extends FlxSprite
     public var characterOffset:FlxPoint;
 
     public var config:CharacterConfig;
+
+    #if flxanimate
+    public var atlas:PsychFlxAnimate;
+    public var isAnimateAtlas:Bool = false;
+    #end
 
     public function new(
         x:Float,
@@ -95,34 +104,75 @@ class Character extends FlxSprite
                 ? config.singDuration
                 : 1.0;
 
+            #if flxanimate
+            var animationPath = basePath + "Animation.json";
+            isAnimateAtlas = ModPaths.exists(animationPath);
+            #end
+
             var imagePath = basePath + config.image + ".png";
             var xmlPath = basePath + config.image + ".xml";
 
-            if (!ModPaths.exists(imagePath) || !ModPaths.exists(xmlPath))
-                throw "Spritesheet or XML not found: " + imagePath;
-
-            var resolvedImage = ModPaths.resolve(imagePath);
-            var resolvedXML = ModPaths.resolve(xmlPath);
-
-            #if sys
-            if (resolvedImage != imagePath && FileSystem.exists(resolvedImage))
+            #if flxanimate
+            if (isAnimateAtlas)
             {
+                var animationPath = basePath + "Animation.json";
+                var spriteJsonPath = basePath + "spritemap0.json";
+                var spriteImagePath = basePath + "spritemap0.png";
+
+                if (!ModPaths.exists(animationPath)
+                    || !ModPaths.exists(spriteJsonPath)
+                    || !ModPaths.exists(spriteImagePath))
+                    throw "FlxAnimate atlas files are missing.";
+
+                var resolvedImage = ModPaths.resolve(spriteImagePath);
+
+                #if sys
                 var bitmap = BitmapData.fromFile(resolvedImage);
-                var xml = ModPaths.getText(xmlPath);
+                #else
+                var bitmap = Assets.getBitmapData(spriteImagePath);
+                #end
 
                 if (bitmap == null)
-                    throw "Could not load external character bitmap.";
+                    throw "Could not load FlxAnimate bitmap.";
 
-                frames = FlxAtlasFrames.fromSparrow(bitmap, xml);
+                atlas = new PsychFlxAnimate();
+                atlas.showPivot = false;
+
+                atlas.loadAtlasEx(
+                    bitmap,
+                    ModPaths.getText(spriteJsonPath),
+                    ModPaths.getText(animationPath)
+                );
+
+                if (atlas.frames == null)
+                    throw "Failed to load FlxAnimate frames.";
             }
             else
             #end
             {
-                frames = FlxAtlasFrames.fromSparrow(imagePath, xmlPath);
-            }
+                if (!ModPaths.exists(imagePath) || !ModPaths.exists(xmlPath))
+                    throw "Spritesheet or XML not found: " + imagePath;
 
-            if (frames == null)
-                throw "Failed to load character atlas.";
+                var resolvedImage = ModPaths.resolve(imagePath);
+                var resolvedXML = ModPaths.resolve(xmlPath);
+
+                #if sys
+                if (resolvedImage != imagePath && FileSystem.exists(resolvedImage))
+                {
+                    var bitmap = BitmapData.fromFile(resolvedImage);
+                    var xml = ModPaths.getText(xmlPath);
+
+                    if (bitmap == null)
+                        throw "Could not load external character bitmap.";
+
+                    frames = FlxAtlasFrames.fromSparrow(bitmap, xml);
+                }
+                else
+                #end
+                {
+                    frames = FlxAtlasFrames.fromSparrow(imagePath, xmlPath);
+                }
+            }
 
             if (config.scale != null && config.scale > 0)
                 scale.set(config.scale, config.scale);
@@ -136,7 +186,11 @@ class Character extends FlxSprite
 
             if (config.position != null && config.position.length >= 2)
             {
-                characterOffset.set(config.position[0], config.position[1]);
+                characterOffset.set(
+                    config.position[0],
+                    config.position[1]
+                );
+
                 x += characterOffset.x;
                 y += characterOffset.y;
             }
@@ -159,20 +213,39 @@ class Character extends FlxSprite
                     var fps = anim.fps == null || anim.fps <= 0 ? 24 : anim.fps;
                     var loop = anim.loop == null ? false : anim.loop;
 
-                    if (anim.indices != null && anim.indices.length > 0)
+                    #if flxanimate
+                    if (isAnimateAtlas)
                     {
-                        animation.addByIndices(
+                        atlas.anim.addBySymbol(
                             anim.name,
                             anim.prefix,
-                            anim.indices,
-                            "",
                             fps,
                             loop
                         );
                     }
                     else
+                    #end
                     {
-                        animation.addByPrefix(anim.name, anim.prefix, fps, loop);
+                        if (anim.indices != null && anim.indices.length > 0)
+                        {
+                            animation.addByIndices(
+                                anim.name,
+                                anim.prefix,
+                                anim.indices,
+                                "",
+                                fps,
+                                loop
+                            );
+                        }
+                        else
+                        {
+                            animation.addByPrefix(
+                                anim.name,
+                                anim.prefix,
+                                fps,
+                                loop
+                            );
+                        }
                     }
                 }
             }
@@ -195,10 +268,26 @@ class Character extends FlxSprite
         frame:Int = 0
     ):Void
     {
-        if (animName == null || animation.getByName(animName) == null)
+        if (animName == null)
             return;
 
-        animation.play(animName, force, reversed, frame);
+        #if flxanimate
+        if (isAnimateAtlas)
+        {
+            if (atlas == null)
+                return;
+
+            atlas.anim.play(animName, force, reversed, frame);
+            atlas.update(0);
+        }
+        else
+        #end
+        {
+            if (animation.getByName(animName) == null)
+                return;
+
+            animation.play(animName, force, reversed, frame);
+        }
 
         if (config != null && config.animations != null)
         {
@@ -222,6 +311,26 @@ class Character extends FlxSprite
 
     public function dance():Void
     {
+        #if flxanimate
+        if (isAnimateAtlas)
+        {
+            if (atlas == null)
+                return;
+
+            if (hasAnimation("danceLeft") && hasAnimation("danceRight"))
+            {
+                danced = !danced;
+                playAnim(danced ? "danceRight" : "danceLeft");
+                return;
+            }
+
+            if (hasAnimation("idle"))
+                playAnim("idle");
+
+            return;
+        }
+        #end
+
         if (animation.getByName("danceLeft") != null
             && animation.getByName("danceRight") != null)
         {
@@ -234,14 +343,57 @@ class Character extends FlxSprite
             playAnim("idle");
     }
 
+    public function hasAnimation(name:String):Bool
+    {
+        if (name == null)
+            return false;
+
+        #if flxanimate
+        if (isAnimateAtlas)
+        {
+            if (atlas == null)
+                return false;
+
+            return atlas.anim.getByName(name) != null;
+        }
+        #end
+
+        return animation.getByName(name) != null;
+    }
+
     override public function update(elapsed:Float):Void
     {
+        #if flxanimate
+        if (isAnimateAtlas && atlas != null)
+            atlas.update(elapsed);
+        #end
+
         super.update(elapsed);
 
-        if (animation.curAnim == null)
-            return;
+        #if flxanimate
+        if (isAnimateAtlas)
+        {
+            if (atlas == null || atlas.anim.curInstance == null
+                || atlas.anim.curSymbol == null)
+                return;
+        }
+        else
+        #end
+        {
+            if (animation.curAnim == null)
+                return;
+        }
 
-        if (!StringTools.startsWith(animation.curAnim.name, "sing"))
+        var currentAnim:String;
+
+        #if flxanimate
+        if (isAnimateAtlas)
+            currentAnim = atlas.anim.name;
+        else
+        #end
+            currentAnim = animation.curAnim.name;
+
+        if (!StringTools.startsWith(currentAnim, "sing"))
             return;
 
         if (holdTimer < singDuration)
@@ -254,8 +406,48 @@ class Character extends FlxSprite
         }
     }
 
+    #if flxanimate
+    override public function draw():Void
+    {
+        if (isAnimateAtlas)
+        {
+            if (atlas == null || atlas.anim.curInstance == null)
+                return;
+
+            atlas.cameras = cameras;
+            atlas.scrollFactor = scrollFactor;
+            atlas.scale = scale;
+            atlas.offset = offset;
+            atlas.origin = origin;
+            atlas.x = x;
+            atlas.y = y;
+            atlas.angle = angle;
+            atlas.alpha = alpha;
+            atlas.visible = visible;
+            atlas.flipX = flipX;
+            atlas.flipY = flipY;
+            atlas.shader = shader;
+            atlas.antialiasing = antialiasing;
+            atlas.color = color;
+
+            atlas.draw();
+            return;
+        }
+
+        super.draw();
+    }
+    #end
+
     override public function destroy():Void
     {
+        #if flxanimate
+        if (atlas != null)
+        {
+            atlas.destroy();
+            atlas = null;
+        }
+        #end
+
         if (cameraPosition != null)
         {
             cameraPosition.put();
