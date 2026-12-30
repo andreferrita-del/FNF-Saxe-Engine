@@ -71,7 +71,7 @@ jobs:
           haxelib install hxcpp --quiet
           haxelib install flixel-ui --quiet
           haxelib install hscript --quiet
-          haxelib git flxanimate --quiet
+          haxelib install flxanimate --quiet
           haxelib install linc_luajit --quiet
 
       - name: Run Lime Setup
@@ -142,7 +142,7 @@ jobs:
           haxelib install flixel-ui --quiet
           haxelib install hscript --quiet
           haxelib install linc_luajit --quiet
-          haxelib git flxanimate --quiet 
+          haxelib install flxanimate --quiet 
 
       - name: Run Lime Setup
         shell: powershell
