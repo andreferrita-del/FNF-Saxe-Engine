@@ -60,7 +60,7 @@
     <define name="FLX_NO_DEBUG" />
     <define name="DISABLED_SCRIPTABLE" />
 
-    <!-- Android: apenas AArch64 (arm64-v8a) -->
+    <!-- Android: just AArch64 (arm64-v8a) -->
     <architecture name="arm64" if="android" />
     <architecture exclude="armv7" if="android" />
 
