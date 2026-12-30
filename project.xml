@@ -4,7 +4,7 @@
          file="SaxeEngine"
          package="com.saxengine.game"
          path="export"
-         version="0.2.0"
+         version="0.2.1"
          company="Saxe Engine" />
 
     <meta title="Saxe Engine"
@@ -55,6 +55,11 @@
     <haxelib name="flixel-addons" />
     <haxelib name="linc_luajit" />
     <haxelib name="hscript" />
+    <haxelib name="flxanimate" >
+
+    <!-- haxelib defs-->
+
+    <haxedef name="flxanimate" />
 
     <!-- Defines -->
     <define name="FLX_NO_DEBUG" />
