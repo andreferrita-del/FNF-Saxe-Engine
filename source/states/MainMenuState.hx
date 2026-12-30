@@ -40,10 +40,12 @@ class MainMenuState extends FlxState
         "story_mode",
         "freeplay",
         "donate",
-        "options"
+        "hitbox"
     ];
 
     private var selectedSomething:Bool = false;
+
+    private var hitboxText:FlxText;
 
     private var background:FlxSprite;
     private var magenta:FlxSprite;
@@ -228,6 +230,11 @@ class MainMenuState extends FlxState
             updateCheckStarted = true;
             checkForUpdates();
         }
+
+        hitboxText = new FlxText(0, FlxG.height - 70, FlxG.width, "");
+        hitboxText.setFormat(null, 32, FlxColor.WHITE, FlxTextAlign.CENTER);
+        hitboxText.alpha = 0;
+        add(hitboxText);
     }
 
     // UPDATE CHECKER
@@ -482,6 +489,12 @@ private function checkForUpdates():Void
             return;
         }
 
+        if (curSelected == 3)
+        {
+            toggleHitbox();
+            return;
+        }
+
         selectedSomething = true;
 
         playSound("confirmMenu");
@@ -535,11 +548,6 @@ private function checkForUpdates():Void
                     FlxG.switchState(
                         () -> new FreeplayState()
                     );
-
-                case 3:
-                    FlxG.switchState(
-                        () -> new OptionsState()
-                    );
             }
         });
     }
@@ -550,5 +558,19 @@ private function checkForUpdates():Void
             "assets/sounds/menus/" + name + ".ogg",
             0.7
         );
+    }
+
+    private function toggleHitbox():Void
+    {
+    var visible:Bool = !(FlxG.save.data.hitboxVisible != false);
+    FlxG.save.data.hitboxVisible = visible;
+    FlxG.save.flush();
+
+    playSound("confirmMenu");
+
+    FlxTween.cancelTweensOf(hitboxText);
+    hitboxText.text = "HITBOX: " + (visible ? "ON" : "OFF");
+    hitboxText.alpha = 1;
+    FlxTween.tween(hitboxText, {alpha: 0}, 0.5, {startDelay: 1});
     }
 }
