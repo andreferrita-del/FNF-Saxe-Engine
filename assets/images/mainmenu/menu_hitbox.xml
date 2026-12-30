@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TextureAtlas imagePath="menu_hitbox.png">
+  <SubTexture name="hitbox basic 0000" x="2" y="2" width="452" height="114"/>
+  <SubTexture name="hitbox basic 0001" x="2" y="120" width="452" height="114"/>
+  <SubTexture name="hitbox basic 0002" x="2" y="238" width="452" height="114"/>
+  <SubTexture name="hitbox white 0000" x="2" y="356" width="595" height="196"/>
+  <SubTexture name="hitbox white 0001" x="2" y="556" width="595" height="196"/>
+  <SubTexture name="hitbox white 0002" x="2" y="756" width="595" height="196"/>
+</TextureAtlas>
