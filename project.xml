@@ -55,7 +55,7 @@
     <haxelib name="flixel-addons" />
     <haxelib name="linc_luajit" />
     <haxelib name="hscript" />
-    <haxelib name="flxanimate" >
+    <haxelib name="flxanimate" />
 
     <!-- haxelib defs-->
 
