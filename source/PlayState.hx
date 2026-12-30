@@ -404,9 +404,27 @@ function preloadCharacters():Void
 
 public function swapCharacter(type:Int, name:String):Void
 {
-    var next = charCache.get(type + ":" + name);
+    if (type < 0 || type > 2 || name == null || name == "") return;
     var old = charSlot(type);
-    if (next == null || old == null || next == old) return;
+    if (old == null) return;
+
+    var key = type + ":" + name;
+    var next = charCache.get(key);
+    if (next == null)
+    {
+        var pos = switch (type)
+        {
+            case 0: stageManager.boyfriendPosition;
+            case 1: stageManager.opponentPosition;
+            default: stageManager.girlfriendPosition;
+        };
+        next = new Character(pos.x, pos.y, name, type == 0);
+        next.cameras = [camGame];
+        if (type == 0) next.flipX = false;
+        insert(members.indexOf(old), next);
+        charCache.set(key, next);
+    }
+    if (next == old) return;
 
     next.exists = true;
     next.alpha = old.alpha;
