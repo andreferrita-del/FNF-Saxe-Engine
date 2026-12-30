@@ -452,70 +452,10 @@ class EventLoader
     // CHANGE CHARACTER
     // --------------------------------------------------
 
-    private function changeCharacter(
-        value1:String,
-        value2:String
-    ):Void
-    {
-        var characterType = parseInt(value1, -1);
-
-        if (value2 == null || value2.length == 0)
-            return;
-
-        var oldCharacter:Character = null;
-
-        switch (characterType)
-        {
-            case 0:
-                oldCharacter = playState.boyfriend;
-
-            case 1:
-                oldCharacter = playState.dad;
-
-            case 2:
-                oldCharacter = playState.gf;
-
-            default:
-                trace("EventLoader: Invalid character type: " + value1);
-                return;
-        }
-
-        if (oldCharacter == null)
-            return;
-
-        var oldX = oldCharacter.x;
-        var oldY = oldCharacter.y;
-
-        var isPlayer = characterType == 0;
-
-        var newCharacter = new Character(
-            oldX,
-            oldY,
-            value2,
-            isPlayer
-        );
-
-        newCharacter.cameras = [playState.camGame];
-
-        playState.remove(oldCharacter, true);
-        oldCharacter.destroy();
-
-        playState.add(newCharacter);
-
-        switch (characterType)
-        {
-            case 0:
-                playState.boyfriend = newCharacter;
-
-            case 1:
-                playState.dad = newCharacter;
-
-            case 2:
-                playState.gf = newCharacter;
-        }
-
-        trace("EventLoader: Character changed to " + value2);
-    }
+    private function changeCharacter(value1:String, value2:String):Void
+{
+    playState.swapCharacter(parseInt(value1, -1), value2);
+}
 
     // --------------------------------------------------
     // FLASH CAMERA
