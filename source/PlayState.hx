@@ -58,6 +58,8 @@ class PlayState extends FlxState
     var noteType:String;
 }> = [];
 
+    public var charCache:Map<String, Character> = new Map();
+
     public static var STRUM_X:Float = 42;
     public static var STRUM_X_MIDDLESCROLL:Float = -278;
 
@@ -267,6 +269,8 @@ createHUD();
 
 eventLoader = new EventLoader(this);
 eventLoader.load(SONG.song);
+
+        preloadCharacters();
         
         sxc = new SXCManager();
 
@@ -356,6 +360,64 @@ startCountdown();
             playReceptorAnimation(note.noteData, "confirm");
 
         goodNoteHit(note);
+    }
+}
+
+function charSlot(type:Int):Character
+    return switch (type) { case 0: boyfriend; case 1: dad; default: gf; };
+
+function preloadCharacters():Void
+{
+    for (i in 0...3)
+    {
+        var c = charSlot(i);
+        if (c != null) charCache.set(i + ":" + c.curCharacter, c);
+    }
+
+    for (ev in eventLoader.events)
+        for (sub in ev.events)
+        {
+            if (sub.name != "Change Character") continue;
+
+            var type = Std.parseInt(sub.value1);
+            var name = sub.value2;
+            if (type == null || type < 0 || type > 2 || name == "") continue;
+            if (charCache.exists(type + ":" + name)) continue;
+
+            var pos = switch (type)
+            {
+                case 0: stageManager.boyfriendPosition;
+                case 1: stageManager.opponentPosition;
+                default: stageManager.girlfriendPosition;
+            };
+
+            var c = new Character(pos.x, pos.y, name, type == 0);
+            c.cameras = [camGame];
+            if (type == 0) c.flipX = false;
+            c.alpha = 0.001;
+
+            var index = members.indexOf(charSlot(type));
+            if (index >= 0) insert(index, c) else add(c);
+            charCache.set(type + ":" + name, c);
+        }
+}
+
+public function swapCharacter(type:Int, name:String):Void
+{
+    var next = charCache.get(type + ":" + name);
+    var old = charSlot(type);
+    if (next == null || old == null || next == old) return;
+
+    next.exists = true;
+    next.alpha = old.alpha;
+    old.exists = false;
+    next.dance();
+
+    switch (type)
+    {
+        case 0: boyfriend = next;
+        case 1: dad = next;
+        case 2: gf = next;
     }
 }
 
@@ -519,6 +581,9 @@ function finishCountdown():Void
         trace("Saxe: Could not load song: " + musicPath);
         trace(e);
     }
+
+    for (c in charCache)
+        if (c != boyfriend && c != dad && c != gf) c.exists = false;
 }
 
     
