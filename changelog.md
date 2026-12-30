@@ -1,3 +1,5 @@
-Version: 0.2.1
+Version: 0.2.0
 
-Testing
+ADDED:
+Update checker
+hitbox deactivator and activator
