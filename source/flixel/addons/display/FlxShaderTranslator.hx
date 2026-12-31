@@ -1,8 +1,10 @@
+
 package flixel.addons.display;
 
 import flixel.FlxCamera;
 import flixel.FlxSprite;
 import flixel.system.FlxAssets.FlxShader;
+
 import openfl.filters.ShaderFilter;
 import openfl.filters.BitmapFilter;
 
@@ -17,24 +19,19 @@ import sys.io.File;
 
 class FlxShaderTranslator
 {
-	// ============================================================
-	// INTERNAL STATE
-	// ============================================================
-
 	static var appliedSprites:Array<FlxSprite> = [];
 	static var appliedCameras:Array<FlxCamera> = [];
 
 	static var previousShaders:Map<FlxSprite, Dynamic> = new Map();
 	static var previousFilters:Map<FlxCamera, Array<BitmapFilter>> = new Map();
 
-	// ============================================================
 	// SOURCE LOADING
-	// ============================================================
 
-	/**
-	 * Creates a shader from source code (crash-protected)
-	 */
-	public static function fromSource(fragmentSource:String, ?vertexSource:String, ?shaderName:String = "unnamed"):FlxShader
+	public static function fromSource(
+		fragmentSource:String,
+		?vertexSource:String,
+		?shaderName:String = "unnamed"
+	):FlxShader
 	{
 		if (fragmentSource == null || fragmentSource.length == 0)
 			throw "Fragment shader source is empty";
@@ -42,18 +39,24 @@ class FlxShaderTranslator
 		if (vertexSource != null && vertexSource.length == 0)
 			vertexSource = null;
 
-		var shader = new ErrorHandledRuntimeShader(shaderName, fragmentSource, vertexSource);
+		var shader = new ErrorHandledRuntimeShader(
+			shaderName,
+			fragmentSource,
+			vertexSource
+		);
+
 		ShaderErrorHandler.attach(shader);
+
 		return shader;
 	}
 
-	/**
-	 * Loads a shader from a .frag / .glsl file
-	 */
-	public static function fromFile(path:String, ?shaderName:String = null):FlxShader
+	public static function fromFile(
+		path:String,
+		?shaderName:String = null
+	):FlxShader
 	{
 		#if sys
-		if (path == null || path == "")
+		if (path == null || path.length == 0)
 			throw "Shader path is empty";
 
 		if (!FileSystem.exists(path))
@@ -67,14 +70,18 @@ class FlxShaderTranslator
 		if (source == null || source.length == 0)
 			throw "Shader file is empty: " + path;
 
-		// Automatic name based on the file
 		if (shaderName == null)
 		{
-			var parts = path.replace("\\", "/").split("/");
+			var normalizedPath = StringTools.replace(path, "\\", "/");
+			var parts = normalizedPath.split("/");
 			var fileName = parts[parts.length - 1];
-			shaderName = fileName.indexOf(".") != -1 
-				? fileName.substr(0, fileName.lastIndexOf(".")) 
-				: fileName;
+
+			var dotIndex = fileName.lastIndexOf(".");
+
+			if (dotIndex > 0)
+				shaderName = fileName.substr(0, dotIndex);
+			else
+				shaderName = fileName;
 		}
 
 		return fromSource(source, null, shaderName);
@@ -83,14 +90,15 @@ class FlxShaderTranslator
 		#end
 	}
 
-	public static function loadShader(path:String, ?shaderName:String = null):FlxShader
+	public static function loadShader(
+		path:String,
+		?shaderName:String = null
+	):FlxShader
 	{
 		return fromFile(path, shaderName);
 	}
 
-	// ============================================================
 	// SHADER APPLICATION
-	// ============================================================
 
 	public static function apply(target:Dynamic, shader:FlxShader):Bool
 	{
@@ -105,6 +113,7 @@ class FlxShaderTranslator
 			var sprite:FlxSprite = cast target;
 
 			remove(sprite);
+
 			previousShaders.set(sprite, sprite.shader);
 			sprite.shader = shader;
 
@@ -121,13 +130,15 @@ class FlxShaderTranslator
 			remove(camera);
 
 			var oldFilters:Array<BitmapFilter> = [];
+
 			if (camera.filters != null)
 				oldFilters = camera.filters.copy();
 
 			previousFilters.set(camera, oldFilters);
 
-			var filters:Array<BitmapFilter> = oldFilters.copy();
+			var filters = oldFilters.copy();
 			filters.push(new ShaderFilter(shader));
+
 			camera.filters = filters;
 
 			if (!appliedCameras.contains(camera))
@@ -139,9 +150,7 @@ class FlxShaderTranslator
 		throw "Unsupported shader target";
 	}
 
-	// ============================================================
 	// SHADER REMOVAL
-	// ============================================================
 
 	public static function remove(target:Dynamic):Void
 	{
@@ -181,22 +190,26 @@ class FlxShaderTranslator
 		while (appliedSprites.length > 0)
 		{
 			var sprite = appliedSprites[0];
+
 			if (sprite == null)
 			{
 				appliedSprites.shift();
 				continue;
 			}
+
 			remove(sprite);
 		}
 
 		while (appliedCameras.length > 0)
 		{
 			var camera = appliedCameras[0];
+
 			if (camera == null)
 			{
 				appliedCameras.shift();
 				continue;
 			}
+
 			remove(camera);
 		}
 
@@ -204,16 +217,14 @@ class FlxShaderTranslator
 		previousFilters.clear();
 	}
 
-	// ============================================================
-	// UNIFORM HELPERS
-	// ============================================================
+	// UNIFORM VALIDATION
 
 	static function validate(shader:FlxShader, name:String):Void
 	{
 		if (shader == null)
 			throw "Shader is null";
 
-		if (name == null || name == "")
+		if (name == null || name.length == 0)
 			throw "Uniform name is empty";
 
 		if (shader.data == null)
@@ -228,131 +239,191 @@ class FlxShaderTranslator
 		validate(shader, name);
 
 		var uniform = Reflect.field(shader.data, name);
+
 		if (uniform == null)
 			throw "Uniform is null: " + name;
 
 		return uniform;
 	}
 
-	static function setUniformValue(shader:FlxShader, name:String, value:Dynamic):Void
+	static function setUniformValue(
+		shader:FlxShader,
+		name:String,
+		value:Dynamic
+	):Void
 	{
 		Reflect.setField(getUniform(shader, name), "value", value);
 	}
 
-	static function getUniformValue(shader:FlxShader, name:String):Dynamic
+	static function getUniformValue(
+		shader:FlxShader,
+		name:String
+	):Dynamic
 	{
 		return Reflect.field(getUniform(shader, name), "value");
 	}
 
-	// ============================================================
 	// FLOAT
-	// ============================================================
 
-	public static function setFloat(shader:FlxShader, name:String, value:Float):Void
+	public static function setFloat(
+		shader:FlxShader,
+		name:String,
+		value:Float
+	):Void
 	{
 		setUniformValue(shader, name, [value]);
 	}
 
-	public static function getFloat(shader:FlxShader, name:String):Null<Float>
+	public static function getFloat(
+		shader:FlxShader,
+		name:String
+	):Null<Float>
 	{
 		var value:Dynamic = getUniformValue(shader, name);
+
 		if (value == null || value.length == 0)
 			return null;
+
 		return cast value[0];
 	}
 
-	public static function setFloatArray(shader:FlxShader, name:String, values:Array<Float>):Void
+	public static function setFloatArray(
+		shader:FlxShader,
+		name:String,
+		values:Array<Float>
+	):Void
 	{
 		if (values == null)
 			throw "Float array cannot be null";
+
 		setUniformValue(shader, name, values);
 	}
 
-	public static function getFloatArray(shader:FlxShader, name:String):Array<Float>
+	public static function getFloatArray(
+		shader:FlxShader,
+		name:String
+	):Array<Float>
 	{
 		return cast getUniformValue(shader, name);
 	}
 
-	// ============================================================
 	// INT
-	// ============================================================
 
-	public static function setInt(shader:FlxShader, name:String, value:Int):Void
+	public static function setInt(
+		shader:FlxShader,
+		name:String,
+		value:Int
+	):Void
 	{
 		setUniformValue(shader, name, [value]);
 	}
 
-	public static function getInt(shader:FlxShader, name:String):Null<Int>
+	public static function getInt(
+		shader:FlxShader,
+		name:String
+	):Null<Int>
 	{
 		var value:Dynamic = getUniformValue(shader, name);
+
 		if (value == null || value.length == 0)
 			return null;
+
 		return cast value[0];
 	}
 
-	public static function setIntArray(shader:FlxShader, name:String, values:Array<Int>):Void
+	public static function setIntArray(
+		shader:FlxShader,
+		name:String,
+		values:Array<Int>
+	):Void
 	{
 		if (values == null)
 			throw "Integer array cannot be null";
+
 		setUniformValue(shader, name, values);
 	}
 
-	public static function getIntArray(shader:FlxShader, name:String):Array<Int>
+	public static function getIntArray(
+		shader:FlxShader,
+		name:String
+	):Array<Int>
 	{
 		return cast getUniformValue(shader, name);
 	}
 
-	// ============================================================
 	// BOOL
-	// ============================================================
 
-	public static function setBool(shader:FlxShader, name:String, value:Bool):Void
+	public static function setBool(
+		shader:FlxShader,
+		name:String,
+		value:Bool
+	):Void
 	{
 		setUniformValue(shader, name, [value]);
 	}
 
-	public static function getBool(shader:FlxShader, name:String):Null<Bool>
+	public static function getBool(
+		shader:FlxShader,
+		name:String
+	):Null<Bool>
 	{
 		var value:Dynamic = getUniformValue(shader, name);
+
 		if (value == null || value.length == 0)
 			return null;
+
 		return cast value[0];
 	}
 
-	public static function setBoolArray(shader:FlxShader, name:String, values:Array<Bool>):Void
+	public static function setBoolArray(
+		shader:FlxShader,
+		name:String,
+		values:Array<Bool>
+	):Void
 	{
 		if (values == null)
 			throw "Boolean array cannot be null";
+
 		setUniformValue(shader, name, values);
 	}
 
-	public static function getBoolArray(shader:FlxShader, name:String):Array<Bool>
+	public static function getBoolArray(
+		shader:FlxShader,
+		name:String
+	):Array<Bool>
 	{
 		return cast getUniformValue(shader, name);
 	}
 
-	// ============================================================
 	// SAMPLER 2D
-	// ============================================================
 
-	public static function setSampler2D(shader:FlxShader, name:String, bitmap:Dynamic):Void
+	public static function setSampler2D(
+		shader:FlxShader,
+		name:String,
+		bitmap:Dynamic
+	):Void
 	{
 		Reflect.setField(getUniform(shader, name), "input", bitmap);
 	}
 
-	public static function getSampler2D(shader:FlxShader, name:String):Dynamic
+	public static function getSampler2D(
+		shader:FlxShader,
+		name:String
+	):Dynamic
 	{
 		return Reflect.field(getUniform(shader, name), "input");
 	}
 
-	// ============================================================
 	// UNIFORM ACCESS
-	// ============================================================
 
-	public static function hasUniform(shader:FlxShader, name:String):Bool
+	public static function hasUniform(
+		shader:FlxShader,
+		name:String
+	):Bool
 	{
 		if (shader == null || shader.data == null)
 			return false;
+
 		return Reflect.hasField(shader.data, name);
 	}
 
@@ -360,6 +431,7 @@ class FlxShaderTranslator
 	{
 		if (shader == null || shader.data == null)
 			return [];
+
 		return Reflect.fields(shader.data);
 	}
 }
