@@ -1,4 +1,3 @@
-
 package characters;
 
 import flixel.FlxSprite;
@@ -8,6 +7,7 @@ import openfl.utils.Assets;
 import openfl.display.BitmapData;
 import haxe.Json;
 import backend.ModPaths;
+import StringTools;
 
 #if sys
 import sys.FileSystem;
@@ -51,6 +51,9 @@ class Character extends FlxSprite
 
     public var singDuration:Float = 1.0;
 
+    // Nome da animação atual, compartilhado entre Sparrow e FlxAnimate.
+    public var currentAnimName:String = "";
+
     public var cameraPosition:FlxPoint;
     public var characterOffset:FlxPoint;
 
@@ -83,6 +86,7 @@ class Character extends FlxSprite
     {
         curCharacter = character;
         singDuration = 1.0;
+        currentAnimName = "";
 
         var basePath = "assets/data/characters/" + character + "/";
         var jsonPath = basePath + "character.json";
@@ -289,6 +293,8 @@ class Character extends FlxSprite
             animation.play(animName, force, reversed, frame);
         }
 
+        currentAnimName = animName;
+
         if (config != null && config.animations != null)
         {
             for (anim in config.animations)
@@ -384,14 +390,19 @@ class Character extends FlxSprite
                 return;
         }
 
-        var currentAnim:String;
+        var currentAnim:String = "";
 
         #if flxanimate
         if (isAnimateAtlas)
-            currentAnim = atlas.anim.name;
+        {
+            currentAnim = currentAnimName;
+        }
         else
         #end
-            currentAnim = animation.curAnim.name;
+        {
+            if (animation.curAnim != null)
+                currentAnim = animation.curAnim.name;
+        }
 
         if (!StringTools.startsWith(currentAnim, "sing"))
             return;
@@ -461,6 +472,7 @@ class Character extends FlxSprite
         }
 
         config = null;
+        currentAnimName = "";
 
         super.destroy();
     }
