@@ -422,6 +422,25 @@ class StoryMenuState extends FlxState
         return;
     }
 
+    var difficulty:String = "NORMAL";
+
+    if (week.difficulties != null && week.difficulties.length > 0)
+    {
+        if (curDifficulty < 0 || curDifficulty >= week.difficulties.length)
+            curDifficulty = 0;
+
+        difficulty = week.difficulties[curDifficulty];
+    }
+
+    PlayState.storyPlaylist = [];
+
+    for (song in week.songs)
+        PlayState.storyPlaylist.push(song.name);
+
+    PlayState.storySongIndex = 0;
+    PlayState.storyDifficulty = difficulty;
+    PlayState.isStoryMode = true;
+
     selected = true;
 
     FlxG.sound.play(
@@ -429,21 +448,12 @@ class StoryMenuState extends FlxState
         0.7
     );
 
-    var firstSong:String = week.songs[0].name;
-    var difficulty:String = "NORMAL";
-
-    if (week.difficulties != null &&
-        week.difficulties.length > 0)
-    {
-        difficulty = week.difficulties[curDifficulty];
-    }
-
-    trace("Selected week: " + week.fileName);
-    trace("Starting song: " + firstSong);
+    trace("Starting Story Mode: " + week.fileName);
+    trace("Songs: " + PlayState.storyPlaylist.length);
     trace("Difficulty: " + difficulty);
 
     FlxG.switchState(
-        () -> new PlayState(firstSong)
+        () -> new PlayState(PlayState.storyPlaylist[0])
     );
 }
 }
