@@ -1,5 +1,7 @@
 package shaders;
 
+import shaders.IErrorHandler;
+
 /**
  * Centralized shader error handler.
  * Call ShaderErrorHandler.init() once during engine boot.
