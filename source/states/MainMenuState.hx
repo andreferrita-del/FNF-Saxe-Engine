@@ -551,7 +551,7 @@ private function checkForUpdates():Void
                     );
 
                 case 2:
-                    
+                    openSubState(new ModsSubState());
             }
         });
     }
