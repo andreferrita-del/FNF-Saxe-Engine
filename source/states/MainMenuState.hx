@@ -1,580 +1,215 @@
 
 package states;
 
+import backend.ModManager;
+import backend.ModManager.SaxeModInfo;
+import ui.FlxVirtualPad;
+import ui.FlxVirtualPad.FlxDPadMode;
+import ui.FlxVirtualPad.FlxActionMode;
 import flixel.FlxG;
-import flixel.FlxState;
-import flixel.FlxSprite;
-import flixel.group.FlxGroup.FlxTypedGroup;
+import flixel.FlxSubState;
 import flixel.text.FlxText;
-import flixel.text.FlxText.FlxTextAlign;
+import flixel.text.FlxTextAlign;
 import flixel.util.FlxColor;
-import flixel.util.FlxTimer;
-import flixel.tweens.FlxTween;
-import flixel.tweens.FlxEase;
-import flixel.graphics.frames.FlxAtlasFrames;
 
-import lime.app.Application;
-
-import openfl.net.URLLoader;
-import openfl.net.URLRequest;
-import openfl.events.Event;
-import openfl.events.IOErrorEvent;
-
-import options.OptionsState;
-import states.UpdatePromptState;
-
-class MainMenuState extends FlxState
+class ModsSubState extends FlxSubState
 {
-    public static var curSelected:Int = 0;
-    public static var updateCheckStarted:Bool = false;
+    var mods:Array<SaxeModInfo> = [];
+    var selected:Int = 0;
+    var scroll:Int = 0;
+    var visibleItems:Int = 7;
 
-    private static inline var CHANGELOG_URL:String =
-        "https://raw.githubusercontent.com/andreferrita-del/FNF-Saxe-Engine/main/changelog.md";
+    var titleText:FlxText;
+    var listText:FlxText;
+    var infoText:FlxText;
+    var controlsText:FlxText;
 
-    private static inline var RELEASES_URL:String =
-        "https://github.com/andreferrita-del/FNF-Saxe-Engine/releases";
+    var virtualPad:FlxVirtualPad;
 
-    private var menuItems:FlxTypedGroup<FlxSprite>;
-
-    private var options:Array<String> = [
-        "story_mode",
-        "freeplay",
-        "mods",
-        "donate",
-        "hitbox"
-    ];
-
-    private var selectedSomething:Bool = false;
-
-    private var hitboxText:FlxText;
-
-    private var background:FlxSprite;
-    private var magenta:FlxSprite;
-    private var overlay:FlxSprite;
+    var dragStartY:Float = 0;
+    var draggingList:Bool = false;
 
     override public function create():Void
     {
         super.create();
 
-        selectedSomething = false;
-        FlxG.mouse.visible = true;
+        cameras = [FlxG.camera];
+        FlxG.camera.bgColor = FlxColor.fromRGB(12, 12, 24);
 
-        // Background
-        background = new FlxSprite();
+        mods = ModManager.getAllMods();
 
-        background.loadGraphic(
-            "assets/images/menu-ui/menuBG.png"
-        );
+        titleText = new FlxText(0, 20, FlxG.width, "SAXE ENGINE - MODS");
+        titleText.setFormat(null, 24, FlxColor.WHITE, FlxTextAlign.CENTER);
+        add(titleText);
 
-        background.setGraphicSize(
-            FlxG.width,
-            FlxG.height
-        );
+        listText = new FlxText(25, 80, FlxG.width - 50, "");
+        listText.setFormat(null, 17, FlxColor.WHITE, FlxTextAlign.LEFT);
+        add(listText);
 
-        background.updateHitbox();
-        background.screenCenter();
+        infoText = new FlxText(20, FlxG.height - 175, FlxG.width - 40, "");
+        infoText.setFormat(null, 13, FlxColor.GRAY, FlxTextAlign.CENTER);
+        add(infoText);
 
-        add(background);
+        controlsText = new FlxText(0, FlxG.height - 115, FlxG.width, "UP/DOWN: Navegar    A: Alternar    B: Reiniciar");
+        controlsText.setFormat(null, 12, FlxColor.WHITE, FlxTextAlign.CENTER);
+        add(controlsText);
 
-        // Magenta effect
-        magenta = new FlxSprite();
+        virtualPad = new FlxVirtualPad(FlxDPadMode.FULL, FlxActionMode.A_B);
 
-        magenta.loadGraphic(
-            "assets/images/menu-ui/menuBG.png"
-        );
-
-        magenta.setGraphicSize(
-            FlxG.width,
-            FlxG.height
-        );
-
-        magenta.updateHitbox();
-        magenta.screenCenter();
-
-        magenta.color = 0xFFFD719B;
-        magenta.alpha = 0;
-
-        add(magenta);
-
-        // Dark overlay
-        overlay = new FlxSprite();
-
-        overlay.makeGraphic(
-            FlxG.width,
-            FlxG.height,
-            FlxColor.fromRGB(0, 0, 0, 110)
-        );
-
-        add(overlay);
-
-        // Title
-        var title = new FlxText(
-            0,
-            55,
-            FlxG.width,
-            "SAXE ENGINE"
-        );
-
-        title.setFormat(
-            null,
-            52,
-            FlxColor.WHITE,
-            FlxTextAlign.CENTER
-        );
-
-        add(title);
-
-        // Subtitle
-        var subtitle = new FlxText(
-            0,
-            120,
-            FlxG.width,
-            "A FRIDAY NIGHT FUNKIN' ENGINE"
-        );
-
-        subtitle.setFormat(
-            null,
-            18,
-            FlxColor.WHITE,
-            FlxTextAlign.CENTER
-        );
-
-        add(subtitle);
-
-        // Menu sprites
-        menuItems = new FlxTypedGroup<FlxSprite>();
-        add(menuItems);
-
-        var startY:Float = 230;
-        var spacing:Float = 120;
-
-        for (i in 0...options.length)
+        virtualPad.buttonUp.onDown.callback = function()
         {
-            var name = options[i];
+            moveSelection(-1);
+        };
 
-            var item = new FlxSprite();
-
-            var imagePath =
-                "assets/images/mainmenu/menu_" +
-                name + ".png";
-
-            var xmlPath =
-                "assets/images/mainmenu/menu_" +
-                name + ".xml";
-
-            item.frames = FlxAtlasFrames.fromSparrow(
-                imagePath,
-                xmlPath
-            );
-
-            item.animation.addByPrefix(
-                "idle",
-                name + " basic",
-                24,
-                true
-            );
-
-            item.animation.addByPrefix(
-                "selected",
-                name + " white",
-                24,
-                true
-            );
-
-            item.animation.play("idle");
-
-            item.scale.set(0.65, 0.65);
-            item.updateHitbox();
-
-            item.x = (FlxG.width - item.width) / 2;
-            item.y = startY + (i * spacing);
-
-            item.ID = i;
-            item.antialiasing = true;
-
-            menuItems.add(item);
-        }
-
-        // Version
-        var version = new FlxText(
-            12,
-            FlxG.height - 30,
-            FlxG.width,
-            "Saxe Engine " + Application.current.meta.get("version")
-        );
-
-        version.setFormat(
-            null,
-            14,
-            FlxColor.GRAY,
-            FlxTextAlign.LEFT
-        );
-
-        add(version);
-
-        // Initial selection
-        if (curSelected < 0 || curSelected >= options.length)
-            curSelected = 0;
-
-        changeItem(0);
-
-        // Music
-        FlxG.sound.playMusic(
-            "assets/music/freakyMenu.ogg",
-            0.7,
-            true
-        );
-
-        // Update checker
-        if (!updateCheckStarted)
+        virtualPad.buttonDown.onDown.callback = function()
         {
-            updateCheckStarted = true;
-            checkForUpdates();
-        }
+            moveSelection(1);
+        };
 
-        hitboxText = new FlxText(0, FlxG.height - 70, FlxG.width, "");
-        hitboxText.setFormat(null, 32, FlxColor.BLACK, FlxTextAlign.CENTER);
-        hitboxText.alpha = 0;
-        add(hitboxText);
-    }
-
-    // UPDATE CHECKER
-
-    
-private function checkForUpdates():Void
-{
-    var loader = new URLLoader();
-
-    loader.addEventListener(Event.COMPLETE, function(e:Event):Void
-    {
-        var data:String = Std.string(loader.data);
-
-        trace("UPDATE: Changelog received");
-
-        if (data == null || data.length == 0)
+        virtualPad.buttonA.onDown.callback = function()
         {
-            trace("UPDATE ERROR: Empty changelog");
-            updateCheckStarted = false;
-            return;
-        }
+            toggleSelected();
+        };
 
-        var lines = data.split("\n");
-
-        if (lines.length == 0)
+        virtualPad.buttonB.onDown.callback = function()
         {
-            trace("UPDATE ERROR: No lines");
-            updateCheckStarted = false;
-            return;
-        }
+            restartGame();
+        };
 
-        var firstLine = StringTools.trim(
-            StringTools.replace(lines[0], "\r", "")
-        );
+        add(virtualPad);
 
-        trace("UPDATE: First line = " + firstLine);
-
-        if (!StringTools.startsWith(firstLine, "Version:"))
-        {
-            trace("UPDATE ERROR: Invalid version format");
-            updateCheckStarted = false;
-            return;
-        }
-
-        var latestVersion = StringTools.trim(
-            firstLine.substr("Version:".length)
-        );
-
-        var installedVersion = Std.string(
-            Application.current.meta.get("version")
-        );
-
-        trace("UPDATE: Latest = " + latestVersion);
-        trace("UPDATE: Installed = " + installedVersion);
-
-        if (isNewerVersion(latestVersion, installedVersion))
-{
-    trace("UPDATE: New version detected!");
-
-    Application.current.window.alert(
-        "A new update was detected!\n\nInstalled: "
-        + installedVersion
-        + "\nLatest: "
-        + latestVersion,
-        "Saxe Engine - Update Checker"
-    );
-
-    FlxG.switchState(
-    () -> new UpdatePromptState(
-        latestVersion,
-        installedVersion,
-        RELEASES_URL,
-        data
-    )
-);
-}
-        else
-        {
-            trace("UPDATE: No update available");
-        }
-    });
-
-    loader.addEventListener(IOErrorEvent.IO_ERROR, function(e:IOErrorEvent):Void
-    {
-        trace("UPDATE ERROR: " + e.text);
-        updateCheckStarted = false;
-    });
-
-    try
-    {
-        loader.load(new URLRequest(CHANGELOG_URL));
-    }
-    catch (e:Dynamic)
-    {
-        trace("UPDATE ERROR: " + Std.string(e));
-        updateCheckStarted = false;
-    }
-}
-
-
-    private function isNewerVersion(
-        latest:String,
-        installed:String
-    ):Bool
-    {
-        var latestParts = latest.split(".");
-        var installedParts = installed.split(".");
-
-        var count = Std.int(
-            Math.max(latestParts.length, installedParts.length)
-        );
-
-        for (i in 0...count)
-        {
-            var latestPart = i < latestParts.length
-                ? Std.parseInt(latestParts[i])
-                : 0;
-
-            var installedPart = i < installedParts.length
-                ? Std.parseInt(installedParts[i])
-                : 0;
-
-            if (latestPart == null || installedPart == null)
-                return false;
-
-            if (latestPart > installedPart)
-                return true;
-
-            if (latestPart < installedPart)
-                return false;
-        }
-
-        return false;
+        refreshList();
     }
 
     override public function update(elapsed:Float):Void
     {
         super.update(elapsed);
 
-        // Music volume
-        if (FlxG.sound.music != null)
-        {
-            if (FlxG.sound.music.volume < 0.8)
-            {
-                FlxG.sound.music.volume += 0.5 * elapsed;
+        if (FlxG.keys.justPressed.UP)
+            moveSelection(-1);
 
-                if (FlxG.sound.music.volume > 0.8)
-                    FlxG.sound.music.volume = 0.8;
+        if (FlxG.keys.justPressed.DOWN)
+            moveSelection(1);
+
+        if (FlxG.keys.justPressed.ENTER || FlxG.keys.justPressed.SPACE || FlxG.keys.justPressed.A)
+            toggleSelected();
+
+        if (FlxG.keys.justPressed.ESCAPE || FlxG.keys.justPressed.B || FlxG.keys.justPressed.BACKSPACE)
+            restartGame();
+
+        if (FlxG.mouse.wheel != 0)
+            moveSelection(FlxG.mouse.wheel > 0 ? -1 : 1);
+
+        if (FlxG.mouse.justPressed)
+        {
+            if (FlxG.mouse.y < FlxG.height - 190)
+            {
+                draggingList = true;
+                dragStartY = FlxG.mouse.y;
             }
         }
 
-        if (selectedSomething)
-            return;
-
-        // Keyboard navigation
-        var up:Bool =
-            FlxG.keys.justPressed.UP ||
-            FlxG.keys.justPressed.W;
-
-        var down:Bool =
-            FlxG.keys.justPressed.DOWN ||
-            FlxG.keys.justPressed.S;
-
-        var accept:Bool =
-            FlxG.keys.justPressed.ENTER ||
-            FlxG.keys.justPressed.SPACE;
-
-        var back:Bool =
-            FlxG.keys.justPressed.ESCAPE;
-
-        // Navigation
-        if (up)
+        if (FlxG.mouse.justReleased && draggingList)
         {
-            playSound("scrollMenu");
-            changeItem(-1);
+            var difference = FlxG.mouse.y - dragStartY;
+
+            if (Math.abs(difference) > 25)
+                moveSelection(difference > 0 ? -1 : 1);
+
+            draggingList = false;
         }
-        else if (down)
-        {
-            playSound("scrollMenu");
-            changeItem(1);
-        }
-
-        // Mouse navigation
-        menuItems.forEach(function(item:FlxSprite)
-        {
-            if (FlxG.mouse.overlaps(item))
-            {
-                if (curSelected != item.ID)
-                {
-                    playSound("scrollMenu");
-                    changeItem(item.ID - curSelected);
-                }
-
-                if (FlxG.mouse.justPressed)
-                    accept = true;
-            }
-        });
-
-        // Back
-        if (back)
-        {
-            playSound("cancelMenu");
-            return;
-        }
-
-        // Confirm
-        if (accept)
-            selectItem();
     }
 
-    private function changeItem(change:Int):Void
+    function refreshList():Void
     {
-        curSelected += change;
+        mods = ModManager.getAllMods();
 
-        while (curSelected >= options.length)
-            curSelected -= options.length;
-
-        while (curSelected < 0)
-            curSelected += options.length;
-
-        menuItems.forEach(function(item:FlxSprite)
+        if (mods == null || mods.length == 0)
         {
-            var selected:Bool = item.ID == curSelected;
-
-            if (selected)
-            {
-                item.animation.play("selected", true);
-                item.scale.set(0.72, 0.72);
-            }
-            else
-            {
-                item.animation.play("idle", true);
-                item.scale.set(0.65, 0.65);
-            }
-
-            item.updateHitbox();
-        });
-    }
-
-    private function selectItem():Void
-    {
-        if (selectedSomething)
-            return;
-
-        // Donate opens the website without activating selection.
-        if (curSelected == 3)
-        {
-            FlxG.openURL(
-                "https://github.com/andreferrita-del/FNF-Saxe-Engine/"
-            );
-
+            listText.text = "Nenhum mod encontrado.\n\nDiretorio: " + ModManager.modsDirectory;
+            infoText.text = "Coloque seus mods dentro da pasta SaxeMods.";
             return;
         }
 
-        if (curSelected == 4)
+        if (selected < 0)
+            selected = 0;
+
+        if (selected >= mods.length)
+            selected = mods.length - 1;
+
+        if (selected < scroll)
+            scroll = selected;
+
+        if (selected >= scroll + visibleItems)
+            scroll = selected - visibleItems + 1;
+
+        var output = "";
+        var end = Std.int(Math.min(mods.length, scroll + visibleItems));
+
+        for (i in scroll...end)
         {
-            toggleHitbox();
-            return;
+            var mod = mods[i];
+            var marker = i == selected ? "> " : "  ";
+            var status = mod.enabled ? "[ON]" : "[OFF]";
+
+            output += marker + status + " " + mod.name + "\n";
+            output += "    ID: " + mod.id + "\n\n";
         }
 
-        selectedSomething = true;
+        listText.text = output;
 
-        playSound("confirmMenu");
+        var current = mods[selected];
 
-        FlxTween.tween(
-            magenta,
-            {alpha: 0.8},
-            0.25,
-            {
-                ease: FlxEase.quadOut
-            }
-        );
-
-        // Fade other options
-        menuItems.forEach(function(item:FlxSprite)
-        {
-            if (item.ID != curSelected)
-            {
-                FlxTween.tween(
-                    item,
-                    {alpha: 0},
-                    0.35,
-                    {
-                        ease: FlxEase.quadOut
-                    }
-                );
-            }
-            else
-            {
-                FlxTween.tween(
-                    item.scale,
-                    {x: 0.85, y: 0.85},
-                    0.3,
-                    {
-                        ease: FlxEase.quadOut
-                    }
-                );
-            }
-        });
-
-        new FlxTimer().start(2.0, function(timer)
-        {
-            switch (curSelected)
-            {
-                case 0:
-                    FlxG.switchState(
-                        () -> new StoryMenuState()
-                    );
-
-                case 1:
-                    FlxG.switchState(
-                        () -> new FreeplayState()
-                    );
-
-                case 2:
-                    openSubState(new ModsSubState());
-            }
-        });
+        infoText.text = "Mod: " + current.name
+            + " | Versao: " + current.version
+            + " | Autor: " + current.author
+            + "\n" + current.description
+            + "\n" + (current.enabled ? "ATIVADO" : "DESATIVADO")
+            + " | " + (selected + 1) + "/" + mods.length;
     }
 
-    private function playSound(name:String):Void
+    function moveSelection(amount:Int):Void
     {
-        FlxG.sound.play(
-            "assets/sounds/menus/" + name + ".ogg",
-            0.7
-        );
+        if (mods == null || mods.length == 0)
+            return;
+
+        selected += amount;
+
+        if (selected < 0)
+            selected = mods.length - 1;
+
+        if (selected >= mods.length)
+            selected = 0;
+
+        refreshList();
     }
 
-    private function toggleHitbox():Void
+    function toggleSelected():Void
     {
-    var visible:Bool = !(FlxG.save.data.hitboxVisible != false);
-    FlxG.save.data.hitboxVisible = visible;
-    FlxG.save.flush();
+        if (mods == null || mods.length == 0)
+            return;
 
-    playSound("confirmMenu");
+        var mod = mods[selected];
+        var newState = !mod.enabled;
 
-    FlxTween.cancelTweensOf(hitboxText);
-    hitboxText.text = "HITBOX: " + (visible ? "ON" : "OFF");
-    hitboxText.alpha = 1;
-    FlxTween.tween(hitboxText, {alpha: 0}, 0.5, {startDelay: 1});
+        if (ModManager.setModEnabled(mod.id, newState))
+        {
+            refreshList();
+        }
+        else
+        {
+            infoText.text = "Nao foi possivel alterar o estado do mod.";
+        }
+    }
+
+    function restartGame():Void
+    {
+        FlxG.resetGame();
+    }
+
+    override public function destroy():Void
+    {
+        virtualPad = null;
+        super.destroy();
     }
 }
