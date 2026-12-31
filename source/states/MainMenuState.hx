@@ -9,7 +9,7 @@ import ui.FlxVirtualPad.FlxActionMode;
 import flixel.FlxG;
 import flixel.FlxSubState;
 import flixel.text.FlxText;
-import flixel.text.FlxTextAlign;
+import flixel.text.FlxText.FlxTextAlign;
 import flixel.util.FlxColor;
 
 class ModsSubState extends FlxSubState
