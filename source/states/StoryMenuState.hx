@@ -410,39 +410,40 @@ class StoryMenuState extends FlxState
     }
 
     function selectWeek():Void
+{
+    if (weeks.length == 0)
+        return;
+
+    var week:SaxeWeek = weeks[curWeek];
+
+    if (week.songs == null || week.songs.length == 0)
     {
-        if (weeks.length == 0)
-            return;
-
-        var week:SaxeWeek = weeks[curWeek];
-
-        if (week.songs == null || week.songs.length == 0)
-        {
-            trace("This week has no songs.");
-            return;
-        }
-
-        selected = true;
-
-        FlxG.sound.play(
-            "assets/sounds/menus/confirmMenu.ogg",
-            0.7
-        );
-
-        trace("Selected week: " + week.fileName);
-
-        if (week.difficulties != null &&
-            week.difficulties.length > 0)
-        {
-            trace(
-                "Difficulty: " +
-                week.difficulties[curDifficulty]
-            );
-        }
-
-        
-        FlxG.switchState(
-            () -> new PlayState("tutorial")
-        );
+        trace("This week has no songs.");
+        return;
     }
+
+    selected = true;
+
+    FlxG.sound.play(
+        "assets/sounds/menus/confirmMenu.ogg",
+        0.7
+    );
+
+    var firstSong:String = week.songs[0].name;
+    var difficulty:String = "NORMAL";
+
+    if (week.difficulties != null &&
+        week.difficulties.length > 0)
+    {
+        difficulty = week.difficulties[curDifficulty];
+    }
+
+    trace("Selected week: " + week.fileName);
+    trace("Starting song: " + firstSong);
+    trace("Difficulty: " + difficulty);
+
+    FlxG.switchState(
+        () -> new PlayState(firstSong)
+    );
+}
 }
