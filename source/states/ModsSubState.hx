@@ -1,3 +1,4 @@
+
 package states;
 
 import backend.ModManager;
@@ -49,7 +50,7 @@ class ModsSubState extends FlxSubState
         infoText.setFormat(null, 13, FlxColor.GRAY, FlxTextAlign.CENTER);
         add(infoText);
 
-        controlsText = new FlxText(0, FlxG.height - 115, FlxG.width, "UP/DOWN: Navegar    A: Alternar    B: Reiniciar");
+        controlsText = new FlxText(0, FlxG.height - 115, FlxG.width, "UP/DOWN: Navigate    A: Toggle    B: Restart");
         controlsText.setFormat(null, 12, FlxColor.WHITE, FlxTextAlign.CENTER);
         add(controlsText);
 
@@ -125,8 +126,8 @@ class ModsSubState extends FlxSubState
 
         if (mods == null || mods.length == 0)
         {
-            listText.text = "Nenhum mod encontrado.\n\nDiretorio: " + ModManager.modsDirectory;
-            infoText.text = "Coloque seus mods dentro da pasta SaxeMods.";
+            listText.text = "No mods found.\n\nDirectory: " + ModManager.modsDirectory;
+            infoText.text = "Place your mods inside the SaxeMods folder.";
             return;
         }
 
@@ -160,10 +161,10 @@ class ModsSubState extends FlxSubState
         var current = mods[selected];
 
         infoText.text = "Mod: " + current.name
-            + " | Versao: " + current.version
-            + " | Autor: " + current.author
+            + " | Version: " + current.version
+            + " | Author: " + current.author
             + "\n" + current.description
-            + "\n" + (current.enabled ? "ATIVADO" : "DESATIVADO")
+            + "\n" + (current.enabled ? "ENABLED" : "DISABLED")
             + " | " + (selected + 1) + "/" + mods.length;
     }
 
@@ -197,7 +198,7 @@ class ModsSubState extends FlxSubState
         }
         else
         {
-            infoText.text = "Nao foi possivel alterar o estado do mod.";
+            infoText.text = "Failed to change the mod state.";
         }
     }
 
