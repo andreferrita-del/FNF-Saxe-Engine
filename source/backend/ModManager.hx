@@ -21,11 +21,13 @@ typedef SaxeModInfo =
     var version:String;
     var author:String;
     var path:String;
+    var enabled:Bool;
 }
 
 class ModManager
 {
     public static var mods:Array<SaxeModInfo> = [];
+    public static var allMods:Array<SaxeModInfo> = [];
     public static var errors:Array<String> = [];
 
     public static var modsDirectory:String = "";
@@ -34,10 +36,6 @@ class ModManager
     #if android
     static var permissionRequestSent:Bool = false;
     #end
-
-    // =====================================================
-    // ANDROID JNI
-    // =====================================================
 
     #if android
 
@@ -118,7 +116,6 @@ class ModManager
                     return;
                 }
 
-                // Get package name
                 var getPackageName = JNI.createMemberMethod(
                     "android/content/Context",
                     "getPackageName",
@@ -131,7 +128,6 @@ class ModManager
                     []
                 );
 
-                // Create settings intent
                 var intentConstructor = JNI.createStaticMethod(
                     "android/content/Intent",
                     "<init>",
@@ -142,7 +138,6 @@ class ModManager
                     "android.settings.MANAGE_APP_ALL_FILES_ACCESS_PERMISSION"
                 );
 
-                // Parse package URI
                 var uriParse = JNI.createStaticMethod(
                     "android/net/Uri",
                     "parse",
@@ -154,7 +149,6 @@ class ModManager
                     ["package:" + packageName]
                 );
 
-                // Set intent data
                 var setData = JNI.createMemberMethod(
                     "android/content/Intent",
                     "setData",
@@ -167,7 +161,6 @@ class ModManager
                     [uri]
                 );
 
-                // Open Android settings
                 var startActivity = JNI.createMemberMethod(
                     "android/app/Activity",
                     "startActivity",
@@ -196,16 +189,13 @@ class ModManager
 
     #end
 
-    // =====================================================
-    // INITIALIZE
-    // =====================================================
-
     public static function initialize():Void
     {
         if (initialized)
             return;
 
         mods = [];
+        allMods = [];
         errors = [];
 
         #if sys
@@ -222,7 +212,6 @@ class ModManager
         if (!hasStoragePermission())
         {
             trace("Saxe: Storage permission required.");
-
             requestStoragePermission();
             return;
         }
@@ -267,16 +256,13 @@ class ModManager
         trace("========== SAXE MOD MANAGER ==========");
         trace("Directory: " + modsDirectory);
         trace("Loaded mods: " + mods.length);
+        trace("All mods: " + allMods.length);
 
         for (error in errors)
             trace("MOD ERROR: " + error);
 
         trace("======================================");
     }
-
-    // =====================================================
-    // CHECK PERMISSION
-    // =====================================================
 
     public static function checkPermission():Void
     {
@@ -297,13 +283,10 @@ class ModManager
         #end
     }
 
-    // =====================================================
-    // LOAD MODS
-    // =====================================================
-
     public static function loadMods():Void
     {
         mods = [];
+        allMods = [];
 
         #if sys
 
@@ -351,8 +334,14 @@ class ModManager
                         continue;
                     }
 
-                    if (Reflect.field(config, "enabled") == false)
-                        continue;
+                    var enabled:Bool = true;
+                    var enabledValue = Reflect.field(
+                        config,
+                        "enabled"
+                    );
+
+                    if (enabledValue != null)
+                        enabled = enabledValue == true;
 
                     var mod:SaxeModInfo =
                     {
@@ -361,13 +350,18 @@ class ModManager
                         description: getString(config, "description", ""),
                         version: getString(config, "version", "1.0.0"),
                         author: getString(config, "author", "Unknown"),
-                        path: modPath
+                        path: modPath,
+                        enabled: enabled
                     };
 
-                    mods.push(mod);
+                    allMods.push(mod);
 
-                    trace("Loaded mod: " + mod.name);
+                    if (mod.enabled)
+                        mods.push(mod);
+
+                    trace("Found mod: " + mod.name);
                     trace("ID: " + mod.id);
+                    trace("Enabled: " + mod.enabled);
                 }
                 catch (e:Dynamic)
                 {
@@ -388,9 +382,105 @@ class ModManager
         #end
     }
 
-    // =====================================================
-    // HELPERS
-    // =====================================================
+    public static function getAllMods():Array<SaxeModInfo>
+    {
+        return allMods.copy();
+    }
+
+    public static function setModEnabled(
+        modId:String,
+        enabled:Bool
+    ):Bool
+    {
+        #if sys
+
+        for (mod in allMods)
+        {
+            if (mod.id != modId)
+                continue;
+
+            try
+            {
+                var configPath = mod.path + "/mod.json";
+
+                if (!FileSystem.exists(configPath))
+                    return false;
+
+                var config:Dynamic = Json.parse(
+                    File.getContent(configPath)
+                );
+
+                if (config == null)
+                    return false;
+
+                Reflect.setField(
+                    config,
+                    "enabled",
+                    enabled
+                );
+
+                var output = Json.stringify(
+                    config,
+                    null,
+                    "  "
+                );
+
+                File.saveContent(
+                    configPath,
+                    output + "\n"
+                );
+
+                mod.enabled = enabled;
+
+                updateActiveMods();
+
+                trace(
+                    "Saxe: " + mod.id
+                    + " enabled = " + enabled
+                );
+
+                return true;
+            }
+            catch (e:Dynamic)
+            {
+                addError(
+                    "Cannot update mod "
+                    + modId + ": " + Std.string(e)
+                );
+
+                return false;
+            }
+        }
+
+        #end
+
+        return false;
+    }
+
+    public static function disableBlueballed():Bool
+    {
+        if (!initialized)
+            initialize();
+
+        for (mod in allMods)
+        {
+            if (mod.id == "blueballed")
+                return setModEnabled("blueballed", false);
+        }
+
+        return false;
+    }
+
+    static function updateActiveMods():Void
+    {
+        mods = [];
+
+        for (mod in allMods)
+        {
+            if (mod.enabled)
+                mods.push(mod);
+        }
+    }
 
     static function getString(
         data:Dynamic,
@@ -406,37 +496,41 @@ class ModManager
     }
 
     public static function addError(message:String):Void
-{
-    errors.push(message);
-
-    trace("SAXE MOD ERROR: " + message);
-
-    #if lime
-try
-{
-    var app = lime.app.Application.current;
-
-    if (app != null && app.window != null)
     {
-        app.window.alert(
-            message,
-            "Saxe Engine - Mod Error"
-        );
+        errors.push(message);
+
+        trace("SAXE MOD ERROR: " + message);
+
+        #if lime
+        try
+        {
+            var app = lime.app.Application.current;
+
+            if (app != null && app.window != null)
+            {
+                app.window.alert(
+                    message,
+                    "Saxe Engine - Mod Error"
+                );
+            }
+
+            FlxG.switchState(
+                () -> new states.MainMenuState()
+            );
+        }
+        catch (e:Dynamic)
+        {
+            trace(
+                "Cannot show error alert: "
+                + Std.string(e)
+            );
+
+            FlxG.switchState(
+                () -> new states.MainMenuState()
+            );
+        }
+        #end
     }
-
-    FlxG.switchState(() -> new states.MainMenuState());
-}
-catch (e:Dynamic)
-{
-    trace("Cannot show error alert: " + Std.string(e));
-    FlxG.switchState(() -> new states.MainMenuState());
-}
-#end
-}
-
-    // =====================================================
-    // GETTERS
-    // =====================================================
 
     public static function getMods():Array<SaxeModInfo>
     {
@@ -448,13 +542,10 @@ catch (e:Dynamic)
         return errors.copy();
     }
 
-    // =====================================================
-    // REPORT
-    // =====================================================
-
     public static function getReport():String
     {
         var report = "Mods loaded: " + mods.length;
+        report += "\nAll mods: " + allMods.length;
         report += "\nDirectory: " + modsDirectory;
 
         #if android
@@ -476,10 +567,6 @@ catch (e:Dynamic)
 
         return report;
     }
-
-    // =====================================================
-    // RELOAD
-    // =====================================================
 
     public static function reload():Void
     {
