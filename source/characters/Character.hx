@@ -218,16 +218,29 @@ class Character extends FlxSprite
                     var loop = anim.loop == null ? false : anim.loop;
 
                     #if flxanimate
-                    if (isAnimateAtlas)
-                    {
-                        atlas.anim.addBySymbol(
-                            anim.name,
-                            anim.prefix,
-                            fps,
-                            loop
-                        );
-                    }
-                    else
+if (isAnimateAtlas)
+{
+    if (anim.indices != null && anim.indices.length > 0)
+    {
+        atlas.anim.addBySymbolIndices(
+            anim.name,
+            anim.prefix,
+            anim.indices,
+            fps,
+            loop
+        );
+    }
+    else
+    {
+        atlas.anim.addBySymbol(
+            anim.name,
+            anim.prefix,
+            fps,
+            loop
+        );
+    }
+}
+else
                     #end
                     {
                         if (anim.indices != null && anim.indices.length > 0)
