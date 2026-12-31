@@ -42,7 +42,7 @@ class ShaderErrorHandler
 
 		shader.onError = function(error:Dynamic)
 		{
-			trace('[Shader "${shader.shaderName}"] → $error');
+			trace('[Shader "' + shader.shaderName + '"] → ' + error);
 
 			if (onAnyError != null)
 				onAnyError(error);
