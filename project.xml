@@ -6,7 +6,7 @@
          path="export"
          version="0.2.2"
          company="Saxe Engine"
-         icon="icons/icon.png" />
+         icon="icon/icon.png" />
 
     <meta title="Saxe Engine"
           description="HaxeFlixel rhythm game engine" />
