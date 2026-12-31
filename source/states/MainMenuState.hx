@@ -39,7 +39,7 @@ class MainMenuState extends FlxState
     private var options:Array<String> = [
         "story_mode",
         "freeplay",
-        "mods"
+        "mods",
         "donate",
         "hitbox"
     ];
