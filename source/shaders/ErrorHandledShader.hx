@@ -18,7 +18,7 @@ class ErrorHandledShader extends FlxShader implements IErrorHandler
 
 	public function new(?shaderName:String)
 	{
-		this.shaderName = shaderName != null ? shaderName : 'unnamed';
+		this.shaderName = shaderName != null ? shaderName : "unnamed";
 		super();
 	}
 
@@ -38,32 +38,32 @@ class ErrorHandledShader extends FlxShader implements IErrorHandler
 	public static function crashSave(shaderName:String, error:Dynamic, onError:Dynamic):Void
 	{
 		if (shaderName == null || shaderName.length == 0)
-			shaderName = 'unnamed';
+			shaderName = "unnamed";
 
-		var alertTitle:String = 'Error on Shader: "$shaderName"';
+		var alertTitle:String = 'Error on Shader: "' + shaderName + '"';
 
-		trace('[Shader Error] $shaderName → $error');
+		trace("[Shader Error] " + shaderName + " → " + error);
 
 		#if !debug
 		try
 		{
 			var dateNow:String = Date.now().toString().replace(" ", "_").replace(":", "'");
 
-			if (!FileSystem.exists('./logs/'))
-				FileSystem.createDirectory('./logs/');
+			if (!FileSystem.exists("./logs/"))
+				FileSystem.createDirectory("./logs/");
 
-			var crashLogPath:String = './logs/shader_\( {shaderName}_ \){dateNow}.txt';
+			var crashLogPath:String = "./logs/shader_" + shaderName + "_" + dateNow + ".txt";
 			File.saveContent(crashLogPath, Std.string(error));
 
-			Application.current.window.alert('Error log saved at:\n$crashLogPath', alertTitle);
+			Application.current.window.alert("Error log saved at:\n" + crashLogPath, alertTitle);
 		}
 		catch (e:Dynamic)
 		{
-			trace('Failed to save shader crash log: $e');
+			trace("Failed to save shader crash log: " + e);
 			Application.current.window.alert(Std.string(error), alertTitle);
 		}
 		#else
-		Application.current.window.alert('Error logs aren\'t created on debug builds.\nCheck the trace log instead.', alertTitle);
+		Application.current.window.alert("Error logs aren't created on debug builds.\nCheck the trace log instead.", alertTitle);
 		#end
 
 		if (onError != null)
@@ -79,7 +79,7 @@ class ErrorHandledRuntimeShader extends FlxRuntimeShader implements IErrorHandle
 
 	public function new(?shaderName:String, ?fragmentSource:String, ?vertexSource:String)
 	{
-		this.shaderName = shaderName != null ? shaderName : 'unnamed';
+		this.shaderName = shaderName != null ? shaderName : "unnamed";
 		super(fragmentSource, vertexSource);
 	}
 
