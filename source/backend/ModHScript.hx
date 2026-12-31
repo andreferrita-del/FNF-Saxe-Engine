@@ -16,6 +16,10 @@ import flixel.system.FlxAssets.FlxShader;
 import openfl.display.BitmapData;
 import openfl.media.Sound;
 
+#if flxanimate
+import flxanimate.PsychFlxAnimate;
+#end
+
 #if sys
 import sys.FileSystem;
 import sys.io.File;
@@ -34,6 +38,8 @@ class ModHScript
 
     var modSounds:Array<Dynamic> = [];
     var modTrails:Array<FlxTrail> = [];
+
+    var modAnimates:Array<PsychFlxAnimate> = [];
 
     var modShaders:Array<FlxShader> = [];
     var appliedShaders:Array<Dynamic> = [];
@@ -81,6 +87,15 @@ class ModHScript
             interpreter.variables.set("stopModSound", stopModSounds);
 
             interpreter.variables.set("loadModSparrow", loadModSparrow);
+            
+            interpreter.variables.set("loadModAnimate", loadModAnimate);
+            interpreter.variables.set("createModAnimate", createModAnimate);
+            interpreter.variables.set("playAnimate", playAnimate);
+            interpreter.variables.set("pauseAnimate", pauseAnimate);
+            interpreter.variables.set("resumeAnimate", resumeAnimate);
+            interpreter.variables.set("destroyAnimate", destroyAnimate);
+            interpreter.variables.set("destroyAllAnimates", destroyAllAnimates);
+            
             interpreter.variables.set("createModSprite", createModSprite);
 
             interpreter.variables.set("createTrail", createTrail);
@@ -112,6 +127,265 @@ class ModHScript
         return false;
         #end
     }
+
+    
+    // ============================================================
+    // FLXANIMATE
+    // ============================================================
+
+    #if sys
+    function findAnimateFile(
+        name:String,
+        extensions:Array<String>
+    ):String
+    {
+        var root = getModRoot();
+
+        if (root == "" || !isSafeRelativePath(name))
+            return "";
+
+        var normalized = name.split("\\").join("/");
+        var candidates:Array<String> = [];
+
+        var hasExtension = false;
+
+        for (ext in extensions)
+        {
+            if (normalized.toLowerCase().endsWith(ext))
+            {
+                hasExtension = true;
+                break;
+            }
+        }
+
+        if (hasExtension)
+        {
+            candidates.push(root + "/images/" + normalized);
+        }
+        else
+        {
+            for (ext in extensions)
+                candidates.push(root + "/images/" + normalized + ext);
+        }
+
+        for (candidate in candidates)
+        {
+            if (FileSystem.exists(candidate)
+                && !FileSystem.isDirectory(candidate))
+                return candidate;
+        }
+
+        return "";
+    }
+    #end
+
+    /**
+     * Creates a FlxAnimate instance using files
+     * stored inside the mod.
+     *
+     * Expected files:
+     * images/character.png
+     * images/character-Animation.json
+     * images/character-spritemap.json
+     */
+    public function createModAnimate(
+        x:Float,
+        y:Float,
+        name:String
+    ):PsychFlxAnimate
+    {
+        #if sys
+        try
+        {
+            if (!isSafeRelativePath(name))
+                return null;
+
+            var imagePath = findAnimateFile(
+                name,
+                [".png"]
+            );
+
+            var atlasPath = findAnimateFile(
+                name + "-Animation",
+                [".json"]
+            );
+
+            var spriteMapPath = findAnimateFile(
+                name + "-spritemap",
+                [".json"]
+            );
+
+            if (imagePath == ""
+                || atlasPath == ""
+                || spriteMapPath == "")
+            {
+                report("FlxAnimate files not found: " + name);
+                return null;
+            }
+
+            var bitmap = BitmapData.fromFile(imagePath);
+
+            if (bitmap == null)
+                throw "Could not load image: " + imagePath;
+
+            var atlasContent = File.getContent(atlasPath);
+            var spriteMapContent = File.getContent(spriteMapPath);
+
+            if (atlasContent == null || spriteMapContent == null)
+                throw "Could not read atlas JSON files.";
+
+            var atlasData:Dynamic = haxe.Json.parse(
+                atlasContent
+            );
+
+            var sprite:PsychFlxAnimate =
+                new PsychFlxAnimate(x, y);
+
+            sprite.loadAtlasEx(
+                bitmap,
+                spriteMapContent,
+                atlasData
+            );
+
+            modAnimates.push(sprite);
+
+            if (api != null)
+                api.add(sprite);
+
+            trace("[SaxeMods] FlxAnimate loaded: " + name);
+
+            return sprite;
+        }
+        catch (e:Dynamic)
+        {
+            report(
+                "FlxAnimate loading error (" +
+                name + "): " + Std.string(e)
+            );
+        }
+        #else
+        report("FlxAnimate filesystem unavailable.");
+        #end
+
+        return null;
+    }
+
+    /**
+     * Loads FlxAnimate into an existing instance.
+     */
+    public function loadModAnimate(
+        sprite:PsychFlxAnimate,
+        name:String
+    ):Bool
+    {
+        if (sprite == null)
+            return false;
+
+        var loaded = createModAnimate(
+            sprite.x,
+            sprite.y,
+            name
+        );
+
+        if (loaded == null)
+            return false;
+
+        if (api != null)
+            api.remove(loaded);
+
+        modAnimates.remove(loaded);
+
+        sprite.destroy();
+
+        return true;
+    }
+
+    /**
+     * Start the current FlxAnimate timeline.
+     */
+    public function playAnimate(
+        sprite:PsychFlxAnimate
+    ):Void
+    {
+        if (sprite == null)
+            return;
+
+        try
+        {
+            if (sprite.anim == null)
+                return;
+
+            sprite.resumeAnimation();
+        }
+        catch (e:Dynamic)
+        {
+            report("FlxAnimate play error: " + Std.string(e));
+        }
+    }
+
+    /**
+     * Pause animation.
+     */
+    public function pauseAnimate(
+        sprite:PsychFlxAnimate
+    ):Void
+    {
+        if (sprite == null)
+            return;
+
+        sprite.pauseAnimation();
+    }
+
+    /**
+     * Resume animation.
+     */
+    public function resumeAnimate(
+        sprite:PsychFlxAnimate
+    ):Void
+    {
+        if (sprite == null)
+            return;
+
+        sprite.resumeAnimation();
+    }
+
+    /**
+     * Remove and destroy an animation.
+     */
+    public function destroyAnimate(
+        sprite:PsychFlxAnimate
+    ):Void
+    {
+        if (sprite == null)
+            return;
+
+        if (api != null)
+            api.remove(sprite);
+
+        modAnimates.remove(sprite);
+
+        sprite.destroy();
+    }
+
+    /**
+     * Destroy all animations created by this script.
+     */
+    public function destroyAllAnimates():Void
+    {
+        for (sprite in modAnimates.copy())
+        {
+            if (sprite == null)
+                continue;
+
+            if (api != null)
+                api.remove(sprite);
+
+            sprite.destroy();
+        }
+
+        modAnimates = [];
+    }
+
 
     // ============================================================
     // MOD ROOT
