@@ -10,6 +10,7 @@ import backend.ModAudio;
 import openfl.text.TextField;
 import openfl.text.TextFormat;
 import openfl.events.Event;
+import shaders.ShaderErrorHandler;
 
 #if sys
 import sys.FileSystem;
