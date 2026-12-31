@@ -1592,6 +1592,36 @@ function updateCharactersBeat():Void
     chartNoteIndex = 0;
     unspawnIndex = 0;
 
+    if (isStoryMode)
+    {
+        storySongIndex++;
+
+        if (storySongIndex < storyPlaylist.length)
+        {
+            var nextSong:String = storyPlaylist[storySongIndex];
+
+            trace("[Story Mode] Loading next song: " + nextSong);
+
+            FlxG.switchState(
+                () -> new PlayState(nextSong)
+            );
+
+            return;
+        }
+
+        trace("[Story Mode] Week completed!");
+
+        isStoryMode = false;
+        storyPlaylist = [];
+        storySongIndex = 0;
+
+        FlxG.switchState(
+            () -> new states.StoryMenuState()
+        );
+
+        return;
+    }
+
     FlxG.switchState(
         () -> new states.FreeplayState()
     );
