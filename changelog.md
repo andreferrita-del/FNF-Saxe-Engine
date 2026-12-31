@@ -1,5 +1,5 @@
-Version: 0.2.0
+Version: 0.2.1
 
 ADDED:
-Update checker
-hitbox deactivator and activator
+Support for characters in JSON sprite map format.
+Translation in the change log
