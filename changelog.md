@@ -1,5 +1,9 @@
-Version: 0.2.1
+Version: 0.2.2
 
 ADDED:
-Support for characters in JSON sprite map format.
-Translation in the change log
+Mods menu
+More support for sprite maps.
+New Icon
+
+Corrected:
+Shaders no longer crash when applied to cameras.
