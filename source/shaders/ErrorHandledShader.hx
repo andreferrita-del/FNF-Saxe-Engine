@@ -1,7 +1,7 @@
+
 package shaders;
 
 import flixel.system.FlxAssets.FlxShader;
-import flixel.addons.display.FlxRuntimeShader;
 import lime.graphics.opengl.GLProgram;
 import lime.app.Application;
 
@@ -12,7 +12,7 @@ import sys.io.File;
 
 class ErrorHandledShader extends FlxShader implements IErrorHandler
 {
-	public var shaderName:String = '';
+	public var shaderName:String = "unnamed";
 
 	public dynamic function onError(error:Dynamic):Void {}
 
@@ -30,70 +30,64 @@ class ErrorHandledShader extends FlxShader implements IErrorHandler
 		}
 		catch (error:Dynamic)
 		{
-			ErrorHandledShader.crashSave(this.shaderName, error, onError);
+			crashSave(shaderName, error, onError);
 			return null;
 		}
 	}
 
-	public static function crashSave(shaderName:String, error:Dynamic, onError:Dynamic):Void
+	public static function crashSave(
+		shaderName:String,
+		error:Dynamic,
+		?onError:Dynamic->Void
+	):Void
 	{
 		if (shaderName == null || shaderName.length == 0)
 			shaderName = "unnamed";
 
-		var alertTitle:String = 'Error on Shader: "' + shaderName + '"';
+		var alertTitle = 'Error on Shader: "' + shaderName + '"';
+		var errorText = Std.string(error);
 
-		trace("[Shader Error] " + shaderName + " → " + error);
+		trace("[Shader Error] " + shaderName + " → " + errorText);
 
-		#if !debug
-		try
+		#if sys
+		if (ShaderErrorHandler.saveLogs && !#if debug true #else false #end)
 		{
-			var dateNow:String = Date.now().toString().replace(" ", "_").replace(":", "'");
+			try
+			{
+				var dateNow = Date.now().toString();
+				dateNow = StringTools.replace(dateNow, " ", "_");
+				dateNow = StringTools.replace(dateNow, ":", "-");
 
-			if (!FileSystem.exists("./logs/"))
-				FileSystem.createDirectory("./logs/");
+				if (!FileSystem.exists("./logs/"))
+					FileSystem.createDirectory("./logs/");
 
-			var crashLogPath:String = "./logs/shader_" + shaderName + "_" + dateNow + ".txt";
-			File.saveContent(crashLogPath, Std.string(error));
+				var safeName = StringTools.replace(shaderName, "/", "_");
+				safeName = StringTools.replace(safeName, "\\", "_");
 
-			Application.current.window.alert("Error log saved at:\n" + crashLogPath, alertTitle);
+				var crashLogPath = "./logs/shader_" + safeName + "_" + dateNow + ".txt";
+
+				File.saveContent(crashLogPath, errorText);
+
+				if (ShaderErrorHandler.showAlerts && Application.current != null
+					&& Application.current.window != null)
+				{
+					Application.current.window.alert(
+						"Error log saved at:\n" + crashLogPath,
+						alertTitle
+					);
+				}
+			}
+			catch (e:Dynamic)
+			{
+				trace("Failed to save shader crash log: " + e);
+			}
 		}
-		catch (e:Dynamic)
-		{
-			trace("Failed to save shader crash log: " + e);
-			Application.current.window.alert(Std.string(error), alertTitle);
-		}
-		#else
-		Application.current.window.alert("Error logs aren't created on debug builds.\nCheck the trace log instead.", alertTitle);
+		#elseif debug
+		trace("Shader error occurred on debug build.");
 		#end
 
 		if (onError != null)
 			onError(error);
-	}
-}
-
-class ErrorHandledRuntimeShader extends FlxRuntimeShader implements IErrorHandler
-{
-	public var shaderName:String = '';
-
-	public dynamic function onError(error:Dynamic):Void {}
-
-	public function new(?shaderName:String, ?fragmentSource:String, ?vertexSource:String)
-	{
-		this.shaderName = shaderName != null ? shaderName : "unnamed";
-		super(fragmentSource, vertexSource);
-	}
-
-	override function __createGLProgram(vertexSource:String, fragmentSource:String):GLProgram
-	{
-		try
-		{
-			return super.__createGLProgram(vertexSource, fragmentSource);
-		}
-		catch (error:Dynamic)
-		{
-			ErrorHandledShader.crashSave(this.shaderName, error, onError);
-			return null;
-		}
 	}
 }
 
