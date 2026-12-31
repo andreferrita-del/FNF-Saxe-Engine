@@ -39,6 +39,11 @@ class PlayState extends FlxState
 
     public static var instance:PlayState;
 
+    public static var isStoryMode:Bool = false;
+    public static var storyPlaylist:Array<String> = [];
+    public static var storySongIndex:Int = 0;
+    public static var storyDifficulty:String = "NORMAL";
+
     public var curBeat:Int = -1;
     public var lastBeat:Int = -1;
 
