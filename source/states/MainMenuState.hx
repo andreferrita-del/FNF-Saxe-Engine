@@ -52,6 +52,11 @@ class MainMenuState extends FlxState
     private var magenta:FlxSprite;
     private var overlay:FlxSprite;
 
+    // Menu movement
+    private var menuBaseY:Float = 230;
+    private var menuSpacing:Float = 120;
+    private var menuSlideOffset:Float = 12;
+
     override public function create():Void
     {
         super.create();
@@ -145,9 +150,6 @@ class MainMenuState extends FlxState
         menuItems = new FlxTypedGroup<FlxSprite>();
         add(menuItems);
 
-        var startY:Float = 230;
-        var spacing:Float = 120;
-
         for (i in 0...options.length)
         {
             var name = options[i];
@@ -187,7 +189,7 @@ class MainMenuState extends FlxState
             item.updateHitbox();
 
             item.x = (FlxG.width - item.width) / 2;
-            item.y = startY + (i * spacing);
+            item.y = menuBaseY + (i * menuSpacing);
 
             item.ID = i;
             item.antialiasing = true;
@@ -232,109 +234,119 @@ class MainMenuState extends FlxState
             checkForUpdates();
         }
 
-        hitboxText = new FlxText(0, FlxG.height - 70, FlxG.width, "");
-        hitboxText.setFormat(null, 32, FlxColor.BLACK, FlxTextAlign.CENTER);
+        hitboxText = new FlxText(
+            0,
+            FlxG.height - 70,
+            FlxG.width,
+            ""
+        );
+
+        hitboxText.setFormat(
+            null,
+            32,
+            FlxColor.BLACK,
+            FlxTextAlign.CENTER
+        );
+
         hitboxText.alpha = 0;
         add(hitboxText);
     }
 
     // UPDATE CHECKER
 
-    
-private function checkForUpdates():Void
-{
-    var loader = new URLLoader();
-
-    loader.addEventListener(Event.COMPLETE, function(e:Event):Void
+    private function checkForUpdates():Void
     {
-        var data:String = Std.string(loader.data);
+        var loader = new URLLoader();
 
-        trace("UPDATE: Changelog received");
-
-        if (data == null || data.length == 0)
+        loader.addEventListener(Event.COMPLETE, function(e:Event):Void
         {
-            trace("UPDATE ERROR: Empty changelog");
+            var data:String = Std.string(loader.data);
+
+            trace("UPDATE: Changelog received");
+
+            if (data == null || data.length == 0)
+            {
+                trace("UPDATE ERROR: Empty changelog");
+                updateCheckStarted = false;
+                return;
+            }
+
+            var lines = data.split("\n");
+
+            if (lines.length == 0)
+            {
+                trace("UPDATE ERROR: No lines");
+                updateCheckStarted = false;
+                return;
+            }
+
+            var firstLine = StringTools.trim(
+                StringTools.replace(lines[0], "\r", "")
+            );
+
+            trace("UPDATE: First line = " + firstLine);
+
+            if (!StringTools.startsWith(firstLine, "Version:"))
+            {
+                trace("UPDATE ERROR: Invalid version format");
+                updateCheckStarted = false;
+                return;
+            }
+
+            var latestVersion = StringTools.trim(
+                firstLine.substr("Version:".length)
+            );
+
+            var installedVersion = Std.string(
+                Application.current.meta.get("version")
+            );
+
+            trace("UPDATE: Latest = " + latestVersion);
+            trace("UPDATE: Installed = " + installedVersion);
+
+            if (isNewerVersion(latestVersion, installedVersion))
+            {
+                trace("UPDATE: New version detected!");
+
+                Application.current.window.alert(
+                    "A new update was detected!\n\nInstalled: "
+                    + installedVersion
+                    + "\nLatest: "
+                    + latestVersion,
+                    "Saxe Engine - Update Checker"
+                );
+
+                FlxG.switchState(
+                    () -> new UpdatePromptState(
+                        latestVersion,
+                        installedVersion,
+                        RELEASES_URL,
+                        data
+                    )
+                );
+            }
+            else
+            {
+                trace("UPDATE: No update available");
+            }
+        });
+
+        loader.addEventListener(IOErrorEvent.IO_ERROR, function(e:IOErrorEvent):Void
+        {
+            trace("UPDATE ERROR: " + e.text);
             updateCheckStarted = false;
-            return;
-        }
+        });
 
-        var lines = data.split("\n");
-
-        if (lines.length == 0)
+        try
         {
-            trace("UPDATE ERROR: No lines");
+            loader.load(new URLRequest(CHANGELOG_URL));
+        }
+        catch (e:Dynamic)
+        {
+            trace("UPDATE ERROR: " + Std.string(e));
             updateCheckStarted = false;
-            return;
         }
-
-        var firstLine = StringTools.trim(
-            StringTools.replace(lines[0], "\r", "")
-        );
-
-        trace("UPDATE: First line = " + firstLine);
-
-        if (!StringTools.startsWith(firstLine, "Version:"))
-        {
-            trace("UPDATE ERROR: Invalid version format");
-            updateCheckStarted = false;
-            return;
-        }
-
-        var latestVersion = StringTools.trim(
-            firstLine.substr("Version:".length)
-        );
-
-        var installedVersion = Std.string(
-            Application.current.meta.get("version")
-        );
-
-        trace("UPDATE: Latest = " + latestVersion);
-        trace("UPDATE: Installed = " + installedVersion);
-
-        if (isNewerVersion(latestVersion, installedVersion))
-{
-    trace("UPDATE: New version detected!");
-
-    Application.current.window.alert(
-        "A new update was detected!\n\nInstalled: "
-        + installedVersion
-        + "\nLatest: "
-        + latestVersion,
-        "Saxe Engine - Update Checker"
-    );
-
-    FlxG.switchState(
-    () -> new UpdatePromptState(
-        latestVersion,
-        installedVersion,
-        RELEASES_URL,
-        data
-    )
-);
-}
-        else
-        {
-            trace("UPDATE: No update available");
-        }
-    });
-
-    loader.addEventListener(IOErrorEvent.IO_ERROR, function(e:IOErrorEvent):Void
-    {
-        trace("UPDATE ERROR: " + e.text);
-        updateCheckStarted = false;
-    });
-
-    try
-    {
-        loader.load(new URLRequest(CHANGELOG_URL));
     }
-    catch (e:Dynamic)
-    {
-        trace("UPDATE ERROR: " + Std.string(e));
-        updateCheckStarted = false;
-    }
-}
-
 
     private function isNewerVersion(
         latest:String,
@@ -446,6 +458,7 @@ private function checkForUpdates():Void
             selectItem();
     }
 
+    // Smooth menu movement
     private function changeItem(change:Int):Void
     {
         curSelected += change;
@@ -460,10 +473,17 @@ private function checkForUpdates():Void
         {
             var selected:Bool = item.ID == curSelected;
 
+            FlxTween.cancelTweensOf(item);
+
+            var targetY:Float =
+                menuBaseY + (item.ID * menuSpacing);
+
             if (selected)
             {
                 item.animation.play("selected", true);
                 item.scale.set(0.72, 0.72);
+
+                targetY -= menuSlideOffset;
             }
             else
             {
@@ -471,7 +491,14 @@ private function checkForUpdates():Void
                 item.scale.set(0.65, 0.65);
             }
 
-            item.updateHitbox();
+            FlxTween.tween(
+                item,
+                {y: targetY},
+                0.18,
+                {
+                    ease: FlxEase.quadOut
+                }
+            );
         });
     }
 
@@ -480,7 +507,7 @@ private function checkForUpdates():Void
         if (selectedSomething)
             return;
 
-        // Donate opens the website without activating selection.
+        // Donate
         if (curSelected == 3)
         {
             FlxG.openURL(
@@ -490,6 +517,7 @@ private function checkForUpdates():Void
             return;
         }
 
+        // Hitbox
         if (curSelected == 4)
         {
             toggleHitbox();
@@ -566,15 +594,26 @@ private function checkForUpdates():Void
 
     private function toggleHitbox():Void
     {
-    var visible:Bool = !(FlxG.save.data.hitboxVisible != false);
-    FlxG.save.data.hitboxVisible = visible;
-    FlxG.save.flush();
+        var visible:Bool =
+            !(FlxG.save.data.hitboxVisible != false);
 
-    playSound("confirmMenu");
+        FlxG.save.data.hitboxVisible = visible;
+        FlxG.save.flush();
 
-    FlxTween.cancelTweensOf(hitboxText);
-    hitboxText.text = "HITBOX: " + (visible ? "ON" : "OFF");
-    hitboxText.alpha = 1;
-    FlxTween.tween(hitboxText, {alpha: 0}, 0.5, {startDelay: 1});
+        playSound("confirmMenu");
+
+        FlxTween.cancelTweensOf(hitboxText);
+
+        hitboxText.text = "HITBOX: " + (visible ? "ON" : "OFF");
+        hitboxText.alpha = 1;
+
+        FlxTween.tween(
+            hitboxText,
+            {alpha: 0},
+            0.5,
+            {
+                startDelay: 1
+            }
+        );
     }
 }
