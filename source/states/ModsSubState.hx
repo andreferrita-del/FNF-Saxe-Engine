@@ -1,14 +1,14 @@
-
 package states;
 
 import backend.ModManager;
 import backend.ModManager.SaxeModInfo;
+import ui.FlxVirtualPad;
+import ui.FlxVirtualPad.FlxDPadMode;
+import ui.FlxVirtualPad.FlxActionMode;
 import flixel.FlxG;
 import flixel.FlxSubState;
-import flixel.FlxSprite;
 import flixel.text.FlxText;
-import flixel.text.FlxTextAlign;
-import flixel.ui.FlxButton;
+import flixel.text.FlxText.FlxTextAlign;
 import flixel.util.FlxColor;
 
 class ModsSubState extends FlxSubState
@@ -16,16 +16,14 @@ class ModsSubState extends FlxSubState
     var mods:Array<SaxeModInfo> = [];
     var selected:Int = 0;
     var scroll:Int = 0;
-    var visibleItems:Int = 8;
+    var visibleItems:Int = 7;
 
     var titleText:FlxText;
     var listText:FlxText;
     var infoText:FlxText;
+    var controlsText:FlxText;
 
-    var upButton:FlxButton;
-    var downButton:FlxButton;
-    var toggleButton:FlxButton;
-    var restartButton:FlxButton;
+    var virtualPad:FlxVirtualPad;
 
     var dragStartY:Float = 0;
     var draggingList:Bool = false;
@@ -34,46 +32,50 @@ class ModsSubState extends FlxSubState
     {
         super.create();
 
+        cameras = [FlxG.camera];
         FlxG.camera.bgColor = FlxColor.fromRGB(12, 12, 24);
 
         mods = ModManager.getAllMods();
 
-        titleText = new FlxText(0, 25, FlxG.width, "SAXE ENGINE - MODS");
+        titleText = new FlxText(0, 20, FlxG.width, "SAXE ENGINE - MODS");
         titleText.setFormat(null, 24, FlxColor.WHITE, FlxTextAlign.CENTER);
         add(titleText);
 
-        listText = new FlxText(35, 85, FlxG.width - 70, "");
+        listText = new FlxText(25, 80, FlxG.width - 50, "");
         listText.setFormat(null, 17, FlxColor.WHITE, FlxTextAlign.LEFT);
         add(listText);
 
-        infoText = new FlxText(35, FlxG.height - 155, FlxG.width - 70, "");
-        infoText.setFormat(null, 14, FlxColor.GRAY, FlxTextAlign.CENTER);
+        infoText = new FlxText(20, FlxG.height - 175, FlxG.width - 40, "");
+        infoText.setFormat(null, 13, FlxColor.GRAY, FlxTextAlign.CENTER);
         add(infoText);
 
-        upButton = new FlxButton(25, FlxG.height - 95, "UP", function()
+        controlsText = new FlxText(0, FlxG.height - 115, FlxG.width, "UP/DOWN: Navegar    A: Alternar    B: Reiniciar");
+        controlsText.setFormat(null, 12, FlxColor.WHITE, FlxTextAlign.CENTER);
+        add(controlsText);
+
+        virtualPad = new FlxVirtualPad(FlxDPadMode.FULL, FlxActionMode.A_B);
+
+        virtualPad.buttonUp.onDown.callback = function()
         {
             moveSelection(-1);
-        });
+        };
 
-        downButton = new FlxButton(105, FlxG.height - 95, "DOWN", function()
+        virtualPad.buttonDown.onDown.callback = function()
         {
             moveSelection(1);
-        });
+        };
 
-        toggleButton = new FlxButton(FlxG.width - 185, FlxG.height - 95, "A - TOGGLE", function()
+        virtualPad.buttonA.onDown.callback = function()
         {
             toggleSelected();
-        });
+        };
 
-        restartButton = new FlxButton(FlxG.width - 95, 25, "B - RESTART", function()
+        virtualPad.buttonB.onDown.callback = function()
         {
             restartGame();
-        });
+        };
 
-        add(upButton);
-        add(downButton);
-        add(toggleButton);
-        add(restartButton);
+        add(virtualPad);
 
         refreshList();
     }
@@ -99,7 +101,7 @@ class ModsSubState extends FlxSubState
 
         if (FlxG.mouse.justPressed)
         {
-            if (FlxG.mouse.x < FlxG.width - 140 && FlxG.mouse.y < FlxG.height - 120)
+            if (FlxG.mouse.y < FlxG.height - 190)
             {
                 draggingList = true;
                 dragStartY = FlxG.mouse.y;
@@ -121,10 +123,10 @@ class ModsSubState extends FlxSubState
     {
         mods = ModManager.getAllMods();
 
-        if (mods.length == 0)
+        if (mods == null || mods.length == 0)
         {
-            listText.text = "No mods found..\n\nDirectory: " + ModManager.modsDirectory;
-            infoText.text = "Place your mods in the SaxeMods folder.";
+            listText.text = "Nenhum mod encontrado.\n\nDiretorio: " + ModManager.modsDirectory;
+            infoText.text = "Coloque seus mods dentro da pasta SaxeMods.";
             return;
         }
 
@@ -141,7 +143,6 @@ class ModsSubState extends FlxSubState
             scroll = selected - visibleItems + 1;
 
         var output = "";
-
         var end = Std.int(Math.min(mods.length, scroll + visibleItems));
 
         for (i in scroll...end)
@@ -159,16 +160,16 @@ class ModsSubState extends FlxSubState
         var current = mods[selected];
 
         infoText.text = "Mod: " + current.name
-            + " | Version: " + current.version
-            + " | Author: " + current.author
+            + " | Versao: " + current.version
+            + " | Autor: " + current.author
             + "\n" + current.description
-            + "\n" + (current.enabled ? "ACTIVATED" : "DISABLED")
+            + "\n" + (current.enabled ? "ATIVADO" : "DESATIVADO")
             + " | " + (selected + 1) + "/" + mods.length;
     }
 
     function moveSelection(amount:Int):Void
     {
-        if (mods.length == 0)
+        if (mods == null || mods.length == 0)
             return;
 
         selected += amount;
@@ -184,7 +185,7 @@ class ModsSubState extends FlxSubState
 
     function toggleSelected():Void
     {
-        if (mods.length == 0)
+        if (mods == null || mods.length == 0)
             return;
 
         var mod = mods[selected];
@@ -196,12 +197,18 @@ class ModsSubState extends FlxSubState
         }
         else
         {
-            infoText.text = "It was not possible to change the mod's state.";
+            infoText.text = "Nao foi possivel alterar o estado do mod.";
         }
     }
 
     function restartGame():Void
     {
         FlxG.resetGame();
+    }
+
+    override public function destroy():Void
+    {
+        virtualPad = null;
+        super.destroy();
     }
 }
