@@ -40,6 +40,12 @@ class Main extends Sprite
 
         app.window.frameRate = 350;
 
+        ShaderErrorHandler.init();
+        
+        ShaderErrorHandler.onAnyError = function(error) {
+            trace("shaders who resigned: " + error);
+        };
+
         // Initialize mods
         try
         {
