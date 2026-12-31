@@ -155,11 +155,7 @@ class ModManager
                     "(Landroid/net/Uri;)Landroid/content/Intent;"
                 );
 
-                JNI.callMember(
-                    setData,
-                    intent,
-                    [uri]
-                );
+                JNI.callMember(setData, intent, [uri]);
 
                 var startActivity = JNI.createMemberMethod(
                     "android/app/Activity",
@@ -322,9 +318,8 @@ class ModManager
                         continue;
                     }
 
-                    var config:Dynamic = Json.parse(
-                        File.getContent(configPath)
-                    );
+                    var configText:String = File.getContent(configPath);
+                    var config:Dynamic = Json.parse(configText);
 
                     if (config == null)
                     {
@@ -334,11 +329,34 @@ class ModManager
                         continue;
                     }
 
-                    var enabled:Bool = true;
-                    var enabled:Bool = Reflect.field(data, "enabled") == true;
+                    var enabledValue:Dynamic =
+                        Reflect.field(config, "enabled");
 
-                    if (enabledValue != null)
+                    var enabled:Bool;
+
+                    if (enabledValue == null)
+                    {
+                        enabled = true;
+
+                        Reflect.setField(
+                            config,
+                            "enabled",
+                            true
+                        );
+
+                        File.saveContent(
+                            configPath,
+                            Json.stringify(config, null, "  ") + "\n"
+                        );
+
+                        trace(
+                            "Saxe: Created enabled field for " + folder
+                        );
+                    }
+                    else
+                    {
                         enabled = enabledValue == true;
+                    }
 
                     var mod:SaxeModInfo =
                     {
@@ -416,15 +434,9 @@ class ModManager
                     enabled
                 );
 
-                var output = Json.stringify(
-                    config,
-                    null,
-                    "  "
-                );
-
                 File.saveContent(
                     configPath,
-                    output + "\n"
+                    Json.stringify(config, null, "  ") + "\n"
                 );
 
                 mod.enabled = enabled;
@@ -485,7 +497,7 @@ class ModManager
         fallback:String
     ):String
     {
-        var value = Reflect.field(data, field);
+        var value:Dynamic = Reflect.field(data, field);
 
         return value == null
             ? fallback
@@ -495,38 +507,7 @@ class ModManager
     public static function addError(message:String):Void
     {
         errors.push(message);
-
         trace("SAXE MOD ERROR: " + message);
-
-        #if lime
-        try
-        {
-            var app = lime.app.Application.current;
-
-            if (app != null && app.window != null)
-            {
-                app.window.alert(
-                    message,
-                    "Saxe Engine - Mod Error"
-                );
-            }
-
-            FlxG.switchState(
-                () -> new states.MainMenuState()
-            );
-        }
-        catch (e:Dynamic)
-        {
-            trace(
-                "Cannot show error alert: "
-                + Std.string(e)
-            );
-
-            FlxG.switchState(
-                () -> new states.MainMenuState()
-            );
-        }
-        #end
     }
 
     public static function getMods():Array<SaxeModInfo>
