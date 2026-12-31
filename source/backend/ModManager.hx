@@ -335,10 +335,7 @@ class ModManager
                     }
 
                     var enabled:Bool = true;
-                    var enabledValue = Reflect.field(
-                        config,
-                        "enabled"
-                    );
+                    var enabled:Bool = Reflect.field(data, "enabled") == true;
 
                     if (enabledValue != null)
                         enabled = enabledValue == true;
