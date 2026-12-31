@@ -39,6 +39,7 @@ class MainMenuState extends FlxState
     private var options:Array<String> = [
         "story_mode",
         "freeplay",
+        "mods",
         "donate",
         "hitbox"
     ];
@@ -480,7 +481,7 @@ private function checkForUpdates():Void
             return;
 
         // Donate opens the website without activating selection.
-        if (curSelected == 2)
+        if (curSelected == 3)
         {
             FlxG.openURL(
                 "https://github.com/andreferrita-del/FNF-Saxe-Engine/"
@@ -489,7 +490,7 @@ private function checkForUpdates():Void
             return;
         }
 
-        if (curSelected == 3)
+        if (curSelected == 4)
         {
             toggleHitbox();
             return;
@@ -548,6 +549,9 @@ private function checkForUpdates():Void
                     FlxG.switchState(
                         () -> new FreeplayState()
                     );
+
+                case 2:
+                    
             }
         });
     }
