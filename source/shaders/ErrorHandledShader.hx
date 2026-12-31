@@ -35,60 +35,60 @@ class ErrorHandledShader extends FlxShader implements IErrorHandler
 		}
 	}
 
-	public static function crashSave(
-		shaderName:String,
-		error:Dynamic,
-		?onError:Dynamic->Void
-	):Void
+	
+public static function crashSave(
+	shaderName:String,
+	error:Dynamic,
+	?onError:Dynamic->Void
+):Void
+{
+	if (shaderName == null || shaderName.length == 0)
+		shaderName = "unnamed";
+
+	var alertTitle = 'Error on Shader: "' + shaderName + '"';
+	var errorText = Std.string(error);
+
+	trace("[Shader Error] " + shaderName + " → " + errorText);
+
+	#if (sys && !debug)
+	if (ShaderErrorHandler.saveLogs)
 	{
-		if (shaderName == null || shaderName.length == 0)
-			shaderName = "unnamed";
-
-		var alertTitle = 'Error on Shader: "' + shaderName + '"';
-		var errorText = Std.string(error);
-
-		trace("[Shader Error] " + shaderName + " → " + errorText);
-
-		#if sys
-		if (ShaderErrorHandler.saveLogs && !#if debug true #else false #end)
+		try
 		{
-			try
+			var dateNow = Date.now().toString();
+			dateNow = StringTools.replace(dateNow, " ", "_");
+			dateNow = StringTools.replace(dateNow, ":", "-");
+
+			if (!FileSystem.exists("./logs/"))
+				FileSystem.createDirectory("./logs/");
+
+			var safeName = StringTools.replace(shaderName, "/", "_");
+			safeName = StringTools.replace(safeName, "\\", "_");
+
+			var logPath = "./logs/shader_" + safeName + "_" + dateNow + ".txt";
+
+			File.saveContent(logPath, errorText);
+
+			if (ShaderErrorHandler.showAlerts
+				&& Application.current != null
+				&& Application.current.window != null)
 			{
-				var dateNow = Date.now().toString();
-				dateNow = StringTools.replace(dateNow, " ", "_");
-				dateNow = StringTools.replace(dateNow, ":", "-");
-
-				if (!FileSystem.exists("./logs/"))
-					FileSystem.createDirectory("./logs/");
-
-				var safeName = StringTools.replace(shaderName, "/", "_");
-				safeName = StringTools.replace(safeName, "\\", "_");
-
-				var crashLogPath = "./logs/shader_" + safeName + "_" + dateNow + ".txt";
-
-				File.saveContent(crashLogPath, errorText);
-
-				if (ShaderErrorHandler.showAlerts && Application.current != null
-					&& Application.current.window != null)
-				{
-					Application.current.window.alert(
-						"Error log saved at:\n" + crashLogPath,
-						alertTitle
-					);
-				}
-			}
-			catch (e:Dynamic)
-			{
-				trace("Failed to save shader crash log: " + e);
+				Application.current.window.alert(
+					"Error log saved at:\n" + logPath,
+					alertTitle
+				);
 			}
 		}
-		#elseif debug
-		trace("Shader error occurred on debug build.");
-		#end
-
-		if (onError != null)
-			onError(error);
+		catch (e:Dynamic)
+		{
+			trace("Failed to save shader crash log: " + e);
+		}
 	}
+	#end
+
+	if (onError != null)
+		onError(error);
+}
 }
 
 interface IErrorHandler
