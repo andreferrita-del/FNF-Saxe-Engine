@@ -683,12 +683,14 @@ class FreeplayState extends FlxState
     }
 }
 
+
 class FreeplaySong
 {
     public var songName:String;
     public var character:String;
     public var week:Int;
     public var weekName:String;
+    public var modPath:Null<String>;
     public var color:Int;
 
     public function new(
@@ -696,6 +698,7 @@ class FreeplaySong
         character:String,
         week:Int,
         weekName:String,
+        ?modPath:Null<String> = null,
         ?color:Int = -7179779
     )
     {
@@ -703,7 +706,7 @@ class FreeplaySong
         this.character = character;
         this.week = week;
         this.weekName = weekName;
-        this.color = color;
         this.modPath = modPath;
+        this.color = color;
     }
 }
