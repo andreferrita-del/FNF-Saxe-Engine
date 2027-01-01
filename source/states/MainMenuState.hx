@@ -13,6 +13,8 @@ import flixel.tweens.FlxTween;
 import flixel.tweens.FlxEase;
 import flixel.graphics.frames.FlxAtlasFrames;
 
+import backend.ModAssetOverride;
+
 import lime.app.Application;
 
 import openfl.net.URLLoader;
@@ -67,10 +69,11 @@ class MainMenuState extends FlxState
         // Background
         background = new FlxSprite();
 
-        background.loadGraphic(
-            "assets/images/menu-ui/menuBG.png"
+        loadModGraphic(
+        background,
+        "assets/images/menu-ui/menuBG.png"
         );
-
+        
         background.setGraphicSize(
             FlxG.width,
             FlxG.height
@@ -84,10 +87,11 @@ class MainMenuState extends FlxState
         // Magenta effect
         magenta = new FlxSprite();
 
-        magenta.loadGraphic(
-            "assets/images/menu-ui/menuBG.png"
+        loadModGraphic(
+        magenta,
+        "assets/images/menu-ui/menuBG.png"
         );
-
+        
         magenta.setGraphicSize(
             FlxG.width,
             FlxG.height
@@ -164,7 +168,7 @@ class MainMenuState extends FlxState
                 "assets/images/mainmenu/menu_" +
                 name + ".xml";
 
-            item.frames = FlxAtlasFrames.fromSparrow(
+            item.frames = loadModAtlas(
                 imagePath,
                 xmlPath
             );
@@ -221,7 +225,7 @@ class MainMenuState extends FlxState
         changeItem(0);
 
         // Music
-        FlxG.sound.playMusic(
+        playModMusic(
             "assets/music/freakyMenu.ogg",
             0.7,
             true
@@ -251,6 +255,71 @@ class MainMenuState extends FlxState
         hitboxText.alpha = 0;
         add(hitboxText);
     }
+
+    private function loadModAtlas(
+    imagePath:String,
+    xmlPath:String
+):FlxAtlasFrames
+{
+    var modImage = ModAssetOverride.resolve(imagePath);
+    var modXML = ModAssetOverride.resolve(xmlPath);
+
+    if (modImage != null && modXML != null)
+    {
+        return FlxAtlasFrames.fromSparrow(
+            modImage,
+            modXML
+        );
+    }
+
+    return FlxAtlasFrames.fromSparrow(
+        imagePath,
+        xmlPath
+    );
+}
+
+private function loadModGraphic(sprite:FlxSprite, path:String):Void
+{
+    if (!ModAssetOverride.loadGraphic(sprite, path))
+        sprite.loadGraphic(path);
+}
+
+private function playModMusic(
+    path:String,
+    volume:Float = 1,
+    looped:Bool = false
+):Void
+{
+    var replacement = ModAssetOverride.resolve(path);
+
+    #if sys
+    if (replacement != null)
+    {
+        FlxG.sound.playMusic(replacement, volume, looped);
+        return;
+    }
+    #end
+
+    FlxG.sound.playMusic(path, volume, looped);
+}
+
+private function playModSound(
+    path:String,
+    volume:Float = 1
+):Void
+{
+    var replacement = ModAssetOverride.resolve(path);
+
+    #if sys
+    if (replacement != null)
+    {
+        FlxG.sound.play(replacement, volume);
+        return;
+    }
+    #end
+
+    FlxG.sound.play(path, volume);
+}
 
     // UPDATE CHECKER
 
@@ -586,9 +655,9 @@ class MainMenuState extends FlxState
 
     private function playSound(name:String):Void
     {
-        FlxG.sound.play(
-            "assets/sounds/menus/" + name + ".ogg",
-            0.7
+        playModSound(
+        "assets/sounds/menus/" + name + ".ogg",
+        0.7
         );
     }
 
