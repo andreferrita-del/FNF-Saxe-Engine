@@ -1,14 +1,6 @@
-
 package;
 
-import lime.utils.Assets;
-
 import backend.ModPaths;
-
-#if sys
-import sys.FileSystem;
-import sys.io.File;
-#end
 
 using StringTools;
 
@@ -46,23 +38,32 @@ typedef SwagSong =
 class Song
 {
     public static function loadFromJson(songName:String):SwagSong
-{
-    var path = "assets/data/charts/"
-        + formatToSongPath(songName)
-        + ".json";
+    {
+        var path:String = "assets/data/charts/"
+            + formatToSongPath(songName)
+            + ".json";
 
-    var rawJson = ModPaths.getText(path);
+        var rawJson:String = ModPaths.getText(path);
 
-    return ChartParser.parse(rawJson);
-}
+        if (rawJson == null || rawJson.trim() == "")
+            throw 'Chart not found or empty: $path';
+
+        return ChartParser.parse(rawJson);
+    }
 
     public static function parseJSON(rawJson:String):SwagSong
     {
+        if (rawJson == null || rawJson.trim() == "")
+            throw "Cannot parse an empty chart.";
+
         return ChartParser.parse(rawJson);
     }
 
     public static function formatToSongPath(value:String):String
     {
+        if (value == null)
+            return "";
+
         return value.toLowerCase().trim().replace(" ", "-");
     }
 }
