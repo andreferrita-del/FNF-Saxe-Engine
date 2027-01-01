@@ -33,15 +33,15 @@ import flxanimate.PsychFlxAnimate;
 #end
     
 import flixel.addons.effects.FlxTrail;
-import flixel.addons.effects.chainable.FlxEffectSprite;
-import flixel.addons.effects.chainable.IFlxEffect;
 
-import flixel.addons.effects.chainable.FlxGlitchEffect;
-import flixel.addons.effects.chainable.FlxOutlineEffect;
-import flixel.addons.effects.chainable.FlxRainbowEffect;
-import flixel.addons.effects.chainable.FlxShakeEffect;
-import flixel.addons.effects.chainable.FlxTrailEffect;
-import flixel.addons.effects.chainable.FlxWaveEffect;
+
+
+
+
+
+
+
+
 
 import flixel.addons.display.FlxBackdrop;
 import flixel.addons.display.FlxExtendedMouseSprite;
@@ -80,14 +80,14 @@ var modSaves:Array<FlxSave> = [];
 // CHAINABLE EFFECTS
 // ============================================================
 
-var modEffectSprites:Array<FlxEffectSprite> = [];
-var modEffects:Array<IFlxEffect> = [];
-var effectTargets:Array<FlxSprite> = [];
+
 
     var modSounds:Array<Dynamic> = [];
     var modTrails:Array<FlxTrail> = [];
 
+    #if flxanimate
     var modAnimates:Array<PsychFlxAnimate> = [];
+    #end
 
     var modShaders:Array<FlxShader> = [];
     var appliedShaders:Array<Dynamic> = [];
@@ -1927,371 +1927,13 @@ public function destroyAllDisplayObjects():Void
     interpreter.variables.set("addGlitchEffect", addGlitchEffect);
     interpreter.variables.set("addWaveEffect", addWaveEffect);
     interpreter.variables.set("addShakeEffect", addShakeEffect);
-
     interpreter.variables.set("setEffectActive", setEffectActive);
     interpreter.variables.set("setEffectSpriteEnabled", setEffectSpriteEnabled);
-
     interpreter.variables.set("removeEffect", removeEffect);
     interpreter.variables.set("removeAllEffects", removeAllEffects);
 }
-    
-// ============================================================
-// EFFECT SPRITES
-// ============================================================
 
-public function createEffectSprite(
-    target:FlxSprite
-):FlxEffectSprite
-{
-    if (target == null)
-        return null;
-
-    try
-    {
-        var effectSprite = new FlxEffectSprite(target);
-
-        // The original sprite continues updating in the game.
-        effectSprite.updateTargetAnimation = false;
-
-        effectTargets.push(target);
-        modEffectSprites.push(effectSprite);
-
-        target.visible = false;
-
-        if (api != null)
-            api.add(effectSprite);
-
-        return effectSprite;
-    }
-    catch (e:Dynamic)
-    {
-        report("Effect sprite error: " + Std.string(e));
-    }
-
-    return null;
-}
-
-// ============================================================
-// ADD EFFECT
-// ============================================================
-
-function attachEffect(
-    target:FlxSprite,
-    effect:IFlxEffect
-):Bool
-{
-    if (target == null || effect == null)
-        return false;
-
-    try
-    {
-        if (!modEffectSprites.contains(target))
-            throw "Effect sprite was not created by this script.";
-
-        target.effects.push(effect);
-        modEffects.push(effect);
-
-        return true;
-    }
-    catch (e:Dynamic)
-    {
-        report("Attach effect error: " + Std.string(e));
-    }
-
-    return false;
-}
-
-// ============================================================
-// OUTLINE
-// ============================================================
-
-public function addOutlineEffect(
-    target:FlxSprite,
-    color:Int = 0xFFFFFFFF,
-    thickness:Int = 2,
-    quality:Float = 1
-):IFlxEffect
-{
-    try
-    {
-        var effect = new FlxOutlineEffect(
-            null,
-            cast color,
-            thickness,
-            0,
-            quality
-        );
-
-        if (attachEffect(target, effect))
-            return effect;
-
-        effect.destroy();
-    }
-    catch (e:Dynamic)
-    {
-        report("Outline error: " + Std.string(e));
-    }
-
-    return null;
-}
-
-// ============================================================
-// RAINBOW
-// ============================================================
-
-public function addRainbowEffect(
-    target:FlxSprite,
-    alpha:Float = 1,
-    brightness:Float = 1,
-    speed:Float = 5,
-    startHue:Int = 0
-):IFlxEffect
-{
-    try
-    {
-        var effect = new FlxRainbowEffect(
-            alpha,
-            brightness,
-            speed,
-            startHue
-        );
-
-        if (attachEffect(target, effect))
-            return effect;
-
-        effect.destroy();
-    }
-    catch (e:Dynamic)
-    {
-        report("Rainbow error: " + Std.string(e));
-    }
-
-    return null;
-}
-
-// ============================================================
-// GLITCH
-// ============================================================
-
-public function addGlitchEffect(
-    target:FlxSprite,
-    strength:Int = 4,
-    size:Int = 1,
-    delay:Float = 0.05
-):IFlxEffect
-{
-    try
-    {
-        var effect = new FlxGlitchEffect(
-            strength,
-            size,
-            delay
-        );
-
-        if (attachEffect(target, effect))
-            return effect;
-
-        effect.destroy();
-    }
-    catch (e:Dynamic)
-    {
-        report("Glitch error: " + Std.string(e));
-    }
-
-    return null;
-}
-
-// ============================================================
-// WAVE
-// ============================================================
-
-public function addWaveEffect(
-    target:FlxSprite,
-    strength:Int = 10,
-    center:Float = 0.5,
-    speed:Float = 3,
-    wavelength:Int = 5
-):IFlxEffect
-{
-    try
-    {
-        var effect = new FlxWaveEffect(
-            null,
-            strength,
-            center,
-            speed,
-            wavelength
-        );
-
-        if (attachEffect(target, effect))
-            return effect;
-
-        effect.destroy();
-    }
-    catch (e:Dynamic)
-    {
-        report("Wave error: " + Std.string(e));
-    }
-
-    return null;
-}
-
-// ============================================================
-// SHAKE
-// ============================================================
-
-public function addShakeEffect(
-    target:FlxSprite,
-    intensity:Float = 5,
-    duration:Float = 0.5
-):IFlxEffect
-{
-    try
-    {
-        var effect = new FlxShakeEffect(
-            intensity,
-            duration
-        );
-
-        if (attachEffect(target, effect))
-        {
-            effect.start();
-            return effect;
-        }
-
-        effect.destroy();
-    }
-    catch (e:Dynamic)
-    {
-        report("Shake error: " + Std.string(e));
-    }
-
-    return null;
-}
-
-// ============================================================
-// TRAIL EFFECT
-// ============================================================
-
-public function addTrailEffect(
-    target:FlxSprite,
-    length:Int = 10,
-    alpha:Float = 0.5,
-    framesDelay:Int = 2,
-    cachePixels:Bool = true
-):IFlxEffect
-{
-    try
-    {
-        var effect = new FlxTrailEffect(
-            target,
-            length,
-            alpha,
-            framesDelay,
-            cachePixels
-        );
-
-        if (attachEffect(target, effect))
-            return effect;
-
-        effect.destroy();
-    }
-    catch (e:Dynamic)
-    {
-        report("Trail effect error: " + Std.string(e));
-    }
-
-    return null;
-}
-
-// ============================================================
-// EFFECT CONTROL
-// ============================================================
-
-public function setEffectActive(
-    effect:IFlxEffect,
-    active:Bool
-):Void
-{
-    if (effect == null)
-        return;
-
-    effect.active = active;
-}
-
-public function setEffectSpriteEnabled(
-    target:FlxSprite,
-    enabled:Bool
-):Void
-{
-    if (target == null)
-        return;
-
-    target.effectsEnabled = enabled;
-}
-
-// ============================================================
-// REMOVE EFFECT
-// ============================================================
-
-public function removeEffect(
-    target:FlxSprite,
-    effect:IFlxEffect
-):Void
-{
-    if (target == null || effect == null)
-        return;
-
-    if (!modEffectSprites.contains(target))
-        return;
-
-    target.effects.remove(effect);
-    modEffects.remove(effect);
-
-    effect.destroy();
-}
-
-// ============================================================
-// REMOVE ALL EFFECTS
-// ============================================================
-
-public function removeAllEffects():Void
-{
-    for (effect in modEffects.copy())
-    {
-        if (effect == null)
-            continue;
-
-        effect.destroy();
-    }
-
-    modEffects = [];
-
-    for (sprite in modEffectSprites.copy())
-    {
-        if (sprite == null)
-            continue;
-
-        if (api != null)
-            api.remove(sprite);
-
-        sprite.destroy();
-    }
-
-    modEffectSprites = [];
-
-    for (target in effectTargets)
-    {
-        if (target != null)
-            target.visible = true;
-    }
-
-    effectTargets = [];
-}
-
-
-    // ============================================================
-    // SHADER LOADING
+// SHADER LOADING
     // ============================================================
 
     public function loadModShader(
@@ -2864,6 +2506,12 @@ public function removeAllEffects():Void
 
         try
         {
+            if (name == "onUpdate" && args != null && args.length > 0)
+            {
+                var elapsed:Float = cast args[0];
+                updateDirectEffects(elapsed);
+            }
+
             var callback = interpreter.variables.get(name);
 
             if (callback == null || !Reflect.isFunction(callback))
