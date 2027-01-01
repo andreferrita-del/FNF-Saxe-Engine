@@ -66,10 +66,8 @@ class FreeplayState extends FlxState
 
         persistentUpdate = true;
 
-        // Inicializa o sistema de salvamento.
         FlxG.save.bind("SaxeEngine");
 
-        // Carrega as configurações salvas.
         botplayEnabled = FlxG.save.data.botplay == true;
         downscrollEnabled = FlxG.save.data.downScroll == true;
 
@@ -222,6 +220,7 @@ class FreeplayState extends FlxState
                     character,
                     weekIndex,
                     week.weekName,
+                    week.modPath,
                     parseSongColor(song.color)
                 ));
 
@@ -577,7 +576,7 @@ class FreeplayState extends FlxState
         trace("Botplay: " + botplayEnabled);
         trace("Downscroll: " + downscrollEnabled);
 
-        var playState = new PlayState(song.songName);
+        var playState = new PlayState(song.songName, song.modPath);
 
         playState.cpuControlled = botplayEnabled;
         playState.downScroll = downscrollEnabled;
