@@ -186,7 +186,6 @@ var modExtendedSprites:Array<FlxExtendedMouseSprite> = [];
             registerTimerTweenAPI();
 registerEmitterAPI();
 registerCameraAPI();
-registerSoundControlAPI();
 registerBarAPI();
 registerSpriteGroupAPI();
 registerSaveAPI();
@@ -1241,7 +1240,7 @@ public function destroyAllDisplayObjects():Void
 
     modTypeTexts = [];
 
-    for (item in modStarFields.copy())
+/* for (item in modStarFields.copy())
     {
         if (item == null)
             continue;
@@ -1252,7 +1251,7 @@ public function destroyAllDisplayObjects():Void
         item.destroy();
     }
 
-    modStarFields = [];
+    modStarFields = [];*/
 
     for (item in modExtendedSprites.copy())
     {
