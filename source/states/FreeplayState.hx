@@ -13,6 +13,8 @@ import flixel.text.FlxText;
 import flixel.util.FlxColor;
 import flixel.group.FlxGroup.FlxTypedGroup;
 
+import backend.ModAssetOverride;
+
 #if mobile
 import ui.FlxVirtualPad;
 import ui.FlxVirtualPad.FlxDPadMode;
@@ -121,16 +123,17 @@ class FreeplayState extends FlxState
     }
 
     private function createBackground():Void
+{
+    background = new FlxSprite();
+
+    var backgroundPath:String =
+        "assets/images/menu-ui/menuDesat.png";
+
+    if (!ModAssetOverride.loadGraphic(background, backgroundPath))
     {
-        background = new FlxSprite();
-
-        var backgroundPath:String = "assets/images/menu-ui/menuDesat.png";
-
         if (Assets.exists(backgroundPath))
         {
             background.loadGraphic(backgroundPath);
-            background.setGraphicSize(FlxG.width, FlxG.height);
-            background.updateHitbox();
         }
         else
         {
@@ -142,14 +145,18 @@ class FreeplayState extends FlxState
                 FlxColor.WHITE
             );
         }
-
-        background.color = FlxColor.WHITE;
-        background.alpha = 1;
-        background.scrollFactor.set(0, 0);
-        background.cameras = [FlxG.camera];
-
-        add(background);
     }
+
+    background.setGraphicSize(FlxG.width, FlxG.height);
+    background.updateHitbox();
+
+    background.color = FlxColor.WHITE;
+    background.alpha = 1;
+    background.scrollFactor.set(0, 0);
+    background.cameras = [FlxG.camera];
+
+    add(background);
+}
 
     private function smoothBackgroundColor(targetColor:Int):Void
     {
