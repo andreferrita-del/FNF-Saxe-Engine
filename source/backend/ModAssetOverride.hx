@@ -9,11 +9,20 @@ import openfl.display.BitmapData;
 import sys.FileSystem;
 import sys.io.File;
 #end
-
+    
+typedef NoteAtlasFiles =
+{
+    var png:String;
+    var xml:String;
+    var modPath:Null<String>;
+    var isMod:Bool;
+}
+    
 using StringTools;
 
 class ModAssetOverride
 {
+        
     /**
      * Only these assets are allowed to be overridden.
      * All other game assets remain untouched.
@@ -24,6 +33,73 @@ class ModAssetOverride
         "images/menu-ui/menuBG",
         "images/menu-ui/menuDesat"
     ];
+
+    
+/**
+ * Resolves the note atlas for one specific mod.
+ *
+ * Both PNG and XML must exist in the same mod directory.
+ * If either file is missing, the original game atlas is used.
+ * This method never searches another mod.
+ */
+public static function resolveNoteAtlas(
+    modPath:Null<String>
+):NoteAtlasFiles
+{
+    var original:NoteAtlasFiles = {
+        png: "assets/images/NOTE_assets.png",
+        xml: "assets/images/NOTE_assets.xml",
+        modPath: null,
+        isMod: false
+    };
+
+    if (modPath == null || modPath == "")
+        return original;
+
+    #if sys
+    try
+    {
+        var pngPath = modPath + "/images/NOTE_assets.png";
+        var xmlPath = modPath + "/images/NOTE_assets.xml";
+
+        var hasPng = FileSystem.exists(pngPath)
+            && !FileSystem.isDirectory(pngPath);
+
+        var hasXml = FileSystem.exists(xmlPath)
+            && !FileSystem.isDirectory(xmlPath);
+
+        if (hasPng && hasXml)
+        {
+            return {
+                png: pngPath,
+                xml: xmlPath,
+                modPath: modPath,
+                isMod: true
+            };
+        }
+
+        if (hasPng != hasXml)
+        {
+            ModManager.addError(
+                "Incomplete NOTE_assets atlas in mod: "
+                + modPath
+                + ". Both NOTE_assets.png and NOTE_assets.xml are required. "
+                + "Using original game atlas."
+            );
+        }
+    }
+    catch (e:Dynamic)
+    {
+        ModManager.addError(
+            "Failed to resolve note atlas for mod "
+            + modPath + ": " + Std.string(e)
+        );
+    }
+    #end
+
+    return original;
+}
+
 
     /**
      * Checks whether an asset can be overridden.
