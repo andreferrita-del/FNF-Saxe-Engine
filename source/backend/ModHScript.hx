@@ -17,21 +17,15 @@ import flixel.util.FlxColor;
 import openfl.display.BitmapData;
 import openfl.media.Sound;
 
-import flixel.FlxBasic;
-import flixel.FlxObject;
-import flixel.group.FlxGroup;
-import flixel.group.FlxSpriteGroup;
-import flixel.graphics.FlxGraphic;
-import flixel.graphics.frames.FlxFrame;
-import flixel.addons.text.FlxTypeText;
 import flixel.util.FlxTimer;
 import flixel.tweens.FlxTween;
 import flixel.tweens.FlxEase;
 import flixel.effects.particles.FlxEmitter;
 import flixel.effects.particles.FlxParticle;
-import flixel.system.FlxSound;
+import flixel.sound.FlxSound;
 import flixel.ui.FlxBar;
 import flixel.util.FlxSave;
+import flixel.group.FlxSpriteGroup;
 
 #if flxanimate
 import flxanimate.PsychFlxAnimate;
@@ -76,16 +70,10 @@ class ModHScript
 
     var modTimers:Array<FlxTimer> = [];
 var modTweens:Array<FlxTween> = [];
-
 var modEmitters:Array<FlxEmitter> = [];
-var modParticles:Array<FlxParticle> = [];
-
 var modCameras:Array<FlxCamera> = [];
-var modSounds:Array<flixel.system.FlxSound> = [];
-
 var modBars:Array<FlxBar> = [];
 var modSpriteGroups:Array<FlxSpriteGroup> = [];
-
 var modSaves:Array<FlxSave> = [];
 
     // ============================================================
@@ -202,12 +190,12 @@ var modExtendedSprites:Array<FlxExtendedMouseSprite> = [];
             registerEffectsAPI();
             registerDisplayAPI();
             registerTimerTweenAPI();
-            registerEmitterAPI();
-            registerCameraAPI();
-            registerSoundAPI();
-            registerBarAPI();
-            registerSpriteGroupAPI();
-            registerSaveAPI();
+registerEmitterAPI();
+registerCameraAPI();
+registerSoundControlAPI();
+registerBarAPI();
+registerSpriteGroupAPI();
+registerSaveAPI();
 
             var source:String = File.getContent(file);
             source = resolveImports(source);
@@ -232,6 +220,612 @@ var modExtendedSprites:Array<FlxExtendedMouseSprite> = [];
         return false;
         #end
     }
+
+    // ============================================================
+// TIMERS
+// ============================================================
+
+public function createModTimer(
+    duration:Float,
+    loops:Int = 1,
+    callback:Dynamic = null
+):FlxTimer
+{
+    try
+    {
+        if (duration < 0)
+            throw "Timer duration cannot be negative.";
+
+        var timer = new FlxTimer();
+
+        timer.start(
+            duration,
+            callback == null ? null : callback,
+            loops
+        );
+
+        modTimers.push(timer);
+        return timer;
+    }
+    catch (e:Dynamic)
+    {
+        report("Timer error: " + Std.string(e));
+    }
+
+    return null;
+}
+
+public function cancelModTimer(timer:FlxTimer):Void
+{
+    if (timer != null && modTimers.contains(timer))
+        timer.cancel();
+}
+
+public function resetModTimer(
+    timer:FlxTimer,
+    duration:Float = -1
+):Void
+{
+    if (timer == null || !modTimers.contains(timer))
+        return;
+
+    timer.reset(duration);
+}
+
+public function destroyModTimer(timer:FlxTimer):Void
+{
+    if (timer == null || !modTimers.remove(timer))
+        return;
+
+    timer.cancel();
+    timer.destroy();
+}
+
+public function destroyAllModTimers():Void
+{
+    for (timer in modTimers.copy())
+    {
+        if (timer == null)
+            continue;
+
+        timer.cancel();
+        timer.destroy();
+    }
+
+    modTimers = [];
+}
+
+// ============================================================
+// TWEENS
+// ============================================================
+
+public function createModTween(
+    target:Dynamic,
+    values:Dynamic,
+    duration:Float,
+    options:Dynamic = null
+):FlxTween
+{
+    try
+    {
+        if (target == null || values == null || duration < 0)
+            throw "Invalid tween arguments.";
+
+        var tween = FlxTween.tween(
+            target,
+            values,
+            duration,
+            cast options
+        );
+
+        if (tween != null)
+            modTweens.push(tween);
+
+        return tween;
+    }
+    catch (e:Dynamic)
+    {
+        report("Tween error: " + Std.string(e));
+    }
+
+    return null;
+}
+
+public function createModAngleTween(
+    sprite:FlxSprite,
+    fromAngle:Float,
+    toAngle:Float,
+    duration:Float,
+    options:Dynamic = null
+):FlxTween
+{
+    if (sprite == null)
+        return null;
+
+    try
+    {
+        var tween = FlxTween.angle(
+            sprite,
+            fromAngle,
+            toAngle,
+            duration,
+            cast options
+        );
+
+        if (tween != null)
+            modTweens.push(tween);
+
+        return tween;
+    }
+    catch (e:Dynamic)
+    {
+        report("Angle tween error: " + Std.string(e));
+    }
+
+    return null;
+}
+
+public function createModColorTween(
+    sprite:FlxSprite,
+    duration:Float,
+    fromColor:Int,
+    toColor:Int,
+    options:Dynamic = null
+):FlxTween
+{
+    if (sprite == null)
+        return null;
+
+    try
+    {
+        var tween = FlxTween.color(
+            sprite,
+            duration,
+            fromColor,
+            toColor,
+            cast options
+        );
+
+        if (tween != null)
+            modTweens.push(tween);
+
+        return tween;
+    }
+    catch (e:Dynamic)
+    {
+        report("Color tween error: " + Std.string(e));
+    }
+
+    return null;
+}
+
+public function cancelModTween(tween:FlxTween):Void
+{
+    if (tween == null || !modTweens.contains(tween))
+        return;
+
+    tween.cancel();
+    modTweens.remove(tween);
+}
+
+public function destroyAllModTweens():Void
+{
+    for (tween in modTweens.copy())
+    {
+        if (tween == null)
+            continue;
+
+        tween.cancel();
+    }
+
+    modTweens = [];
+}
+
+// ============================================================
+// EMITTERS
+// ============================================================
+
+public function createModEmitter(
+    x:Float,
+    y:Float,
+    quantity:Int = 50,
+    particleWidth:Int = 4,
+    particleHeight:Int = 4,
+    color:Int = 0xFFFFFFFF
+):FlxEmitter
+{
+    try
+    {
+        quantity = Std.int(Math.max(1, Math.min(1000, quantity)));
+        particleWidth = Std.int(Math.max(1, Math.min(128, particleWidth)));
+        particleHeight = Std.int(Math.max(1, Math.min(128, particleHeight)));
+
+        var emitter = new FlxEmitter(x, y, quantity);
+
+        emitter.makeParticles(
+            particleWidth,
+            particleHeight,
+            cast color,
+            quantity
+        );
+
+        modEmitters.push(emitter);
+
+        if (api != null)
+            api.add(emitter);
+
+        return emitter;
+    }
+    catch (e:Dynamic)
+    {
+        report("Emitter error: " + Std.string(e));
+    }
+
+    return null;
+}
+
+public function startModEmitter(
+    emitter:FlxEmitter,
+    explode:Bool = true,
+    frequency:Float = 0.1,
+    quantity:Int = 0
+):Void
+{
+    if (emitter == null || !modEmitters.contains(emitter))
+        return;
+
+    emitter.start(explode, frequency, quantity);
+}
+
+public function stopModEmitter(emitter:FlxEmitter):Void
+{
+    if (emitter != null && modEmitters.contains(emitter))
+        emitter.emitting = false;
+}
+
+public function destroyModEmitter(emitter:FlxEmitter):Void
+{
+    if (emitter == null || !modEmitters.remove(emitter))
+        return;
+
+    if (api != null)
+        api.remove(emitter);
+
+    emitter.kill();
+    emitter.destroy();
+}
+
+public function destroyAllModEmitters():Void
+{
+    for (emitter in modEmitters.copy())
+    {
+        if (emitter == null)
+            continue;
+
+        if (api != null)
+            api.remove(emitter);
+
+        emitter.kill();
+        emitter.destroy();
+    }
+
+    modEmitters = [];
+}
+
+// ============================================================
+// CAMERAS
+// ============================================================
+
+public function createModCamera(
+    x:Int = 0,
+    y:Int = 0,
+    width:Int = 0,
+    height:Int = 0,
+    zoom:Float = 0
+):FlxCamera
+{
+    try
+    {
+        var camera = new FlxCamera(
+            x,
+            y,
+            width,
+            height,
+            zoom
+        );
+
+        FlxG.cameras.add(camera, false);
+        modCameras.push(camera);
+
+        return camera;
+    }
+    catch (e:Dynamic)
+    {
+        report("Camera error: " + Std.string(e));
+    }
+
+    return null;
+}
+
+public function setModCameraZoom(
+    camera:FlxCamera,
+    zoom:Float
+):Void
+{
+    if (camera == null || !modCameras.contains(camera))
+        return;
+
+    if (Math.isNaN(zoom) || zoom <= 0)
+        return;
+
+    camera.zoom = zoom;
+}
+
+public function setModCameraTarget(
+    camera:FlxCamera,
+    target:FlxObject
+):Void
+{
+    if (camera == null || target == null)
+        return;
+
+    if (!modCameras.contains(camera))
+        return;
+
+    camera.follow(target);
+}
+
+public function destroyModCamera(camera:FlxCamera):Void
+{
+    if (camera == null || !modCameras.remove(camera))
+        return;
+
+    FlxG.cameras.remove(camera, true);
+}
+
+// ============================================================
+// SOUND CONTROLS
+// ============================================================
+
+public function pauseModSound(sound:Dynamic):Void
+{
+    if (sound == null || !modSounds.contains(sound))
+        return;
+
+    var method = Reflect.field(sound, "pause");
+
+    if (Reflect.isFunction(method))
+        Reflect.callMethod(sound, method, []);
+}
+
+public function resumeModSound(sound:Dynamic):Void
+{
+    if (sound == null || !modSounds.contains(sound))
+        return;
+
+    var method = Reflect.field(sound, "resume");
+
+    if (Reflect.isFunction(method))
+        Reflect.callMethod(sound, method, []);
+}
+
+public function setModSoundVolume(
+    sound:Dynamic,
+    volume:Float
+):Void
+{
+    if (sound == null || !modSounds.contains(sound))
+        return;
+
+    if (Math.isNaN(volume))
+        return;
+
+    Reflect.setProperty(
+        sound,
+        "volume",
+        Math.max(0, Math.min(1, volume))
+    );
+}
+
+// ============================================================
+// BARS
+// ============================================================
+
+public function createModBar(
+    x:Float,
+    y:Float,
+    width:Int = 200,
+    height:Int = 12,
+    min:Float = 0,
+    max:Float = 100,
+    emptyColor:Int = 0xFF333333,
+    fillColor:Int = 0xFFFFFFFF
+):FlxBar
+{
+    try
+    {
+        if (max <= min)
+            throw "Bar maximum must be greater than minimum.";
+
+        var bar = new FlxBar(
+            x,
+            y,
+            null,
+            width,
+            height,
+            null,
+            "",
+            min,
+            max
+        );
+
+        bar.createFilledBar(
+            cast emptyColor,
+            cast fillColor
+        );
+
+        modBars.push(bar);
+
+        if (api != null)
+            api.add(bar);
+
+        return bar;
+    }
+    catch (e:Dynamic)
+    {
+        report("Bar error: " + Std.string(e));
+    }
+
+    return null;
+}
+
+public function updateModBar(
+    bar:FlxBar,
+    value:Float
+):Void
+{
+    if (bar == null || !modBars.contains(bar))
+        return;
+
+    bar.value = value;
+}
+
+public function destroyModBar(bar:FlxBar):Void
+{
+    if (bar == null || !modBars.remove(bar))
+        return;
+
+    if (api != null)
+        api.remove(bar);
+
+    bar.destroy();
+}
+
+// ============================================================
+// SPRITE GROUPS
+// ============================================================
+
+public function createModSpriteGroup(
+    x:Float = 0,
+    y:Float = 0
+):FlxSpriteGroup
+{
+    var group = new FlxSpriteGroup(x, y);
+
+    modSpriteGroups.push(group);
+
+    if (api != null)
+        api.add(group);
+
+    return group;
+}
+
+public function addToModSpriteGroup(
+    group:FlxSpriteGroup,
+    sprite:FlxSprite
+):Void
+{
+    if (group == null || sprite == null)
+        return;
+
+    if (!modSpriteGroups.contains(group))
+        return;
+
+    group.add(sprite);
+}
+
+public function removeFromModSpriteGroup(
+    group:FlxSpriteGroup,
+    sprite:FlxSprite
+):Void
+{
+    if (group == null || sprite == null)
+        return;
+
+    if (!modSpriteGroups.contains(group))
+        return;
+
+    group.remove(sprite);
+}
+
+public function destroyModSpriteGroup(group:FlxSpriteGroup):Void
+{
+    if (group == null || !modSpriteGroups.remove(group))
+        return;
+
+    if (api != null)
+        api.remove(group);
+
+    group.destroy();
+}
+
+// ============================================================
+// SAVE
+// ============================================================
+
+public function createModSave():FlxSave
+{
+    try
+    {
+        var save = new FlxSave();
+
+        modSaves.push(save);
+
+        return save;
+    }
+    catch (e:Dynamic)
+    {
+        report("Save creation error: " + Std.string(e));
+    }
+
+    return null;
+}
+
+public function bindModSave(
+    save:FlxSave,
+    name:String,
+    company:String = "SaxeEngine"
+):Bool
+{
+    if (save == null || !modSaves.contains(save))
+        return false;
+
+    try
+    {
+        return save.bind(name, company);
+    }
+    catch (e:Dynamic)
+    {
+        report("Save bind error: " + Std.string(e));
+    }
+
+    return false;
+}
+
+public function flushModSave(save:FlxSave):Bool
+{
+    if (save == null || !modSaves.contains(save))
+        return false;
+
+    try
+    {
+        return save.flush();
+    }
+    catch (e:Dynamic)
+    {
+        report("Save flush error: " + Std.string(e));
+    }
+
+    return false;
+}
+
+public function destroyModSave(save:FlxSave):Void
+{
+    if (save == null || !modSaves.remove(save))
+        return;
+
+    save.close();
+}
 
     function registerTimerTweenAPI():Void
 {
@@ -2324,21 +2918,42 @@ public function removeAllEffects():Void
     // ============================================================
 
     public function destroy():Void
-    {
-        stopModSounds();
-        destroyAllTrails();
+{
+    stopModSounds();
 
-        removeAllModShaders();
-        destroyAllDisplayObjects();
+    destroyAllModTimers();
+    destroyAllModTweens();
+    destroyAllModEmitters();
 
-        loaded = false;
+    for (camera in modCameras.copy())
+        destroyModCamera(camera);
 
-        interpreter = null;
-        parser = null;
+    for (bar in modBars.copy())
+        destroyModBar(bar);
 
-        api = null;
-        path = "";
-    }
+    for (group in modSpriteGroups.copy())
+        destroyModSpriteGroup(group);
+
+    for (save in modSaves.copy())
+        destroyModSave(save);
+
+    destroyAllTrails();
+    removeAllEffects();
+    removeAllModShaders();
+    destroyAllDisplayObjects();
+
+    #if flxanimate
+    destroyAllAnimates();
+    #end
+
+    loaded = false;
+
+    interpreter = null;
+    parser = null;
+
+    api = null;
+    path = "";
+}
 
     // ============================================================
     // ERROR REPORT
