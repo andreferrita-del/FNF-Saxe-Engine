@@ -3,13 +3,13 @@ package;
 
 import flixel.FlxSprite;
 import flixel.graphics.frames.FlxAtlasFrames;
-
-import backend.ModAssetOverride;
-import backend.ModManager;
 import flixel.graphics.FlxGraphic;
+
+import backend.ModManager;
 
 #if sys
 import openfl.display.BitmapData;
+import sys.FileSystem;
 import sys.io.File;
 #end
 
@@ -187,117 +187,145 @@ class Note extends FlxSprite
             scale.y = 1;
     }
 
+    /**
+     * Gets an atlas belonging to the current song's mod.
+     *
+     * Both PNG and XML must exist in the same mod.
+     * Otherwise, the original game atlas is used.
+     *
+     * This method is shared with StrumNote.
+     */
     public static function getCachedAtlas(
-    textureName:String,
-    ?songModPath:Null<String>
-):FlxAtlasFrames
-{
-    var imagePath:String = "assets/images/" + textureName + ".png";
-    var xmlPath:String = "assets/images/" + textureName + ".xml";
-
-    // The cache is separated by the mod that owns the song.
-    var cacheKey:String = songModPath != null
-        ? songModPath + "/images/" + textureName
-        : "original/" + textureName;
-
-    if (atlasCache.exists(cacheKey))
-        return atlasCache.get(cacheKey);
-
-    #if sys
-    // Only load the atlas if BOTH files exist in the song's mod.
-    if (songModPath != null && songModPath.length > 0)
+        textureName:String,
+        ?songModPath:Null<String>
+    ):FlxAtlasFrames
     {
-        var modImage:String =
-            songModPath + "/images/" + textureName + ".png";
+        var imagePath:String =
+            "assets/images/" + textureName + ".png";
 
-        var modXML:String =
-            songModPath + "/images/" + textureName + ".xml";
+        var xmlPath:String =
+            "assets/images/" + textureName + ".xml";
+
+        #if sys
+
+        if (songModPath != null && songModPath.length > 0)
+        {
+            var modPath:String = songModPath;
+
+            // Normalize the mod directory.
+            while (modPath.endsWith("/") || modPath.endsWith("\\"))
+            {
+                modPath = modPath.substr(0, modPath.length - 1);
+            }
+
+            var modImage:String =
+                modPath + "/images/" + textureName + ".png";
+
+            var modXML:String =
+                modPath + "/images/" + textureName + ".xml";
+
+            // The cache key is unique to this mod and texture.
+            var modCacheKey:String =
+                "mod/" + modPath + "/" + textureName;
+
+            if (atlasCache.exists(modCacheKey))
+                return atlasCache.get(modCacheKey);
+
+            // Never mix an image from one mod with XML from another.
+            if (
+                FileSystem.exists(modImage)
+                && FileSystem.exists(modXML)
+                && !FileSystem.isDirectory(modImage)
+                && !FileSystem.isDirectory(modXML)
+            )
+            {
+                try
+                {
+                    var bitmap:BitmapData =
+                        BitmapData.fromFile(modImage);
+
+                    if (bitmap != null)
+                    {
+                        var graphic:FlxGraphic =
+                            FlxGraphic.fromBitmapData(
+                                bitmap,
+                                false,
+                                modCacheKey
+                            );
+
+                        var modAtlas:FlxAtlasFrames =
+                            FlxAtlasFrames.fromSparrow(
+                                graphic,
+                                File.getContent(modXML)
+                            );
+
+                        if (modAtlas != null)
+                        {
+                            atlasCache.set(
+                                modCacheKey,
+                                modAtlas
+                            );
+
+                            trace(
+                                "[Saxe] Loaded note atlas from mod: "
+                                + modPath
+                            );
+
+                            return modAtlas;
+                        }
+                    }
+                }
+                catch (e:Dynamic)
+                {
+                    trace(
+                        "[Saxe] Mod note atlas error: " + e
+                    );
+                }
+            }
+            else
+            {
+                trace(
+                    "[Saxe] Mod atlas incomplete. Using original atlas: "
+                    + modPath
+                );
+            }
+        }
+
+        #end
+
+        // Original game atlas.
+        var originalKey:String =
+            "original/" + textureName;
+
+        if (atlasCache.exists(originalKey))
+            return atlasCache.get(originalKey);
+
+        var originalAtlas:FlxAtlasFrames = null;
 
         try
         {
-            if (
-                sys.FileSystem.exists(modImage)
-                && sys.FileSystem.exists(modXML)
-            )
-            {
-                var bitmap = BitmapData.fromFile(modImage);
-
-                if (bitmap != null)
-                {
-                    var graphic = FlxGraphic.fromBitmapData(
-                        bitmap,
-                        false,
-                        cacheKey
-                    );
-
-                    var modAtlas = FlxAtlasFrames.fromSparrow(
-                        graphic,
-                        File.getContent(modXML)
-                    );
-
-                    if (modAtlas != null)
-                    {
-                        atlasCache.set(cacheKey, modAtlas);
-                        return modAtlas;
-                    }
-                }
-            }
+            originalAtlas = FlxAtlasFrames.fromSparrow(
+                imagePath,
+                xmlPath
+            );
         }
         catch (e:Dynamic)
         {
-            trace("[Saxe] Mod note atlas error: " + e);
+            trace(
+                "[Saxe] Original note atlas error: " + e
+            );
         }
+
+        if (originalAtlas != null)
+        {
+            atlasCache.set(
+                originalKey,
+                originalAtlas
+            );
+        }
+
+        return originalAtlas;
     }
-    #end
-
-    // If the mod does not contain BOTH files, use the original atlas.
-    var originalKey:String = "original/" + textureName;
-
-    if (atlasCache.exists(originalKey))
-        return atlasCache.get(originalKey);
-
-    var originalAtlas:FlxAtlasFrames = null;
-
-    try
-    {
-        originalAtlas = FlxAtlasFrames.fromSparrow(
-            imagePath,
-            xmlPath
-        );
-    }
-    catch (e:Dynamic)
-    {
-        trace("[Saxe] Original note atlas error: " + e);
-    }
-
-    if (originalAtlas != null)
-        atlasCache.set(originalKey, originalAtlas);
-
-    return originalAtlas;
-}
-
-    if (atlasCache.exists(imagePath))
-        return atlasCache.get(imagePath);
-
-    var atlas:FlxAtlasFrames = null;
-
-    try
-    {
-        atlas = FlxAtlasFrames.fromSparrow(
-            imagePath,
-            xmlPath
-        );
-    }
-    catch (e:Dynamic)
-    {
-        trace("[Saxe] Original note atlas error: " + e);
-    }
-
-    if (atlas != null)
-        atlasCache.set(imagePath, atlas);
-
-    return atlas;
-}
 
     static function loadAnimationsFor(
         sprite:Note,
@@ -409,6 +437,9 @@ class Note extends FlxSprite
             alpha = 0.3;
     }
 
+    /**
+     * Clears the shared atlas cache.
+     */
     public static function clearAtlasCache():Void
     {
         atlasCache.clear();
