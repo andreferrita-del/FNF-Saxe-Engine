@@ -12,6 +12,7 @@ import flixel.util.FlxColor;
 import flixel.util.FlxTimer;
 import flixel.tweens.FlxTween;
 import flixel.tweens.FlxEase;
+import backend.ModAssetOverride;
 
 class TitleState extends FlxState
 {
@@ -58,6 +59,25 @@ class TitleState extends FlxState
         }
     }
 
+    function loadModAtlas(imagePath:String, xmlPath:String):FlxAtlasFrames
+{
+    var modImage = ModAssetOverride.resolve(imagePath);
+    var modXML = ModAssetOverride.resolve(xmlPath);
+
+    if (modImage != null && modXML != null)
+    {
+        return FlxAtlasFrames.fromSparrow(
+            modImage,
+            modXML
+        );
+    }
+
+    return FlxAtlasFrames.fromSparrow(
+        imagePath,
+        xmlPath
+    );
+}
+
     function createBackground():Void
     {
         background = new FlxSprite();
@@ -88,9 +108,9 @@ class TitleState extends FlxState
         // GF DANCE
         gfDance = new FlxSprite(512, 40);
 
-        gfDance.frames = FlxAtlasFrames.fromSparrow(
-            "assets/images/menu-title/gfDanceTitle.png",
-            "assets/images/menu-title/gfDanceTitle.xml"
+        gfDance.frames = loadModAtlas(
+        "assets/images/menu-title/gfDanceTitle.png",
+        "assets/images/menu-title/gfDanceTitle.xml"
         );
 
         gfDance.animation.addByIndices(
@@ -125,9 +145,9 @@ class TitleState extends FlxState
         // LOGO
         logo = new FlxSprite(-150, -100);
 
-        logo.frames = FlxAtlasFrames.fromSparrow(
-            "assets/images/menu-title/logoBumpin.png",
-            "assets/images/menu-title/logoBumpin.xml"
+        logo.frames = loadModAtlas(
+        "assets/images/menu-title/logoBumpin.png",
+        "assets/images/menu-title/logoBumpin.xml"
         );
 
         logo.animation.addByPrefix(
@@ -148,9 +168,9 @@ class TitleState extends FlxState
     {
         titleText = new FlxSprite(100, 576);
 
-        titleText.frames = FlxAtlasFrames.fromSparrow(
-            "assets/images/menu-title/titleEnter.png",
-            "assets/images/menu-title/titleEnter.xml"
+        titleText.frames = loadModAtlas(
+        "assets/images/menu-title/titleEnter.png",
+        "assets/images/menu-title/titleEnter.xml"
         );
 
         titleText.animation.addByPrefix(
@@ -179,7 +199,7 @@ class TitleState extends FlxState
             0,
             FlxG.height - 35,
             FlxG.width,
-            "SAXE ENGINE 0.1.0",
+            "SAXE ENGINE",
             16
         );
 
@@ -218,7 +238,7 @@ class TitleState extends FlxState
                 {
                     onComplete: function(tween:FlxTween)
                     {
-                        creditText.text = "A Dave And Bambi Engine";
+                        creditText.text = "A FNF Engine";
 
                         FlxTween.tween(
                             creditText,
