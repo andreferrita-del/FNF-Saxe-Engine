@@ -39,6 +39,7 @@ class FreeplayState extends FlxState
     private var helpText:FlxText;
     private var botplayText:FlxText;
     private var downscrollText:FlxText;
+    public var modPath:Null<String>;
 
     private var curSelected:Int = 0;
     private var curDifficulty:Int = 0;
@@ -704,5 +705,6 @@ class FreeplaySong
         this.week = week;
         this.weekName = weekName;
         this.color = color;
+        this.modPath = modPath;
     }
 }
