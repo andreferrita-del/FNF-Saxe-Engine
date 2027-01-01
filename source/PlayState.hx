@@ -322,9 +322,9 @@ video.onReady = function()
         startedCountdown = false;
 generatedMusic = false;
     if (cpuControlled){
-    var botplayTexting = "|botplay"
+    var botplayTexting = "|botplay";
     }else{
-    var botplayTexting = ""
+    var botplayTexting = "";
     }
 
         var versionText = new FlxText(
