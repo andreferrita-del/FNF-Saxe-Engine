@@ -1,5 +1,6 @@
 package;
 
+import lime.utils.Assets;
 import backend.ModPaths;
 
 using StringTools;
@@ -37,33 +38,38 @@ typedef SwagSong =
 
 class Song
 {
-    public static function loadFromJson(songName:String):SwagSong
+    public static function loadFromJson(
+        songName:String,
+        ?modPath:String
+    ):SwagSong
     {
-        var path:String = "assets/data/charts/"
+        var path = "assets/data/charts/"
             + formatToSongPath(songName)
             + ".json";
 
-        var rawJson:String = ModPaths.getText(path);
+        var rawJson:String;
 
-        if (rawJson == null || rawJson.trim() == "")
-            throw 'Chart not found or empty: $path';
+        if (modPath != null && modPath != "")
+        {
+            // Only this mod is searched. Other mods are never consulted.
+            rawJson = ModPaths.getTextFromMod(modPath, path);
+        }
+        else
+        {
+            // Original songs use the original game asset.
+            rawJson = ModPaths.getTextFromMod(null, path);
+        }
 
         return ChartParser.parse(rawJson);
     }
 
     public static function parseJSON(rawJson:String):SwagSong
     {
-        if (rawJson == null || rawJson.trim() == "")
-            throw "Cannot parse an empty chart.";
-
         return ChartParser.parse(rawJson);
     }
 
     public static function formatToSongPath(value:String):String
     {
-        if (value == null)
-            return "";
-
         return value.toLowerCase().trim().replace(" ", "-");
     }
 }
