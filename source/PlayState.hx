@@ -321,13 +321,10 @@ video.onReady = function()
 
         startedCountdown = false;
 generatedMusic = false;
-    if (cpuControlled){
-    var botplayTexting = "|botplay";
-    }else{
-    var botplayTexting = "";
-    }
+    // Botplay indicator.
+var botplayTexting:String = cpuControlled ? " | BOTPLAY" : "";
 
-        var versionText = new FlxText(
+var versionText = new FlxText(
     12,
     FlxG.height - 30,
     FlxG.width,
