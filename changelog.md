@@ -1,4 +1,5 @@
-Version: 0.2.3
+Version: 0.2.4
 
 ADDED:
-It now supports animations with JSON that can be activated via script.
+More effects that can be applied via script
+Now, banknotes can only change their skin when they are in your mod/images/NOTE_assets.png and xml files.
