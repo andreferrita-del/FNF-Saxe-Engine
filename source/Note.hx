@@ -4,6 +4,14 @@ package;
 import flixel.FlxSprite;
 import flixel.graphics.frames.FlxAtlasFrames;
 
+import backend.ModAssetOverride;
+import flixel.graphics.FlxGraphic;
+
+#if sys
+import openfl.display.BitmapData;
+import sys.io.File;
+#end
+
 using StringTools;
 
 class Note extends FlxSprite
@@ -176,29 +184,77 @@ class Note extends FlxSprite
     }
 
     static function getCachedAtlas(textureName:String):FlxAtlasFrames
+{
+    var imagePath:String = "assets/images/" + textureName + ".png";
+    var xmlPath:String = "assets/images/" + textureName + ".xml";
+
+    #if sys
+    var modImage:String = ModAssetOverride.resolve(imagePath);
+    var modXML:String = ModAssetOverride.resolve(xmlPath);
+
+    var cacheKey:String = imagePath;
+
+    if (modImage != null && modXML != null)
+        cacheKey = modImage + "|" + modXML;
+
+    if (atlasCache.exists(cacheKey))
+        return atlasCache.get(cacheKey);
+
+    try
     {
-        if (atlasCache.exists(textureName))
-            return atlasCache.get(textureName);
-
-        var atlas:FlxAtlasFrames = null;
-
-        try
+        if (modImage != null && modXML != null)
         {
-            atlas = FlxAtlasFrames.fromSparrow(
-                "assets/images/" + textureName + ".png",
-                "assets/images/" + textureName + ".xml"
-            );
-        }
-        catch (e:Dynamic)
-        {
-            atlas = null;
-        }
+            var bitmap = BitmapData.fromFile(modImage);
 
-        if (atlas != null)
-            atlasCache.set(textureName, atlas);
+            if (bitmap != null)
+            {
+                var graphic = FlxGraphic.fromBitmapData(
+                    bitmap,
+                    false,
+                    modImage
+                );
 
-        return atlas;
+                var modAtlas = FlxAtlasFrames.fromSparrow(
+                    graphic,
+                    File.getContent(modXML)
+                );
+
+                if (modAtlas != null)
+                {
+                    atlasCache.set(cacheKey, modAtlas);
+                    return modAtlas;
+                }
+            }
+        }
     }
+    catch (e:Dynamic)
+    {
+        trace("[Saxe] Mod note atlas error: " + e);
+    }
+    #end
+
+    if (atlasCache.exists(imagePath))
+        return atlasCache.get(imagePath);
+
+    var atlas:FlxAtlasFrames = null;
+
+    try
+    {
+        atlas = FlxAtlasFrames.fromSparrow(
+            imagePath,
+            xmlPath
+        );
+    }
+    catch (e:Dynamic)
+    {
+        trace("[Saxe] Original note atlas error: " + e);
+    }
+
+    if (atlas != null)
+        atlasCache.set(imagePath, atlas);
+
+    return atlas;
+}
 
     static function loadAnimationsFor(
         sprite:Note,
