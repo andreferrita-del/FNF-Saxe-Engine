@@ -43,11 +43,6 @@ import flixel.addons.effects.chainable.FlxShakeEffect;
 import flixel.addons.effects.chainable.FlxTrailEffect;
 import flixel.addons.effects.chainable.FlxWaveEffect;
 
-import flixel.addons.effects.chainable.FlxGlitchDirection;
-import flixel.addons.effects.chainable.FlxOutlineMode;
-import flixel.addons.effects.chainable.FlxWaveMode;
-import flixel.addons.effects.chainable.FlxWaveDirection;
-
 import flixel.addons.display.FlxBackdrop;
 import flixel.addons.display.FlxStarField2D;
 import flixel.addons.display.FlxExtendedMouseSprite;
