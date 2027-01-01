@@ -44,7 +44,7 @@ jobs:
             ~/.gradle/caches
             ~/.android/build-cache
             export
-          key: android-${{ runner.os }}-${{ hashFiles('**/Project.xml', '**/*.hxml', '**/haxelib.json') }}
+          key: android-${{ runner.os }}-${{ hashFiles('**/project.xml', '**/*.hxml', '**/haxelib.json') }}
           restore-keys: |
             android-${{ runner.os }}-
 
