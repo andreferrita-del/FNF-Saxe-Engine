@@ -17,6 +17,22 @@ import flixel.util.FlxColor;
 import openfl.display.BitmapData;
 import openfl.media.Sound;
 
+import flixel.FlxBasic;
+import flixel.FlxObject;
+import flixel.group.FlxGroup;
+import flixel.group.FlxSpriteGroup;
+import flixel.graphics.FlxGraphic;
+import flixel.graphics.frames.FlxFrame;
+import flixel.addons.text.FlxTypeText;
+import flixel.util.FlxTimer;
+import flixel.tweens.FlxTween;
+import flixel.tweens.FlxEase;
+import flixel.effects.particles.FlxEmitter;
+import flixel.effects.particles.FlxParticle;
+import flixel.system.FlxSound;
+import flixel.ui.FlxBar;
+import flixel.util.FlxSave;
+
 #if flxanimate
 import flxanimate.PsychFlxAnimate;
 #end
@@ -57,6 +73,20 @@ class ModHScript
 
     public var parser:Parser;
     public var interpreter:Interp;
+
+    var modTimers:Array<FlxTimer> = [];
+var modTweens:Array<FlxTween> = [];
+
+var modEmitters:Array<FlxEmitter> = [];
+var modParticles:Array<FlxParticle> = [];
+
+var modCameras:Array<FlxCamera> = [];
+var modSounds:Array<flixel.system.FlxSound> = [];
+
+var modBars:Array<FlxBar> = [];
+var modSpriteGroups:Array<FlxSpriteGroup> = [];
+
+var modSaves:Array<FlxSave> = [];
 
     // ============================================================
 // CHAINABLE EFFECTS
@@ -171,6 +201,13 @@ var modExtendedSprites:Array<FlxExtendedMouseSprite> = [];
             registerShaderAPI();
             registerEffectsAPI();
             registerDisplayAPI();
+            registerTimerTweenAPI();
+            registerEmitterAPI();
+            registerCameraAPI();
+            registerSoundAPI();
+            registerBarAPI();
+            registerSpriteGroupAPI();
+            registerSaveAPI();
 
             var source:String = File.getContent(file);
             source = resolveImports(source);
@@ -195,6 +232,87 @@ var modExtendedSprites:Array<FlxExtendedMouseSprite> = [];
         return false;
         #end
     }
+
+    function registerTimerTweenAPI():Void
+{
+    interpreter.variables.set("FlxTimer", FlxTimer);
+    interpreter.variables.set("FlxTween", FlxTween);
+    interpreter.variables.set("FlxEase", FlxEase);
+
+    interpreter.variables.set("createModTimer", createModTimer);
+    interpreter.variables.set("cancelModTimer", cancelModTimer);
+    interpreter.variables.set("resetModTimer", resetModTimer);
+    interpreter.variables.set("destroyModTimer", destroyModTimer);
+    interpreter.variables.set("destroyAllModTimers", destroyAllModTimers);
+
+    interpreter.variables.set("createModTween", createModTween);
+    interpreter.variables.set("createModAngleTween", createModAngleTween);
+    interpreter.variables.set("createModColorTween", createModColorTween);
+    interpreter.variables.set("cancelModTween", cancelModTween);
+    interpreter.variables.set("destroyAllModTweens", destroyAllModTweens);
+}
+
+function registerEmitterAPI():Void
+{
+    interpreter.variables.set("FlxEmitter", FlxEmitter);
+    interpreter.variables.set("FlxParticle", FlxParticle);
+
+    interpreter.variables.set("createModEmitter", createModEmitter);
+    interpreter.variables.set("startModEmitter", startModEmitter);
+    interpreter.variables.set("stopModEmitter", stopModEmitter);
+    interpreter.variables.set("destroyModEmitter", destroyModEmitter);
+    interpreter.variables.set("destroyAllModEmitters", destroyAllModEmitters);
+}
+
+function registerCameraAPI():Void
+{
+    interpreter.variables.set("FlxCamera", FlxCamera);
+
+    interpreter.variables.set("createModCamera", createModCamera);
+    interpreter.variables.set("setModCameraZoom", setModCameraZoom);
+    interpreter.variables.set("setModCameraTarget", setModCameraTarget);
+    interpreter.variables.set("destroyModCamera", destroyModCamera);
+}
+
+function registerSoundAPI():Void
+{
+    interpreter.variables.set("FlxSound", FlxSound);
+
+    interpreter.variables.set("playModSound", playModSound);
+    interpreter.variables.set("stopModSound", stopModSound);
+    interpreter.variables.set("pauseModSound", pauseModSound);
+    interpreter.variables.set("resumeModSound", resumeModSound);
+    interpreter.variables.set("setModSoundVolume", setModSoundVolume);
+}
+
+function registerBarAPI():Void
+{
+    interpreter.variables.set("FlxBar", FlxBar);
+
+    interpreter.variables.set("createModBar", createModBar);
+    interpreter.variables.set("updateModBar", updateModBar);
+    interpreter.variables.set("destroyModBar", destroyModBar);
+}
+
+function registerSpriteGroupAPI():Void
+{
+    interpreter.variables.set("FlxSpriteGroup", FlxSpriteGroup);
+
+    interpreter.variables.set("createModSpriteGroup", createModSpriteGroup);
+    interpreter.variables.set("addToModSpriteGroup", addToModSpriteGroup);
+    interpreter.variables.set("removeFromModSpriteGroup", removeFromModSpriteGroup);
+    interpreter.variables.set("destroyModSpriteGroup", destroyModSpriteGroup);
+}
+
+function registerSaveAPI():Void
+{
+    interpreter.variables.set("FlxSave", FlxSave);
+
+    interpreter.variables.set("createModSave", createModSave);
+    interpreter.variables.set("bindModSave", bindModSave);
+    interpreter.variables.set("flushModSave", flushModSave);
+    interpreter.variables.set("destroyModSave", destroyModSave);
+}
 
     // ============================================================
 // FLX BACKDROP
