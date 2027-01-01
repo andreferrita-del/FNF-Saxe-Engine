@@ -17,6 +17,7 @@ import flixel.util.FlxColor;
 import openfl.display.BitmapData;
 import openfl.media.Sound;
 
+import flixel.FlxObject;
 import flixel.util.FlxTimer;
 import flixel.tweens.FlxTween;
 import flixel.tweens.FlxEase;
@@ -866,17 +867,6 @@ function registerCameraAPI():Void
     interpreter.variables.set("setModCameraZoom", setModCameraZoom);
     interpreter.variables.set("setModCameraTarget", setModCameraTarget);
     interpreter.variables.set("destroyModCamera", destroyModCamera);
-}
-
-function registerSoundAPI():Void
-{
-    interpreter.variables.set("FlxSound", FlxSound);
-
-    interpreter.variables.set("playModSound", playModSound);
-    interpreter.variables.set("stopModSound", stopModSound);
-    interpreter.variables.set("pauseModSound", pauseModSound);
-    interpreter.variables.set("resumeModSound", resumeModSound);
-    interpreter.variables.set("setModSoundVolume", setModSoundVolume);
 }
 
 function registerBarAPI():Void
