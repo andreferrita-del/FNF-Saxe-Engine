@@ -43,6 +43,7 @@ class PlayState extends FlxState
     public static var storyPlaylist:Array<String> = [];
     public static var storySongIndex:Int = 0;
     public static var storyDifficulty:String = "NORMAL";
+    public static var storyModPaths:Array<String> = [];
 
     public var curBeat:Int = -1;
     public var lastBeat:Int = -1;
@@ -50,6 +51,8 @@ class PlayState extends FlxState
     public var unspawnIndex:Int = 0;
     
     private var chartNoteIndex:Int = 0;
+
+    public var songModPath:Null<String>;
 
     public var eventLoader:EventLoader;
     
@@ -204,10 +207,11 @@ var mobileColors:Array<FlxColor> = [
         FlxKey.D
     ];
 
-    public function new(songming:String)
+    public function new(songming:String, ?modPath:String = null)
     {
         super();
         songNaming = songming;
+        songModPath = modPath;
     }
 
     override public function create():Void
@@ -221,7 +225,10 @@ var mobileColors:Array<FlxColor> = [
         if (songNaming == null || songNaming.trim().length == 0)
     throw "Saxe: Invalid song name!";
 
-SONG = Song.loadFromJson(songNaming);
+SONG = Song.loadFromJson(songNaming, songModPath);
+
+// Set the source before creating notes and receptors.
+ModManager.currentSongModPath = songModPath;
 
 trace("[Saxe] Current song: " + SONG.song);
 trace("[Saxe] Requested song: " + songNaming);
@@ -314,12 +321,17 @@ video.onReady = function()
 
         startedCountdown = false;
 generatedMusic = false;
+    if (cpuControlled){
+    var botplayTexting = "|botplay"
+    }else{
+    var botplayTexting = ""
+    }
 
         var versionText = new FlxText(
     12,
     FlxG.height - 30,
     FlxG.width,
-    "Saxe Engine " + Application.current.meta.get("version")
+    "Saxe Engine " + Application.current.meta.get("version") + botplayTexting
 );
 
 versionText.setFormat(
