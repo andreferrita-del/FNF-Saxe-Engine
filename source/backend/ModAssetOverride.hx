@@ -4,7 +4,6 @@ package backend;
 import flixel.FlxSprite;
 import flixel.graphics.FlxGraphic;
 import openfl.display.BitmapData;
-import openfl.utils.Assets;
 
 #if sys
 import sys.FileSystem;
@@ -12,16 +11,32 @@ import sys.io.File;
 #end
 
 using StringTools;
+
 class ModAssetOverride
 {
     /**
-     * Resolve an asset path using enabled mods.
+     * Only these assets are allowed to be overridden.
+     * All other game assets remain untouched.
+     */
+    static final ALLOWED_ASSETS:Array<String> = [
+        "images/NOTE_assets.png",
+        "images/NOTE_assets.xml"
+    ];
+
+    /**
+     * Checks whether an asset can be overridden.
+     */
+    static function isAllowed(assetPath:String):Bool
+    {
+        var path = normalize(assetPath).toLowerCase();
+
+        return ALLOWED_ASSETS.indexOf(path) != -1;
+    }
+
+    /**
+     * Searches for an asset replacement in enabled mods.
      *
-     * Example:
-     * assets/images/menu-ui/menuBG.png
-     *
-     * Searches:
-     * SaxeMods/modName/images/menu-ui/menuBG.png
+     * Returns null when no replacement is found.
      */
     public static function resolve(assetPath:String):Null<String>
     {
@@ -30,16 +45,33 @@ class ModAssetOverride
 
         var relativePath = normalize(assetPath);
 
+        // Prevent mods from replacing unrelated game assets.
+        if (!isAllowed(relativePath))
+            return null;
+
         #if sys
         for (mod in ModManager.mods)
         {
-            if (mod == null || !mod.enabled)
+            if (mod == null || !mod.enabled || mod.path == null)
                 continue;
 
             var candidate = mod.path + "/" + relativePath;
 
-            if (FileSystem.exists(candidate) && !FileSystem.isDirectory(candidate))
-                return candidate;
+            try
+            {
+                if (FileSystem.exists(candidate)
+                    && !FileSystem.isDirectory(candidate))
+                {
+                    return candidate;
+                }
+            }
+            catch (e:Dynamic)
+            {
+                ModManager.addError(
+                    "Failed to check mod asset: "
+                    + candidate + "\n" + Std.string(e)
+                );
+            }
         }
         #end
 
@@ -82,7 +114,8 @@ class ModAssetOverride
         catch (e:Dynamic)
         {
             ModManager.addError(
-                "Failed to read mod asset: " + replacement + "\n" + Std.string(e)
+                "Failed to read mod asset: "
+                + replacement + "\n" + Std.string(e)
             );
         }
         #end
@@ -132,7 +165,8 @@ class ModAssetOverride
         catch (e:Dynamic)
         {
             ModManager.addError(
-                "Failed to load mod image: " + replacement + "\n" + Std.string(e)
+                "Failed to load mod image: "
+                + replacement + "\n" + Std.string(e)
             );
         }
         #end
@@ -142,6 +176,7 @@ class ModAssetOverride
 
     /**
      * Lists PNG files inside a mod image directory.
+     * This does not replace any original game assets.
      */
     public static function listImages(directory:String):Array<String>
     {
@@ -150,15 +185,25 @@ class ModAssetOverride
         #if sys
         var relativeDirectory = normalize(directory);
 
+        // Only allow directories inside the images folder.
+        if (relativeDirectory != "images"
+            && !relativeDirectory.startsWith("images/"))
+        {
+            return result;
+        }
+
         for (mod in ModManager.mods)
         {
-            if (mod == null || !mod.enabled)
+            if (mod == null || !mod.enabled || mod.path == null)
                 continue;
 
             var folder = mod.path + "/" + relativeDirectory;
 
-            if (!FileSystem.exists(folder) || !FileSystem.isDirectory(folder))
+            if (!FileSystem.exists(folder)
+                || !FileSystem.isDirectory(folder))
+            {
                 continue;
+            }
 
             try
             {
@@ -177,7 +222,8 @@ class ModAssetOverride
             catch (e:Dynamic)
             {
                 ModManager.addError(
-                    "Failed to list mod images: " + folder + "\n" + Std.string(e)
+                    "Failed to list mod images: "
+                    + folder + "\n" + Std.string(e)
                 );
             }
         }
@@ -200,22 +246,28 @@ class ModAssetOverride
 
         var result = StringTools.replace(path, "\\", "/");
 
-        while (StringTools.startsWith(result, "/"))
+        while (result.startsWith("/"))
             result = result.substr(1);
 
-        if (StringTools.startsWith(result, "assets/"))
+        if (result.startsWith("assets/"))
             result = result.substr("assets/".length);
+
+        // Prevent paths from escaping the mod directory.
+        var parts = result.split("/");
+
+        for (part in parts)
+        {
+            if (part == "..")
+                return "";
+        }
 
         return result;
     }
 
     /**
-     * Clears cached graphics created by this class.
-     *
-     * This does not remove the original game's assets.
+     * Reserved for future graphic cache management.
      */
     public static function reset():Void
     {
-        // Reserved for future mod asset cache management.
     }
 }
