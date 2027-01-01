@@ -5,6 +5,7 @@ import flixel.FlxSprite;
 import flixel.graphics.frames.FlxAtlasFrames;
 
 import backend.ModAssetOverride;
+import backend.ModManager;
 import flixel.graphics.FlxGraphic;
 
 #if sys
@@ -159,7 +160,10 @@ class Note extends FlxSprite
 
     public function reloadNote():Void
     {
-        var atlas = getCachedAtlas(texture);
+        var atlas = getCachedAtlas(
+            texture,
+            ModManager.currentSongModPath
+        );
 
         if (atlas != null)
         {
@@ -183,55 +187,94 @@ class Note extends FlxSprite
             scale.y = 1;
     }
 
-    static function getCachedAtlas(textureName:String):FlxAtlasFrames
+    public static function getCachedAtlas(
+    textureName:String,
+    ?songModPath:Null<String>
+):FlxAtlasFrames
 {
     var imagePath:String = "assets/images/" + textureName + ".png";
     var xmlPath:String = "assets/images/" + textureName + ".xml";
 
-    #if sys
-    var modImage:String = ModAssetOverride.resolve(imagePath);
-    var modXML:String = ModAssetOverride.resolve(xmlPath);
-
-    var cacheKey:String = imagePath;
-
-    if (modImage != null && modXML != null)
-        cacheKey = modImage + "|" + modXML;
+    // The cache is separated by the mod that owns the song.
+    var cacheKey:String = songModPath != null
+        ? songModPath + "/images/" + textureName
+        : "original/" + textureName;
 
     if (atlasCache.exists(cacheKey))
         return atlasCache.get(cacheKey);
 
-    try
+    #if sys
+    // Only load the atlas if BOTH files exist in the song's mod.
+    if (songModPath != null && songModPath.length > 0)
     {
-        if (modImage != null && modXML != null)
+        var modImage:String =
+            songModPath + "/images/" + textureName + ".png";
+
+        var modXML:String =
+            songModPath + "/images/" + textureName + ".xml";
+
+        try
         {
-            var bitmap = BitmapData.fromFile(modImage);
-
-            if (bitmap != null)
+            if (
+                sys.FileSystem.exists(modImage)
+                && sys.FileSystem.exists(modXML)
+            )
             {
-                var graphic = FlxGraphic.fromBitmapData(
-                    bitmap,
-                    false,
-                    modImage
-                );
+                var bitmap = BitmapData.fromFile(modImage);
 
-                var modAtlas = FlxAtlasFrames.fromSparrow(
-                    graphic,
-                    File.getContent(modXML)
-                );
-
-                if (modAtlas != null)
+                if (bitmap != null)
                 {
-                    atlasCache.set(cacheKey, modAtlas);
-                    return modAtlas;
+                    var graphic = FlxGraphic.fromBitmapData(
+                        bitmap,
+                        false,
+                        cacheKey
+                    );
+
+                    var modAtlas = FlxAtlasFrames.fromSparrow(
+                        graphic,
+                        File.getContent(modXML)
+                    );
+
+                    if (modAtlas != null)
+                    {
+                        atlasCache.set(cacheKey, modAtlas);
+                        return modAtlas;
+                    }
                 }
             }
         }
+        catch (e:Dynamic)
+        {
+            trace("[Saxe] Mod note atlas error: " + e);
+        }
+    }
+    #end
+
+    // If the mod does not contain BOTH files, use the original atlas.
+    var originalKey:String = "original/" + textureName;
+
+    if (atlasCache.exists(originalKey))
+        return atlasCache.get(originalKey);
+
+    var originalAtlas:FlxAtlasFrames = null;
+
+    try
+    {
+        originalAtlas = FlxAtlasFrames.fromSparrow(
+            imagePath,
+            xmlPath
+        );
     }
     catch (e:Dynamic)
     {
-        trace("[Saxe] Mod note atlas error: " + e);
+        trace("[Saxe] Original note atlas error: " + e);
     }
-    #end
+
+    if (originalAtlas != null)
+        atlasCache.set(originalKey, originalAtlas);
+
+    return originalAtlas;
+}
 
     if (atlasCache.exists(imagePath))
         return atlasCache.get(imagePath);
