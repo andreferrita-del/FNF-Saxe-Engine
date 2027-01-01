@@ -49,8 +49,6 @@ class SaxeWeek
         freeplay = true;
     }
 
-    public static function loadAll():Array<SaxeWeek>
-    
 public static function loadAll():Array<SaxeWeek>
 {
     var result:Array<SaxeWeek> = [];
