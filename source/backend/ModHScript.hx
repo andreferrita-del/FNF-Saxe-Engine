@@ -44,7 +44,6 @@ import flixel.addons.effects.chainable.FlxTrailEffect;
 import flixel.addons.effects.chainable.FlxWaveEffect;
 
 import flixel.addons.display.FlxBackdrop;
-import flixel.addons.display.FlxStarField2D;
 import flixel.addons.display.FlxExtendedMouseSprite;
 import flixel.addons.text.FlxTypeText;
 
