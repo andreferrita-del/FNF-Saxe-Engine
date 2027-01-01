@@ -29,6 +29,7 @@ class ModManager
     public static var mods:Array<SaxeModInfo> = [];
     public static var allMods:Array<SaxeModInfo> = [];
     public static var errors:Array<String> = [];
+    public static var currentSongModPath:Null<String> = null;
 
     public static var modsDirectory:String = "";
     public static var initialized:Bool = false;
