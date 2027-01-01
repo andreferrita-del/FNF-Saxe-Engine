@@ -1047,13 +1047,13 @@ public function destroyModTypeText(
 // FLX STAR FIELD 2D
 // ============================================================
 
-public function createModStarField(
+/*public function createModStarField(
     x:Int = 0,
     y:Int = 0,
     width:Int = 1280,
     height:Int = 720,
     amount:Int = 300
-):FlxStarField2D
+)
 {
     try
     {
@@ -1109,7 +1109,7 @@ public function destroyModStarField(
 
     modStarFields.remove(stars);
     stars.destroy();
-}
+}*/
     // ============================================================
 // FLX EXTENDED SPRITE
 // ============================================================
