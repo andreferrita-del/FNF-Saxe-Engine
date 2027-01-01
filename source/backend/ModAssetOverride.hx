@@ -1,4 +1,3 @@
-
 package backend;
 
 import flixel.FlxSprite;
@@ -9,7 +8,9 @@ import openfl.display.BitmapData;
 import sys.FileSystem;
 import sys.io.File;
 #end
-    
+
+using StringTools;
+
 typedef NoteAtlasFiles =
 {
     var png:String;
@@ -17,12 +18,9 @@ typedef NoteAtlasFiles =
     var modPath:Null<String>;
     var isMod:Bool;
 }
-    
-using StringTools;
 
 class ModAssetOverride
 {
-        
     /**
      * Only these assets are allowed to be overridden.
      * All other game assets remain untouched.
@@ -34,88 +32,74 @@ class ModAssetOverride
         "images/menu-ui/menuDesat"
     ];
 
-    
-/**
- * Resolves the note atlas for one specific mod.
- *
- * Both PNG and XML must exist in the same mod directory.
- * If either file is missing, the original game atlas is used.
- * This method never searches another mod.
- */
-public static function resolveNoteAtlas(
-    modPath:Null<String>
-):NoteAtlasFiles
-{
-    var original:NoteAtlasFiles = {
-        png: "assets/images/NOTE_assets.png",
-        xml: "assets/images/NOTE_assets.xml",
-        modPath: null,
-        isMod: false
-    };
-
-    if (modPath == null || modPath == "")
-        return original;
-
-    #if sys
-    try
+    /**
+     * Resolves the note atlas for one specific mod.
+     * Both PNG and XML must exist in the same mod.
+     */
+    public static function resolveNoteAtlas(
+        modPath:Null<String>
+    ):NoteAtlasFiles
     {
-        var pngPath = modPath + "/images/NOTE_assets.png";
-        var xmlPath = modPath + "/images/NOTE_assets.xml";
+        var original:NoteAtlasFiles = {
+            png: "assets/images/NOTE_assets.png",
+            xml: "assets/images/NOTE_assets.xml",
+            modPath: null,
+            isMod: false
+        };
 
-        var hasPng = FileSystem.exists(pngPath)
-            && !FileSystem.isDirectory(pngPath);
+        if (modPath == null || modPath == "")
+            return original;
 
-        var hasXml = FileSystem.exists(xmlPath)
-            && !FileSystem.isDirectory(xmlPath);
-
-        if (hasPng && hasXml)
+        #if sys
+        try
         {
-            return {
-                png: pngPath,
-                xml: xmlPath,
-                modPath: modPath,
-                isMod: true
-            };
-        }
+            var pngPath = modPath + "/images/NOTE_assets.png";
+            var xmlPath = modPath + "/images/NOTE_assets.xml";
 
-        if (hasPng != hasXml)
+            var hasPng = FileSystem.exists(pngPath)
+                && !FileSystem.isDirectory(pngPath);
+
+            var hasXml = FileSystem.exists(xmlPath)
+                && !FileSystem.isDirectory(xmlPath);
+
+            if (hasPng && hasXml)
+            {
+                return {
+                    png: pngPath,
+                    xml: xmlPath,
+                    modPath: modPath,
+                    isMod: true
+                };
+            }
+
+            if (hasPng != hasXml)
+            {
+                ModManager.addError(
+                    "Incomplete NOTE_assets atlas in mod: "
+                    + modPath
+                    + ". Both NOTE_assets.png and NOTE_assets.xml are required. "
+                    + "Using original game atlas."
+                );
+            }
+        }
+        catch (e:Dynamic)
         {
             ModManager.addError(
-                "Incomplete NOTE_assets atlas in mod: "
-                + modPath
-                + ". Both NOTE_assets.png and NOTE_assets.xml are required. "
-                + "Using original game atlas."
+                "Failed to resolve note atlas for mod "
+                + modPath + ": " + Std.string(e)
             );
         }
+        #end
+
+        return original;
     }
-    catch (e:Dynamic)
-    {
-        ModManager.addError(
-            "Failed to resolve note atlas for mod "
-            + modPath + ": " + Std.string(e)
-        );
-    }
-    #end
 
-    return original;
-}
-
-
-    /**
-     * Checks whether an asset can be overridden.
-     */
     static function isAllowed(assetPath:String):Bool
     {
         var path = normalize(assetPath).toLowerCase();
-
         return ALLOWED_ASSETS.indexOf(path) != -1;
     }
 
-    /**
-     * Searches for an asset replacement in enabled mods.
-     *
-     * Returns null when no replacement is found.
-     */
     public static function resolve(assetPath:String):Null<String>
     {
         if (assetPath == null || assetPath.length == 0)
@@ -123,7 +107,6 @@ public static function resolveNoteAtlas(
 
         var relativePath = normalize(assetPath);
 
-        // Prevent mods from replacing unrelated game assets.
         if (!isAllowed(relativePath))
             return null;
 
@@ -156,27 +139,17 @@ public static function resolveNoteAtlas(
         return null;
     }
 
-    /**
-     * Checks whether an asset replacement exists.
-     */
     public static function exists(assetPath:String):Bool
     {
         return resolve(assetPath) != null;
     }
 
-    /**
-     * Returns the replacement path or the original asset path.
-     */
     public static function resolveOrOriginal(assetPath:String):String
     {
         var replacement = resolve(assetPath);
-
         return replacement != null ? replacement : assetPath;
     }
 
-    /**
-     * Reads a text file from a mod replacement.
-     */
     public static function getText(assetPath:String):Null<String>
     {
         var replacement = resolve(assetPath);
@@ -201,12 +174,6 @@ public static function resolveNoteAtlas(
         return null;
     }
 
-    /**
-     * Loads a local image replacement into a FlxSprite.
-     *
-     * Returns true if a replacement was loaded.
-     * Returns false if the original asset should be loaded instead.
-     */
     public static function loadGraphic(
         sprite:FlxSprite,
         assetPath:String
@@ -252,10 +219,6 @@ public static function resolveNoteAtlas(
         return false;
     }
 
-    /**
-     * Lists PNG files inside a mod image directory.
-     * This does not replace any original game assets.
-     */
     public static function listImages(directory:String):Array<String>
     {
         var result:Array<String> = [];
@@ -263,7 +226,6 @@ public static function resolveNoteAtlas(
         #if sys
         var relativeDirectory = normalize(directory);
 
-        // Only allow directories inside the images folder.
         if (relativeDirectory != "images"
             && !relativeDirectory.startsWith("images/"))
         {
@@ -310,13 +272,6 @@ public static function resolveNoteAtlas(
         return result;
     }
 
-    /**
-     * Normalizes asset paths.
-     *
-     * assets/images/example.png -> images/example.png
-     * images/example.png        -> images/example.png
-     * \images\example.png       -> images/example.png
-     */
     public static function normalize(path:String):String
     {
         if (path == null)
@@ -330,7 +285,6 @@ public static function resolveNoteAtlas(
         if (result.startsWith("assets/"))
             result = result.substr("assets/".length);
 
-        // Prevent paths from escaping the mod directory.
         var parts = result.split("/");
 
         for (part in parts)
@@ -342,9 +296,6 @@ public static function resolveNoteAtlas(
         return result;
     }
 
-    /**
-     * Reserved for future graphic cache management.
-     */
     public static function reset():Void
     {
     }
