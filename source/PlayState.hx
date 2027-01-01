@@ -1604,35 +1604,46 @@ function updateCharactersBeat():Void
     chartNoteIndex = 0;
     unspawnIndex = 0;
 
-    if (isStoryMode)
+    
+if (isStoryMode)
+{
+    storySongIndex++;
+
+    if (storySongIndex < storyPlaylist.length)
     {
-        storySongIndex++;
+        var nextSong:String = storyPlaylist[storySongIndex];
 
-        if (storySongIndex < storyPlaylist.length)
-        {
-            var nextSong:String = storyPlaylist[storySongIndex];
+        var nextModPath:Null<String> = null;
 
-            trace("[Story Mode] Loading next song: " + nextSong);
+        if (storySongIndex < storyModPaths.length)
+            nextModPath = storyModPaths[storySongIndex];
 
-            FlxG.switchState(
-                () -> new PlayState(nextSong)
-            );
-
-            return;
-        }
-
-        trace("[Story Mode] Week completed!");
-
-        isStoryMode = false;
-        storyPlaylist = [];
-        storySongIndex = 0;
+        trace("[Story Mode] Loading next song: " + nextSong);
+        trace("[Story Mode] Mod source: " + nextModPath);
 
         FlxG.switchState(
-            () -> new states.StoryMenuState()
+            () -> new PlayState(nextSong, nextModPath)
         );
 
         return;
     }
+
+    trace("[Story Mode] Week completed!");
+
+    isStoryMode = false;
+    storyPlaylist = [];
+    storyModPaths = [];
+    storySongIndex = 0;
+
+    ModManager.currentSongModPath = null;
+
+    FlxG.switchState(
+        () -> new states.StoryMenuState()
+    );
+
+    return;
+}
+
 
     FlxG.switchState(
         () -> new states.FreeplayState()
