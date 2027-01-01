@@ -5,6 +5,14 @@ import flixel.FlxSprite;
 import flixel.graphics.frames.FlxAtlasFrames;
 import flixel.FlxG;
 
+import backend.ModAssetOverride;
+import flixel.graphics.FlxGraphic;
+
+#if sys
+import openfl.display.BitmapData;
+import sys.io.File;
+#end
+
 class StrumNote extends FlxSprite
 {
     public var resetAnim:Float = 0;
@@ -47,44 +55,79 @@ class StrumNote extends FlxSprite
     }
 
     public function reloadNote():Void
+{
+    var lastAnim:String = null;
+
+    if (animation.curAnim != null)
+        lastAnim = animation.curAnim.name;
+
+    var atlasLoaded:Bool = false;
+
+    var imagePath:String = "assets/images/" + texture + ".png";
+    var xmlPath:String = "assets/images/" + texture + ".xml";
+
+    try
     {
-        var lastAnim:String = null;
+        #if sys
+        var modImage:String = ModAssetOverride.resolve(imagePath);
+        var modXML:String = ModAssetOverride.resolve(xmlPath);
 
-        if (animation.curAnim != null)
-            lastAnim = animation.curAnim.name;
-
-        var atlasLoaded = false;
-
-        try
+        if (modImage != null && modXML != null)
         {
-            frames = FlxAtlasFrames.fromSparrow(
-                "assets/images/" + texture + ".png",
-                "assets/images/" + texture + ".xml"
-            );
+            var bitmap = BitmapData.fromFile(modImage);
 
-            loadAnimations();
-            atlasLoaded = true;
+            if (bitmap != null)
+            {
+                var graphic = FlxGraphic.fromBitmapData(
+                    bitmap,
+                    false,
+                    modImage
+                );
+
+                frames = FlxAtlasFrames.fromSparrow(
+                    graphic,
+                    File.getContent(modXML)
+                );
+
+                atlasLoaded = true;
+            }
         }
-        catch (e:Dynamic)
-        {
-            atlasLoaded = false;
-        }
+        #end
 
         if (!atlasLoaded)
         {
-            makeGraphic(112, 112, colors[noteData]);
+            frames = FlxAtlasFrames.fromSparrow(
+                imagePath,
+                xmlPath
+            );
 
-            animation.add("static", [0]);
-            animation.add("pressed", [0]);
-            animation.add("confirm", [0]);
+            atlasLoaded = true;
         }
 
-        setGraphicSize(Std.int(width * 0.7));
-        updateHitbox();
-
-        if (lastAnim != null)
-            playAnim(lastAnim, true);
+        if (atlasLoaded)
+            loadAnimations();
     }
+    catch (e:Dynamic)
+    {
+        trace("[Saxe] Strum texture error: " + e);
+        atlasLoaded = false;
+    }
+
+    if (!atlasLoaded)
+    {
+        makeGraphic(112, 112, colors[noteData]);
+
+        animation.add("static", [0]);
+        animation.add("pressed", [0]);
+        animation.add("confirm", [0]);
+    }
+
+    setGraphicSize(Std.int(width * 0.7));
+    updateHitbox();
+
+    if (lastAnim != null)
+        playAnim(lastAnim, true);
+}
 
     function loadAnimations():Void
     {
