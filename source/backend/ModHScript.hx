@@ -12,12 +12,15 @@ import flixel.graphics.frames.FlxAtlasFrames;
 import flixel.addons.display.FlxShaderTranslator;
 import flixel.system.FlxAssets.FlxShader;
 
+import flixel.util.FlxColor;
+
 import openfl.display.BitmapData;
 import openfl.media.Sound;
 
 #if flxanimate
 import flxanimate.PsychFlxAnimate;
 #end
+    
 import flixel.addons.effects.FlxTrail;
 import flixel.addons.effects.chainable.FlxEffectSprite;
 import flixel.addons.effects.chainable.IFlxEffect;
@@ -34,7 +37,10 @@ import flixel.addons.effects.chainable.FlxOutlineMode;
 import flixel.addons.effects.chainable.FlxWaveMode;
 import flixel.addons.effects.chainable.FlxWaveDirection;
 
-import flixel.util.FlxColor;
+import flixel.addons.display.FlxBackdrop;
+import flixel.addons.display.FlxStarField2D;
+import flixel.addons.display.FlxExtendedMouseSprite;
+import flixel.addons.text.FlxTypeText;
 
 #if sys
 import sys.FileSystem;
@@ -68,9 +74,45 @@ var effectTargets:Array<FlxSprite> = [];
     var modShaders:Array<FlxShader> = [];
     var appliedShaders:Array<Dynamic> = [];
 
+    var modBackdrops:Array<FlxBackdrop> = [];
+var modTypeTexts:Array<FlxTypeText> = [];
+var modStarFields:Array<FlxStarField2D> = [];
+var modExtendedSprites:Array<FlxExtendedMouseSprite> = [];
+
     public function new()
     {
     }
+
+    function registerDisplayAPI():Void
+{
+    // Backdrop
+    interpreter.variables.set("createModBackdrop", createModBackdrop);
+    interpreter.variables.set("destroyModBackdrop", destroyModBackdrop);
+
+    // TypeText
+    interpreter.variables.set("createModTypeText", createModTypeText);
+    interpreter.variables.set("startModTypeText", startModTypeText);
+    interpreter.variables.set("eraseModTypeText", eraseModTypeText);
+    interpreter.variables.set("skipModTypeText", skipModTypeText);
+    interpreter.variables.set("resetModTypeText", resetModTypeText);
+    interpreter.variables.set("destroyModTypeText", destroyModTypeText);
+
+    // StarField
+    interpreter.variables.set("createModStarField", createModStarField);
+    interpreter.variables.set("setModStarSpeed", setModStarSpeed);
+    interpreter.variables.set("destroyModStarField", destroyModStarField);
+
+    // ExtendedSprite
+    interpreter.variables.set("createModExtendedSprite", createModExtendedSprite);
+    interpreter.variables.set("enableExtendedClicks", enableExtendedClicks);
+    interpreter.variables.set("enableExtendedDrag", enableExtendedDrag);
+    interpreter.variables.set("disableExtendedClicks", disableExtendedClicks);
+    interpreter.variables.set("disableExtendedDrag", disableExtendedDrag);
+    interpreter.variables.set("destroyModExtendedSprite", destroyModExtendedSprite);
+
+    // Cleanup
+    interpreter.variables.set("destroyAllDisplayObjects", destroyAllDisplayObjects);
+}
 
     // ============================================================
     // LOAD
@@ -128,6 +170,7 @@ var effectTargets:Array<FlxSprite> = [];
 
             registerShaderAPI();
             registerEffectsAPI();
+            registerDisplayAPI();
 
             var source:String = File.getContent(file);
             source = resolveImports(source);
@@ -153,6 +196,382 @@ var effectTargets:Array<FlxSprite> = [];
         #end
     }
 
+    // ============================================================
+// FLX BACKDROP
+// ============================================================
+
+public function createModBackdrop(
+    x:Float,
+    y:Float,
+    imageName:String,
+    speedX:Float = 0,
+    speedY:Float = 0
+):FlxBackdrop
+{
+    #if sys
+    try
+    {
+        var imagePath = getModImage(imageName);
+
+        if (imagePath == "")
+            throw "Backdrop image not found: " + imageName;
+
+        var bitmap = BitmapData.fromFile(imagePath);
+
+        if (bitmap == null)
+            throw "Could not load backdrop bitmap.";
+
+        var backdrop = new FlxBackdrop(bitmap);
+
+        backdrop.x = x;
+        backdrop.y = y;
+        backdrop.velocity.set(speedX, speedY);
+
+        modBackdrops.push(backdrop);
+
+        if (api != null)
+            api.add(backdrop);
+
+        return backdrop;
+    }
+    catch (e:Dynamic)
+    {
+        report("Backdrop error: " + Std.string(e));
+    }
+    #else
+    report("Backdrop filesystem unavailable.");
+    #end
+
+    return null;
+}
+
+public function destroyModBackdrop(
+    backdrop:FlxBackdrop
+):Void
+{
+    if (backdrop == null)
+        return;
+
+    if (api != null)
+        api.remove(backdrop);
+
+    modBackdrops.remove(backdrop);
+    backdrop.destroy();
+}
+    // ============================================================
+// FLX TYPE TEXT
+// ============================================================
+
+public function createModTypeText(
+    x:Float,
+    y:Float,
+    width:Int,
+    text:String,
+    size:Int = 16
+):FlxTypeText
+{
+    try
+    {
+        var typeText = new FlxTypeText(
+            x,
+            y,
+            width,
+            text,
+            size
+        );
+
+        modTypeTexts.push(typeText);
+
+        if (api != null)
+            api.add(typeText);
+
+        return typeText;
+    }
+    catch (e:Dynamic)
+    {
+        report("TypeText creation error: " + Std.string(e));
+    }
+
+    return null;
+}
+
+public function startModTypeText(
+    text:FlxTypeText,
+    delay:Float = 0.05,
+    autoErase:Bool = false
+):Void
+{
+    if (text == null)
+        return;
+
+    text.start(delay, true, autoErase);
+}
+
+public function eraseModTypeText(
+    text:FlxTypeText,
+    delay:Float = 0.02
+):Void
+{
+    if (text == null)
+        return;
+
+    text.erase(delay, true);
+}
+
+public function skipModTypeText(
+    text:FlxTypeText
+):Void
+{
+    if (text != null)
+        text.skip();
+}
+
+public function resetModTypeText(
+    text:FlxTypeText,
+    newText:String
+):Void
+{
+    if (text != null)
+        text.resetText(newText);
+}
+
+public function destroyModTypeText(
+    text:FlxTypeText
+):Void
+{
+    if (text == null)
+        return;
+
+    if (api != null)
+        api.remove(text);
+
+    modTypeTexts.remove(text);
+    text.destroy();
+}
+    // ============================================================
+// FLX STAR FIELD 2D
+// ============================================================
+
+public function createModStarField(
+    x:Int = 0,
+    y:Int = 0,
+    width:Int = 1280,
+    height:Int = 720,
+    amount:Int = 300
+):FlxStarField2D
+{
+    try
+    {
+        width = Std.int(Math.max(1, Math.min(8192, width)));
+        height = Std.int(Math.max(1, Math.min(8192, height)));
+        amount = Std.int(Math.max(1, Math.min(2000, amount)));
+
+        var stars = new FlxStarField2D(
+            x,
+            y,
+            width,
+            height,
+            amount
+        );
+
+        modStarFields.push(stars);
+
+        if (api != null)
+            api.add(stars);
+
+        return stars;
+    }
+    catch (e:Dynamic)
+    {
+        report("StarField error: " + Std.string(e));
+    }
+
+    return null;
+}
+
+public function setModStarSpeed(
+    stars:FlxStarField2D,
+    speedX:Float,
+    speedY:Float
+):Void
+{
+    if (stars == null)
+        return;
+
+    stars.starVelocityOffset.x = speedX;
+    stars.starVelocityOffset.y = speedY;
+}
+
+public function destroyModStarField(
+    stars:FlxStarField2D
+):Void
+{
+    if (stars == null)
+        return;
+
+    if (api != null)
+        api.remove(stars);
+
+    modStarFields.remove(stars);
+    stars.destroy();
+}
+    // ============================================================
+// FLX EXTENDED SPRITE
+// ============================================================
+
+public function createModExtendedSprite(
+    x:Float,
+    y:Float,
+    imageName:String
+):FlxExtendedMouseSprite
+{
+    #if sys
+    try
+    {
+        var imagePath = getModImage(imageName);
+
+        if (imagePath == "")
+            throw "ExtendedSprite image not found: " + imageName;
+
+        var bitmap = BitmapData.fromFile(imagePath);
+
+        if (bitmap == null)
+            throw "Could not load ExtendedSprite bitmap.";
+
+        var sprite = new FlxExtendedMouseSprite(
+            x,
+            y,
+            bitmap
+        );
+
+        modExtendedSprites.push(sprite);
+
+        if (api != null)
+            api.add(sprite);
+
+        return sprite;
+    }
+    catch (e:Dynamic)
+    {
+        report("ExtendedSprite error: " + Std.string(e));
+    }
+    #else
+    report("ExtendedSprite filesystem unavailable.");
+    #end
+
+    return null;
+}
+
+public function enableExtendedClicks(
+    sprite:FlxExtendedMouseSprite,
+    onRelease:Bool = true,
+    pixelPerfect:Bool = false
+):Void
+{
+    if (sprite == null)
+        return;
+
+    sprite.enableMouseClicks(onRelease, pixelPerfect);
+}
+
+public function enableExtendedDrag(
+    sprite:FlxExtendedMouseSprite,
+    lockCenter:Bool = false
+):Void
+{
+    if (sprite == null)
+        return;
+
+    sprite.enableMouseDrag(lockCenter);
+}
+
+public function disableExtendedClicks(
+    sprite:FlxExtendedMouseSprite
+):Void
+{
+    if (sprite != null)
+        sprite.disableMouseClicks();
+}
+
+public function disableExtendedDrag(
+    sprite:FlxExtendedMouseSprite
+):Void
+{
+    if (sprite != null)
+        sprite.disableMouseDrag();
+}
+
+public function destroyModExtendedSprite(
+    sprite:FlxExtendedMouseSprite
+):Void
+{
+    if (sprite == null)
+        return;
+
+    if (api != null)
+        api.remove(sprite);
+
+    modExtendedSprites.remove(sprite);
+    sprite.destroy();
+}
+    // ============================================================
+// DISPLAY OBJECT CLEANUP
+// ============================================================
+
+public function destroyAllDisplayObjects():Void
+{
+    for (item in modBackdrops.copy())
+    {
+        if (item == null)
+            continue;
+
+        if (api != null)
+            api.remove(item);
+
+        item.destroy();
+    }
+
+    modBackdrops = [];
+
+    for (item in modTypeTexts.copy())
+    {
+        if (item == null)
+            continue;
+
+        if (api != null)
+            api.remove(item);
+
+        item.destroy();
+    }
+
+    modTypeTexts = [];
+
+    for (item in modStarFields.copy())
+    {
+        if (item == null)
+            continue;
+
+        if (api != null)
+            api.remove(item);
+
+        item.destroy();
+    }
+
+    modStarFields = [];
+
+    for (item in modExtendedSprites.copy())
+    {
+        if (item == null)
+            continue;
+
+        if (api != null)
+            api.remove(item);
+
+        item.destroy();
+    }
+
+    modExtendedSprites = [];
+}
     
     // ============================================================
     // FLXANIMATE
@@ -1792,6 +2211,7 @@ public function removeAllEffects():Void
         destroyAllTrails();
 
         removeAllModShaders();
+        destroyAllDisplayObjects();
 
         loaded = false;
 
@@ -1804,7 +2224,7 @@ public function removeAllEffects():Void
 
     // ============================================================
     // ERROR REPORT
-    // ============================================================
+    // =====================destroyAllDisplayObjects();=======================================
 
     function report(message:String):Void
     {
