@@ -1,17 +1,10 @@
-
 package;
 
 import flixel.FlxSprite;
 import flixel.graphics.frames.FlxAtlasFrames;
 import flixel.FlxG;
 
-import backend.ModAssetOverride;
-import flixel.graphics.FlxGraphic;
-
-#if sys
-import openfl.display.BitmapData;
-import sys.io.File;
-#end
+import backend.ModManager;
 
 class StrumNote extends FlxSprite
 {
@@ -55,79 +48,49 @@ class StrumNote extends FlxSprite
     }
 
     public function reloadNote():Void
-{
-    var lastAnim:String = null;
-
-    if (animation.curAnim != null)
-        lastAnim = animation.curAnim.name;
-
-    var atlasLoaded:Bool = false;
-
-    var imagePath:String = "assets/images/" + texture + ".png";
-    var xmlPath:String = "assets/images/" + texture + ".xml";
-
-    try
     {
-        #if sys
-        var modImage:String = ModAssetOverride.resolve(imagePath);
-        var modXML:String = ModAssetOverride.resolve(xmlPath);
+        var lastAnim:String = null;
 
-        if (modImage != null && modXML != null)
+        if (animation.curAnim != null)
+            lastAnim = animation.curAnim.name;
+
+        var atlasLoaded:Bool = false;
+
+        try
         {
-            var bitmap = BitmapData.fromFile(modImage);
+            // Uses the exact same atlas cache as Note.hx.
+            var atlas:FlxAtlasFrames = Note.getCachedAtlas(
+                texture,
+                ModManager.currentSongModPath
+            );
 
-            if (bitmap != null)
+            if (atlas != null)
             {
-                var graphic = FlxGraphic.fromBitmapData(
-                    bitmap,
-                    false,
-                    modImage
-                );
-
-                frames = FlxAtlasFrames.fromSparrow(
-                    graphic,
-                    File.getContent(modXML)
-                );
-
+                frames = atlas;
+                loadAnimations();
                 atlasLoaded = true;
             }
         }
-        #end
+        catch (e:Dynamic)
+        {
+            trace("[Saxe] Strum texture error: " + e);
+        }
 
         if (!atlasLoaded)
         {
-            frames = FlxAtlasFrames.fromSparrow(
-                imagePath,
-                xmlPath
-            );
+            makeGraphic(112, 112, colors[noteData]);
 
-            atlasLoaded = true;
+            animation.add("static", [0]);
+            animation.add("pressed", [0]);
+            animation.add("confirm", [0]);
         }
 
-        if (atlasLoaded)
-            loadAnimations();
+        setGraphicSize(Std.int(width * 0.7));
+        updateHitbox();
+
+        if (lastAnim != null)
+            playAnim(lastAnim, true);
     }
-    catch (e:Dynamic)
-    {
-        trace("[Saxe] Strum texture error: " + e);
-        atlasLoaded = false;
-    }
-
-    if (!atlasLoaded)
-    {
-        makeGraphic(112, 112, colors[noteData]);
-
-        animation.add("static", [0]);
-        animation.add("pressed", [0]);
-        animation.add("confirm", [0]);
-    }
-
-    setGraphicSize(Std.int(width * 0.7));
-    updateHitbox();
-
-    if (lastAnim != null)
-        playAnim(lastAnim, true);
-}
 
     function loadAnimations():Void
     {
@@ -171,7 +134,10 @@ class StrumNote extends FlxSprite
         playAnim("static");
     }
 
-    public function playAnim(anim:String, ?force:Bool = false):Void
+    public function playAnim(
+        anim:String,
+        ?force:Bool = false
+    ):Void
     {
         animation.play(anim, force);
 
