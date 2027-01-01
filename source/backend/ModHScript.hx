@@ -63,6 +63,11 @@ class ModHScript
     public var parser:Parser;
     public var interpreter:Interp;
 
+    // DIRECT SPRITE EFFECTS
+var directEffects:Map<FlxSprite, Dynamic> = new Map();
+
+var directEffectSprites:Array<FlxSprite> = [];
+
     var modTimers:Array<FlxTimer> = [];
 var modTweens:Array<FlxTween> = [];
 var modEmitters:Array<FlxEmitter> = [];
@@ -1917,32 +1922,15 @@ public function destroyAllDisplayObjects():Void
 
     function registerEffectsAPI():Void
 {
-    // Effect sprites
-    interpreter.variables.set("createEffectSprite", createEffectSprite);
-
-    // Outline
     interpreter.variables.set("addOutlineEffect", addOutlineEffect);
-
-    // Rainbow
     interpreter.variables.set("addRainbowEffect", addRainbowEffect);
-
-    // Glitch
     interpreter.variables.set("addGlitchEffect", addGlitchEffect);
-
-    // Wave
     interpreter.variables.set("addWaveEffect", addWaveEffect);
-
-    // Shake
     interpreter.variables.set("addShakeEffect", addShakeEffect);
 
-    // Trail
-    interpreter.variables.set("addTrailEffect", addTrailEffect);
-
-    // Effect control
     interpreter.variables.set("setEffectActive", setEffectActive);
     interpreter.variables.set("setEffectSpriteEnabled", setEffectSpriteEnabled);
 
-    // Cleanup
     interpreter.variables.set("removeEffect", removeEffect);
     interpreter.variables.set("removeAllEffects", removeAllEffects);
 }
@@ -1988,7 +1976,7 @@ public function createEffectSprite(
 // ============================================================
 
 function attachEffect(
-    target:FlxEffectSprite,
+    target:FlxSprite,
     effect:IFlxEffect
 ):Bool
 {
@@ -2018,7 +2006,7 @@ function attachEffect(
 // ============================================================
 
 public function addOutlineEffect(
-    target:FlxEffectSprite,
+    target:FlxSprite,
     color:Int = 0xFFFFFFFF,
     thickness:Int = 2,
     quality:Float = 1
@@ -2052,7 +2040,7 @@ public function addOutlineEffect(
 // ============================================================
 
 public function addRainbowEffect(
-    target:FlxEffectSprite,
+    target:FlxSprite,
     alpha:Float = 1,
     brightness:Float = 1,
     speed:Float = 5,
@@ -2086,7 +2074,7 @@ public function addRainbowEffect(
 // ============================================================
 
 public function addGlitchEffect(
-    target:FlxEffectSprite,
+    target:FlxSprite,
     strength:Int = 4,
     size:Int = 1,
     delay:Float = 0.05
@@ -2118,7 +2106,7 @@ public function addGlitchEffect(
 // ============================================================
 
 public function addWaveEffect(
-    target:FlxEffectSprite,
+    target:FlxSprite,
     strength:Int = 10,
     center:Float = 0.5,
     speed:Float = 3,
@@ -2153,7 +2141,7 @@ public function addWaveEffect(
 // ============================================================
 
 public function addShakeEffect(
-    target:FlxEffectSprite,
+    target:FlxSprite,
     intensity:Float = 5,
     duration:Float = 0.5
 ):IFlxEffect
@@ -2186,7 +2174,7 @@ public function addShakeEffect(
 // ============================================================
 
 public function addTrailEffect(
-    target:FlxEffectSprite,
+    target:FlxSprite,
     length:Int = 10,
     alpha:Float = 0.5,
     framesDelay:Int = 2,
@@ -2232,7 +2220,7 @@ public function setEffectActive(
 }
 
 public function setEffectSpriteEnabled(
-    target:FlxEffectSprite,
+    target:FlxSprite,
     enabled:Bool
 ):Void
 {
@@ -2247,7 +2235,7 @@ public function setEffectSpriteEnabled(
 // ============================================================
 
 public function removeEffect(
-    target:FlxEffectSprite,
+    target:FlxSprite,
     effect:IFlxEffect
 ):Void
 {
