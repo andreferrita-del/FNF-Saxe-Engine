@@ -89,7 +89,6 @@ var effectTargets:Array<FlxSprite> = [];
 
     var modBackdrops:Array<FlxBackdrop> = [];
 var modTypeTexts:Array<FlxTypeText> = [];
-var modStarFields:Array<FlxStarField2D> = [];
 var modExtendedSprites:Array<FlxExtendedMouseSprite> = [];
 
     public function new()
