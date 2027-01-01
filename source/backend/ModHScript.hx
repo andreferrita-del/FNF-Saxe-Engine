@@ -110,9 +110,9 @@ var modExtendedSprites:Array<FlxExtendedMouseSprite> = [];
     interpreter.variables.set("destroyModTypeText", destroyModTypeText);
 
     // StarField
-    interpreter.variables.set("createModStarField", createModStarField);
+    /*interpreter.variables.set("createModStarField", createModStarField);
     interpreter.variables.set("setModStarSpeed", setModStarSpeed);
-    interpreter.variables.set("destroyModStarField", destroyModStarField);
+    interpreter.variables.set("destroyModStarField", destroyModStarField);*/
 
     // ExtendedSprite
     interpreter.variables.set("createModExtendedSprite", createModExtendedSprite);
