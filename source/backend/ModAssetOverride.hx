@@ -19,8 +19,10 @@ class ModAssetOverride
      * All other game assets remain untouched.
      */
     static final ALLOWED_ASSETS:Array<String> = [
-        "images/NOTE_assets.png",
-        "images/NOTE_assets.xml"
+        "images/note_assets.png",
+        "images/note_assets.xml",
+        "images/menu-ui/menuBG",
+        "images/menu-ui/menuDesat"
     ];
 
     /**
