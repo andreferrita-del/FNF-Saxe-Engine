@@ -434,8 +434,13 @@ class StoryMenuState extends FlxState
 
     PlayState.storyPlaylist = [];
 
+    PlayState.storyModPaths = [];
+    
     for (song in week.songs)
+    {
         PlayState.storyPlaylist.push(song.name);
+        PlayState.storyModPaths.push(week.modPath);
+    }
 
     PlayState.storySongIndex = 0;
     PlayState.storyDifficulty = difficulty;
@@ -452,8 +457,11 @@ class StoryMenuState extends FlxState
     trace("Songs: " + PlayState.storyPlaylist.length);
     trace("Difficulty: " + difficulty);
 
-    FlxG.switchState(
-        () -> new PlayState(PlayState.storyPlaylist[0])
-    );
+    FlxG.switchState(() -> new PlayState(
+    PlayState.storyPlaylist[0],
+    PlayState.storyModPaths.length > 0
+        ? PlayState.storyModPaths[0]
+        : null
+));
 }
 }
