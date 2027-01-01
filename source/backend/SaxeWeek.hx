@@ -24,6 +24,8 @@ class SaxeWeek
 
     public var storyMode:Bool;
     public var freeplay:Bool;
+    
+    public var modPath:Null<String>;
 
     public function new()
     {
@@ -41,93 +43,118 @@ class SaxeWeek
 
         startUnlocked = true;
         unlockAfter = null;
+        modPath = null;
 
         storyMode = true;
         freeplay = true;
     }
 
     public static function loadAll():Array<SaxeWeek>
+    
+public static function loadAll():Array<SaxeWeek>
+{
+    var result:Array<SaxeWeek> = [];
+
+    var weekFiles = ModPaths.listFilesWithSource(
+        "assets/data/weeks",
+        ".json"
+    );
+
+    trace("Saxe: Found " + weekFiles.length + " week files.");
+
+    for (source in weekFiles)
     {
-        var result:Array<SaxeWeek> = [];
-
-        var weekFiles:Array<String> = ModPaths.listFiles(
-            "assets/data/weeks",
-            ".json"
-        );
-
-        trace("Saxe: Found " + weekFiles.length + " week files.");
-
-        for (path in weekFiles)
+        try
         {
-            try
+            var content:String;
+
+            if (source.isMod)
             {
-                if (!ModPaths.exists(path))
-                    continue;
-
-                var content:String = ModPaths.getText(path);
-
-                if (content == null || content.trim() == "")
-                    continue;
-
-                var json:Dynamic = haxe.Json.parse(content);
-
-                if (json == null)
-                    continue;
-
-                var week:SaxeWeek = fromJson(json);
-
-                var prefix:String = "assets/data/weeks/";
-
-                if (!StringTools.startsWith(path, prefix))
-                    continue;
-
-                week.fileName = path.substring(
-                    prefix.length,
-                    path.length - 5
-                );
-
-                if (week.id == "")
-                    week.id = week.fileName;
-
-                if (week.weekName == "")
-                    week.weekName = week.fileName;
-
-                if (week.storyName == "")
-                    week.storyName = week.weekName;
-
-                result.push(week);
-
-                trace(
-                    "Saxe: Week loaded: "
-                    + week.id
-                    + " | Songs: "
-                    + week.songs.length
-                );
+                #if sys
+                content = sys.io.File.getContent(source.fullPath);
+                #else
+                continue;
+                #end
             }
-            catch (e:Dynamic)
+            else
             {
-                trace(
-                    "Saxe: Error loading week "
-                    + path
-                    + ": "
-                    + e
-                );
+                if (!openfl.utils.Assets.exists(source.assetPath))
+                    continue;
+
+                content = openfl.utils.Assets.getText(source.assetPath);
             }
+
+            if (content == null || content.trim() == "")
+                continue;
+
+            var json:Dynamic = haxe.Json.parse(content);
+
+            if (json == null)
+                continue;
+
+            var week:SaxeWeek = fromJson(json);
+
+            var prefix:String = "assets/data/weeks/";
+
+            if (!StringTools.startsWith(source.assetPath, prefix))
+                continue;
+
+            week.fileName = source.assetPath.substring(
+                prefix.length,
+                source.assetPath.length - 5
+            );
+
+            // Preserve the exact mod that supplied this week.
+            week.modPath = source.modPath;
+
+            if (week.id == "")
+                week.id = week.fileName;
+
+            if (week.weekName == "")
+                week.weekName = week.fileName;
+
+            if (week.storyName == "")
+                week.storyName = week.weekName;
+
+            result.push(week);
+
+            trace(
+                "Saxe: Week loaded: "
+                + week.id
+                + " | Songs: "
+                + week.songs.length
+                + " | Source: "
+                + (week.modPath == null ? "Game assets" : week.modPath)
+            );
         }
-
-        result.sort(function(a:SaxeWeek, b:SaxeWeek):Int
+        catch (e:Dynamic)
         {
-            return Reflect.compare(a.fileName, b.fileName);
-        });
-
-        trace(
-            "Saxe: "
-            + result.length
-            + " weeks loaded."
-        );
-
-        return result;
+            trace(
+                "Saxe: Error loading week "
+                + source.assetPath
+                + ": "
+                + Std.string(e)
+            );
+        }
     }
+
+    result.sort(function(a:SaxeWeek, b:SaxeWeek):Int
+    {
+        var compare = Reflect.compare(a.fileName, b.fileName);
+
+        if (compare != 0)
+            return compare;
+
+        return Reflect.compare(
+            a.modPath == null ? "" : a.modPath,
+            b.modPath == null ? "" : b.modPath
+        );
+    });
+
+    trace("Saxe: " + result.length + " weeks loaded.");
+
+    return result;
+}
 
     public static function fromJson(data:Dynamic):SaxeWeek
     {
