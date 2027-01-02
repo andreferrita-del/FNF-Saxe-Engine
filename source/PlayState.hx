@@ -83,6 +83,10 @@ public var spawnYAdjustSpeed:Float = 3;
     var noteType:String;
 }> = [];
 
+    static inline var MAX_ACTIVE_NOTE_SPRITES:Int = 512;
+    static inline var MAX_NOTE_SPAWNS_PER_FRAME:Int = 128;
+    private var activeNoteSpriteCount:Int = 0;
+
     public var charCache:Map<String, Character> = new Map();
 
     public static var STRUM_X:Float = 42;
@@ -163,6 +167,10 @@ public var defaultHudZoom:Float = 1;
 
     public var receptorY:Float = 570;
     public var scrollSpeed:Float = 0.45;
+    private var spamPressure:Float = 0;
+    static inline var SPAM_OFFSET_LIMIT:Float = 120;
+    static inline var SPAM_DECAY_PER_SECOND:Float = 2.5;
+    static inline var SPAM_PRESSURE_PER_INPUT:Float = 0.28;
 
     public var scoreTxt:FlxText;
     public var healthTxt:FlxText;
@@ -236,13 +244,7 @@ var mobileColors:Array<FlxColor> = [
     if (!dynamicSpawnY || notes == null)
         return;
 
-    var activeCount:Int = 0;
-
-    for (note in notes.members)
-    {
-        if (note != null && note.exists)
-            activeCount++;
-    }
+    var activeCount:Int = activeNoteSpriteCount;
 
     var target:Float = defaultSpawnTime;
 
@@ -743,7 +745,7 @@ function updateCameraBeat(elapsed:Float):Void
 function createMobileArrows():Void
 {
     var laneWidth:Float = FlxG.width / 4;
-    var mostrar:Bool = FlxG.save.data.hitboxVisible != false;
+    var showHitbox:Bool = FlxG.save.data.hitboxVisible != false;
 
     for (i in 0...4)
     {
@@ -757,7 +759,7 @@ function createMobileArrows():Void
 
         button.makeGraphic(width, FlxG.height, mobileColors[i]);
 
-        button.alpha = mostrar ? 0.15 : 0;
+        button.alpha = showHitbox ? 0.15 : 0;
         button.scrollFactor.set(0, 0);
         button.cameras = [camOther];
         button.allowSwiping = true;
@@ -771,7 +773,7 @@ function createMobileArrows():Void
 #if mobile
 function updateMobileArrows():Void
 {
-    var mostrar:Bool = FlxG.save.data.hitboxVisible != false;
+    var showHitbox:Bool = FlxG.save.data.hitboxVisible != false;
 
     for (i in 0...mobileButtons.length)
     {
@@ -786,7 +788,7 @@ function updateMobileArrows():Void
         if (button.pressed)
             holdLane(i);
 
-        button.alpha = mostrar
+        button.alpha = showHitbox
             ? (button.pressed ? 0.25 : 0.15)
             : 0;
 
@@ -923,10 +925,15 @@ function createReceptors():Void
     opponentReceptorCache = opponentStrums.members.copy();
 }
 
-    function updateNotesOptimized():Void
+    function updateNotesOptimized(elapsed:Float):Void
 {
     if (notes == null)
         return;
+
+    spamPressure = Math.max(
+        0,
+        spamPressure - elapsed * SPAM_DECAY_PER_SECOND
+    );
 
     var members = notes.members;
     var i:Int = members.length - 1;
@@ -959,12 +966,22 @@ function createReceptors():Void
 
                     if (!note.mustPress)
                         note.y = Math.max(note.y, receptor.y);
+                    else
+                        note.y -= spamPressure * SPAM_OFFSET_LIMIT;
+
+                    if (note.mustPress)
+                        note.y = Math.max(note.y, receptor.y);
                 }
                 else
                 {
                     note.y = receptor.y - distance;
 
                     if (!note.mustPress)
+                        note.y = Math.min(note.y, receptor.y);
+                    else
+                        note.y += spamPressure * SPAM_OFFSET_LIMIT;
+
+                    if (note.mustPress)
                         note.y = Math.min(note.y, receptor.y);
                 }
 
@@ -1132,11 +1149,12 @@ function generateSong():Void
 }
 
                     
-function spawnSustainNotes(limit:Float):Void
+function spawnSustainNotes(limit:Float, spawnBudget:Int):Int
 {
-    if (Conductor.stepCrochet <= 0)
-        return;
+    if (Conductor.stepCrochet <= 0 || spawnBudget <= 0)
+        return 0;
 
+    var spawned:Int = 0;
     var i = activeSustains.length - 1;
 
     while (i >= 0)
@@ -1146,6 +1164,8 @@ function spawnSustainNotes(limit:Float):Void
         while (
             sustainData.nextTime <= sustainData.endTime
             && sustainData.nextTime < limit
+            && spawned < spawnBudget
+            && activeNoteSpriteCount < MAX_ACTIVE_NOTE_SPRITES
         )
         {
             var sustain = new Note(
@@ -1174,10 +1194,12 @@ function spawnSustainNotes(limit:Float):Void
 
             sustainData.head.tail.push(sustain);
             notes.add(sustain);
+            activeNoteSpriteCount++;
 
             sustainData.previous = sustain;
 
             sustainData.nextTime += Conductor.stepCrochet;
+            spawned++;
         }
 
         if (sustainData.nextTime > sustainData.endTime)
@@ -1185,6 +1207,8 @@ function spawnSustainNotes(limit:Float):Void
 
         i--;
     }
+
+    return spawned;
 }
 
 
@@ -1270,8 +1294,13 @@ function spawnNotes():Void
 
     var limit = Conductor.songPosition + spawnTime;
     var total = SONG.notes.length;
+    var spawnedThisFrame:Int = 0;
 
-    while (chartNoteIndex < total)
+    while (
+        chartNoteIndex < total
+        && spawnedThisFrame < MAX_NOTE_SPAWNS_PER_FRAME
+        && activeNoteSpriteCount < MAX_ACTIVE_NOTE_SPRITES
+    )
     {
         var chartNote = SONG.notes[chartNoteIndex];
 
@@ -1305,6 +1334,8 @@ function spawnNotes():Void
         head.cameras = [camHUD];
 
         notes.add(head);
+        activeNoteSpriteCount++;
+        spawnedThisFrame++;
 
         if (
             chartNote.sustain > 0
@@ -1323,7 +1354,10 @@ function spawnNotes():Void
         }
     }
 
-    spawnSustainNotes(limit);
+    spawnSustainNotes(
+        limit,
+        MAX_NOTE_SPAWNS_PER_FRAME - spawnedThisFrame
+    );
 }
 
  
@@ -1489,6 +1523,14 @@ function updateNotePositions():Void
         if (closest != null)
         {
             goodNoteHit(closest);
+            spamPressure = Math.max(0, spamPressure - 0.12);
+        }
+        else
+        {
+            spamPressure = Math.min(
+                1,
+                spamPressure + SPAM_PRESSURE_PER_INPUT
+            );
         }
     }
 
@@ -1555,7 +1597,6 @@ function updateNotePositions():Void
         if (note.hitCausesMiss)
         {
             noteMiss(note);
-            removeNote(note);
             return;
         }
 
@@ -1701,8 +1742,11 @@ function updateCharactersBeat():Void
 
     function removeNote(note:Note):Void
 {
-    if (note == null || notes == null)
+    if (note == null || notes == null || !note.exists)
         return;
+
+    if (activeNoteSpriteCount > 0)
+        activeNoteSpriteCount--;
 
     // Only ordinary tap notes are reusable.
     var canRecycle:Bool =
@@ -1718,6 +1762,7 @@ function updateCharactersBeat():Void
     else
     {
         notes.remove(note, true);
+        note.kill();
     }
 }
 
@@ -1747,6 +1792,7 @@ function updateCharactersBeat():Void
             FlxG.sound.music.stop();
 
         notes.clear();
+        activeNoteSpriteCount = 0;
         unspawnNotes = [];
 
         activeSustains = [];
@@ -1782,6 +1828,7 @@ function updateCharactersBeat():Void
     FlxG.sound.music = null;
 
     notes.clear();
+    activeNoteSpriteCount = 0;
     unspawnNotes = [];
     activeSustains = [];
 
@@ -1898,7 +1945,7 @@ ModScriptManager.update(elapsed);
 ModScriptManager.updatePost(elapsed);
 
 // Now notes follow the updated strum positions.
-updateNotesOptimized();
+updateNotesOptimized(elapsed);
 updateInputs();
 
 #if mobile

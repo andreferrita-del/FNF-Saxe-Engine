@@ -51,7 +51,7 @@ class Character extends FlxSprite
 
     public var singDuration:Float = 1.0;
 
-    // Nome da animação atual, compartilhado entre Sparrow e FlxAnimate.
+    // Current animation name, shared between Sparrow and FlxAnimate.
     public var currentAnimName:String = "";
 
     public var cameraPosition:FlxPoint;
