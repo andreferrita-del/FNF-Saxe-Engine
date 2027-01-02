@@ -1,5 +1,6 @@
-Version: 0.2.4
+Version: 0.2.5
 
 ADDED:
-More effects that can be applied via script
-Now, banknotes can only change their skin when they are in your mod/images/NOTE_assets.png and xml files.
+Support for custom notes
+Now the notes can be used with the gf dance note.
+Now it performs better in spam note handling.
