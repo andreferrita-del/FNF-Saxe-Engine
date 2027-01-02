@@ -144,10 +144,18 @@ class FlxTypedButton<T:FlxSprite> extends FlxSprite implements IFlxInput
 	}
 
 	function setupAnimation(animationName:String, frameIndex:Int):Void
-	{
-		frameIndex = Std.int(Math.min(frameIndex, animation.frames - 1));
-		animation.add(animationName, [frameIndex]);
-	}
+{
+    var totalFrames:Int = frames.numFrames;
+
+    if (totalFrames <= 0)
+        return;
+
+    frameIndex = Std.int(
+        Math.min(frameIndex, totalFrames - 1)
+    );
+
+    animation.add(animationName, [frameIndex]);
+}
 
 	override public function destroy():Void
 	{
