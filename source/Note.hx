@@ -19,8 +19,15 @@ class Note extends FlxSprite
 {
     public static var swagWidth:Float = 160 * 0.7;
 
-    // Shared atlas cache.
+    // Shared resources.
     static var atlasCache:Map<String, FlxAtlasFrames> = new Map();
+
+    static var defaultColors:Array<Int> = [
+        0xFFC24B99,
+        0xFF00FFFF,
+        0xFF12FA05,
+        0xFFFF0000
+    ];
 
     public var strumTime:Float = 0;
     public var mustPress:Bool = true;
@@ -79,12 +86,9 @@ class Note extends FlxSprite
 
     public var texture:String = "NOTE_assets";
 
-    public var colors:Array<Int> = [
-        0xFFC24B99,
-        0xFF00FFFF,
-        0xFF12FA05,
-        0xFFFF0000
-    ];
+    // Shared default colors.
+    // If a mod needs custom colors, it can assign another array.
+    public var colors:Array<Int> = defaultColors;
 
     public function new(
         strumTime:Float,
@@ -117,21 +121,23 @@ class Note extends FlxSprite
 
         reloadNote();
 
+        var direction:String = getDirection();
+
         if (isSustainNote)
         {
             alpha = 0.6;
             multAlpha = 0.6;
             hitsoundDisabled = true;
 
-            animation.play(getDirection() + "holdend");
+            animation.play(direction + "holdend");
 
-            if (prevNote != null && prevNote != this)
+            if (prevNote != this)
             {
                 prevNote.nextNote = this;
 
                 if (prevNote.isSustainNote)
                 {
-                    prevNote.animation.play(getDirection() + "hold");
+                    prevNote.animation.play(direction + "hold");
 
                     prevNote.scale.y *= Conductor.stepCrochet / 100 * 1.05;
                     prevNote.updateHitbox();
@@ -141,21 +147,23 @@ class Note extends FlxSprite
         else
         {
             earlyHitMult = 1;
-            animation.play(getDirection() + "Scroll");
+            animation.play(direction + "Scroll");
         }
 
         x += offsetX;
         y += offsetY;
     }
 
-    public function getDirection():String
+    public inline function getDirection():String
     {
-        return [
-            "purple",
-            "blue",
-            "green",
-            "red"
-        ][noteData];
+        return switch (noteData)
+        {
+            case 0: "purple";
+            case 1: "blue";
+            case 2: "green";
+            case 3: "red";
+            default: "purple";
+        };
     }
 
     public function reloadNote():Void
@@ -187,14 +195,6 @@ class Note extends FlxSprite
             scale.y = 1;
     }
 
-    /**
-     * Gets an atlas belonging to the current song's mod.
-     *
-     * Both PNG and XML must exist in the same mod.
-     * Otherwise, the original game atlas is used.
-     *
-     * This method is shared with StrumNote.
-     */
     public static function getCachedAtlas(
         textureName:String,
         ?songModPath:Null<String>
@@ -212,11 +212,19 @@ class Note extends FlxSprite
         {
             var modPath:String = songModPath;
 
-            // Normalize the mod directory.
-            while (modPath.endsWith("/") || modPath.endsWith("\\"))
+            while (
+                modPath.endsWith("/")
+                || modPath.endsWith("\\")
+            )
             {
                 modPath = modPath.substr(0, modPath.length - 1);
             }
+
+            var modCacheKey:String =
+                "mod/" + modPath + "/" + textureName;
+
+            if (atlasCache.exists(modCacheKey))
+                return atlasCache.get(modCacheKey);
 
             var modImage:String =
                 modPath + "/images/" + textureName + ".png";
@@ -224,14 +232,6 @@ class Note extends FlxSprite
             var modXML:String =
                 modPath + "/images/" + textureName + ".xml";
 
-            // The cache key is unique to this mod and texture.
-            var modCacheKey:String =
-                "mod/" + modPath + "/" + textureName;
-
-            if (atlasCache.exists(modCacheKey))
-                return atlasCache.get(modCacheKey);
-
-            // Never mix an image from one mod with XML from another.
             if (
                 FileSystem.exists(modImage)
                 && FileSystem.exists(modXML)
@@ -293,7 +293,6 @@ class Note extends FlxSprite
 
         #end
 
-        // Original game atlas.
         var originalKey:String =
             "original/" + textureName;
 
@@ -317,12 +316,7 @@ class Note extends FlxSprite
         }
 
         if (originalAtlas != null)
-        {
-            atlasCache.set(
-                originalKey,
-                originalAtlas
-            );
-        }
+            atlasCache.set(originalKey, originalAtlas);
 
         return originalAtlas;
     }
@@ -355,10 +349,10 @@ class Note extends FlxSprite
 
     public function setMultSpeed(value:Float):Void
     {
-        if (value <= 0)
+        if (value <= 0 || value == multSpeed)
             return;
 
-        var ratio = value / multSpeed;
+        var ratio:Float = value / multSpeed;
 
         if (isSustainNote)
         {
@@ -396,18 +390,21 @@ class Note extends FlxSprite
     {
         super.update(elapsed);
 
+        // Read Conductor values only once per update.
+        var songPos:Float = Conductor.songPosition;
+        var safeZone:Float = Conductor.safeZoneOffset;
+
         if (mustPress)
         {
+            var lateWindow:Float = safeZone * lateHitMult;
+            var earlyWindow:Float = safeZone * earlyHitMult;
+
             canBeHit =
-                strumTime > Conductor.songPosition -
-                    (Conductor.safeZoneOffset * lateHitMult)
-                &&
-                strumTime < Conductor.songPosition +
-                    (Conductor.safeZoneOffset * earlyHitMult);
+                strumTime > songPos - lateWindow
+                && strumTime < songPos + earlyWindow;
 
             if (
-                strumTime < Conductor.songPosition -
-                    Conductor.safeZoneOffset
+                strumTime < songPos - safeZone
                 && !wasGoodHit
             )
             {
@@ -418,14 +415,11 @@ class Note extends FlxSprite
         {
             canBeHit = false;
 
-            if (
-                strumTime < Conductor.songPosition +
-                    (Conductor.safeZoneOffset * earlyHitMult)
-            )
+            if (strumTime < songPos + safeZone * earlyHitMult)
             {
                 if (
-                    (isSustainNote && prevNote.wasGoodHit)
-                    || strumTime <= Conductor.songPosition
+                    (isSustainNote && prevNote != null && prevNote.wasGoodHit)
+                    || strumTime <= songPos
                 )
                 {
                     wasGoodHit = true;
@@ -437,9 +431,6 @@ class Note extends FlxSprite
             alpha = 0.3;
     }
 
-    /**
-     * Clears the shared atlas cache.
-     */
     public static function clearAtlasCache():Void
     {
         atlasCache.clear();
