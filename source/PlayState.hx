@@ -1587,7 +1587,10 @@ function updateNotePositions():Void
 
         if (!note.isSustainNote)
     {
-    playCharacterSing(boyfriend, note.noteData);
+    if (note.noteType == "GF Sing")
+        playCharacterSing(gf, note.noteData);
+    else if (note.noteType != "Second Char Sing" && note.noteType != "Second Char Glitch")
+        playCharacterSing(boyfriend, note.noteData);
     moveCameraToCharacter(boyfriend);
    }
 
@@ -1611,6 +1614,8 @@ function updateNotePositions():Void
                 shits++;
         }
 
+        ModScriptManager.goodNoteHit(0, note.noteData, note.noteType, note.isSustainNote);
+
         health += note.hitHealth;
         health = Math.min(2, health);
 
@@ -1625,16 +1630,20 @@ function updateNotePositions():Void
         note.hitByOpponent = true;
         note.wasGoodHit = true;
 
-        if (!note.isSustainNote)
-   {
-    if (SONG.song.toLowerCase() == "tutorial")
-    moveCameraToCharacter(gf);
-else
-    playCharacterSing(dad, note.noteData);
-    moveCameraToCharacter(dad);
+        var tutorial = SONG.song.toLowerCase() == "tutorial";
 
-}
-            removeNote(note);
+        if (!note.isSustainNote)
+        {
+            if (tutorial || note.noteType == "GF Sing")
+                playCharacterSing(gf, note.noteData);
+            else if (note.noteType != "Second Char Sing" && note.noteType != "Second Char Glitch")
+                playCharacterSing(dad, note.noteData);
+
+            moveCameraToCharacter(tutorial ? gf : dad);
+        }
+
+        ModScriptManager.opponentNoteHit(0, note.noteData, note.noteType, note.isSustainNote);
+        removeNote(note);
     }
 
 function updateBoyfriendDance(elapsed:Float):Void
@@ -1717,6 +1726,7 @@ function updateCharactersBeat():Void
         songMisses++;
         songScore -= 10;
 
+        ModScriptManager.noteMiss(0, note.noteData, note.noteType, note.isSustainNote);
         health -= note.missHealth;
         health = Math.max(0, health);
 
