@@ -610,8 +610,14 @@ public static function getPoolSize():Int
             var earlyWindow:Float = safeZone * earlyHitMult;
 
             canBeHit =
-                strumTime > songPos - lateWindow
-                && strumTime < songPos + earlyWindow;
+                (
+                    strumTime > songPos - lateWindow
+                    && strumTime < songPos + earlyWindow
+                )
+                || (
+                    PlayState.instance != null
+                    && PlayState.instance.cpuControlled
+                );
 
             if (
                 strumTime < songPos - safeZone
