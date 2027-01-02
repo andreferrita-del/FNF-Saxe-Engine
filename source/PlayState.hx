@@ -954,15 +954,13 @@ function createReceptors():Void
                 if (!downScroll)
                 {
                     note.y = receptor.y + distance;
-
-                    if (!note.mustPress)
+                    if (!note.mustPress || cpuControlled)
                         note.y = Math.max(note.y, receptor.y);
                 }
                 else
                 {
                     note.y = receptor.y - distance;
-
-                    if (!note.mustPress)
+                    if (!note.mustPress || cpuControlled)
                         note.y = Math.min(note.y, receptor.y);
                 }
 
@@ -1371,15 +1369,13 @@ function updateNotePositions():Void
         if (!downScroll)
         {
             targetY = receptor.y + distance;
-
-            if (!note.mustPress)
+            if (!note.mustPress || cpuControlled)
                 targetY = Math.max(targetY, receptor.y);
         }
         else
         {
             targetY = receptor.y - distance;
-
-            if (!note.mustPress)
+            if (!note.mustPress || cpuControlled)
                 targetY = Math.min(targetY, receptor.y);
         }
 
