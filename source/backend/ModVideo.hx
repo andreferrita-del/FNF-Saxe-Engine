@@ -125,7 +125,7 @@ class ModVideo
 
         if (sprite.isLoaded && !sprite.playing)
         {
-            // O vídeo pode estar pausado intencionalmente.
+            // The video may intentionally be paused.
             return;
         }
     }

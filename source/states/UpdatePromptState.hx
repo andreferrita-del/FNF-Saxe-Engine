@@ -104,57 +104,9 @@ class UpdatePromptState extends FlxState
             latest: "Latest",
             changelog: "CHANGELOG",
             language: "Language",
-            languageHint: "Use LEFT / RIGHT to change language",
+            languageHint: "English interface",
             accept: "Press ENTER to update",
             decline: "Press ESC to skip"
-        },
-        {
-            name: "Português (Brasil)",
-            code: "pt",
-            updatePrompt: "Atualização disponível. Deseja atualizar?",
-            installed: "Instalada",
-            latest: "Mais recente",
-            changelog: "ALTERAÇÕES",
-            language: "Idioma",
-            languageHint: "Use ESQUERDA / DIREITA para mudar o idioma",
-            accept: "Pressione ENTER para atualizar",
-            decline: "Pressione ESC para ignorar"
-        },
-        {
-            name: "Español",
-            code: "es",
-            updatePrompt: "Actualización disponible. ¿Deseas actualizar?",
-            installed: "Instalada",
-            latest: "Última",
-            changelog: "CAMBIOS",
-            language: "Idioma",
-            languageHint: "Usa IZQUIERDA / DERECHA para cambiar el idioma",
-            accept: "Pulsa ENTER para actualizar",
-            decline: "Pulsa ESC para omitir"
-        },
-        {
-            name: "Français",
-            code: "fr",
-            updatePrompt: "Mise à jour disponible. Voulez-vous continuer ?",
-            installed: "Installée",
-            latest: "Dernière",
-            changelog: "MODIFICATIONS",
-            language: "Langue",
-            languageHint: "Utilisez GAUCHE / DROITE pour changer de langue",
-            accept: "Appuyez sur ENTRÉE pour mettre à jour",
-            decline: "Appuyez sur ÉCHAP pour ignorer"
-        },
-        {
-            name: "Deutsch",
-            code: "de",
-            updatePrompt: "Update verfügbar. Möchtest du aktualisieren?",
-            installed: "Installiert",
-            latest: "Neueste",
-            changelog: "ÄNDERUNGEN",
-            language: "Sprache",
-            languageHint: "Mit LINKS / RECHTS die Sprache ändern",
-            accept: "ENTER zum Aktualisieren drücken",
-            decline: "ESC zum Überspringen drücken"
         }
     ];
 
