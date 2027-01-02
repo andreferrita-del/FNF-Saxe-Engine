@@ -1280,13 +1280,13 @@ function spawnNotes():Void
 
         chartNoteIndex++;
 
-        var head = new Note(
-            chartNote.time,
-            chartNote.lane,
-            null,
-            false,
-            chartNote.mustPress
-        );
+        var head = Note.get(
+    chartNote.time,
+    chartNote.lane,
+    null,
+    false,
+    chartNote.mustPress
+);
 
         head.noteType = chartNote.type;
         head.sustainLength = chartNote.sustain;
@@ -1610,10 +1610,6 @@ else
     moveCameraToCharacter(dad);
 
 }
-
-        if (!note.isSustainNote)
-            removeNote(note);
-        else
             removeNote(note);
     }
 
@@ -1704,9 +1700,26 @@ function updateCharactersBeat():Void
     }
 
     function removeNote(note:Note):Void
+{
+    if (note == null || notes == null)
+        return;
+
+    // Only ordinary tap notes are reusable.
+    var canRecycle:Bool =
+        !note.isSustainNote &&
+        note.sustainLength <= 0 &&
+        note.tail.length == 0;
+
+    if (canRecycle)
+    {
+        notes.remove(note, false);
+        Note.recycle(note);
+    }
+    else
     {
         notes.remove(note, true);
     }
+}
 
     function updateHUD():Void
 {
