@@ -46,6 +46,8 @@ class PlayState extends FlxState
     public static var storySongIndex:Int = 0;
     public static var storyDifficulty:String = "NORMAL";
     public static var storyModPaths:Array<String> = [];
+    private var playerReceptorCache:Array<StrumNote> = [];
+    private var opponentReceptorCache:Array<StrumNote> = [];
 
     public var curBeat:Int = -1;
     public var lastBeat:Int = -1;
@@ -858,6 +860,115 @@ function createReceptors():Void
     }
 
     add(strumLineNotes);
+
+    playerReceptorCache = playerStrums.members.copy();
+    opponentReceptorCache = opponentStrums.members.copy();
+}
+
+    function updateNotesOptimized():Void
+{
+    if (notes == null)
+        return;
+
+    var members = notes.members;
+    var i:Int = members.length - 1;
+
+    while (i >= 0)
+    {
+        var note = members[i];
+        i--;
+
+        if (note == null || !note.exists)
+            continue;
+
+        if (note.active)
+        {
+            var receptor = getCachedReceptor(
+                note.mustPress,
+                note.noteData
+            );
+
+            if (receptor != null)
+            {
+                var distance:Float =
+                    (note.strumTime - Conductor.songPosition)
+                    * scrollSpeed
+                    * songSpeed;
+
+                if (!downScroll)
+                {
+                    note.y = receptor.y + distance;
+
+                    if (!note.mustPress)
+                        note.y = Math.max(note.y, receptor.y);
+                }
+                else
+                {
+                    note.y = receptor.y - distance;
+
+                    if (!note.mustPress)
+                        note.y = Math.min(note.y, receptor.y);
+                }
+
+                note.x = receptor.x +
+                    (receptor.width - note.width) / 2;
+            }
+        }
+
+        if (!note.mustPress)
+        {
+            if (
+                !note.hitByOpponent &&
+                note.strumTime <= Conductor.songPosition
+            )
+            {
+                opponentNoteHit(note);
+            }
+
+            continue;
+        }
+
+        // Botplay.
+        if (
+            cpuControlled &&
+            generatedMusic &&
+            startedCountdown &&
+            !endingSong &&
+            !note.wasGoodHit &&
+            !note.tooLate &&
+            note.strumTime <= Conductor.songPosition
+        )
+        {
+            if (!note.isSustainNote)
+                playReceptorAnimation(note.noteData, "confirm");
+
+            goodNoteHit(note);
+            continue;
+        }
+
+        // Misses.
+        if (
+            !note.isSustainNote &&
+            !note.wasGoodHit &&
+            note.tooLate
+        )
+        {
+            noteMiss(note);
+        }
+    }
+}
+
+inline function getCachedReceptor(
+    mustPress:Bool,
+    lane:Int
+):StrumNote
+{
+    if (lane < 0 || lane >= 4)
+        return null;
+
+    return mustPress
+        ? playerReceptorCache[lane]
+        : opponentReceptorCache[lane];
 }
 
 public function moveCameraToCharacter(character:Character):Void
@@ -1421,9 +1532,6 @@ function updateNotePositions():Void
         health += note.hitHealth;
         health = Math.min(2, health);
 
-        if (!note.isSustainNote)
-            removeNote(note);
-        else
             removeNote(note);
     }
 
@@ -1718,7 +1826,7 @@ ModScriptManager.update(elapsed);
 ModScriptManager.updatePost(elapsed);
 
 // Now notes follow the updated strum positions.
-updateNotePositions();
+updateNotesOptimized();
 updateInputs();
 
 #if mobile
