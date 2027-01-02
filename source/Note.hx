@@ -24,7 +24,7 @@ class Note extends FlxSprite
 
     // Note Pool.
 static var notePool:Array<Note> = [];
-static inline var MAX_POOL_SIZE:Int = 512;
+static inline var MAX_POOL_SIZE:Int = 2048;
 
 var pooled:Bool = false;
 

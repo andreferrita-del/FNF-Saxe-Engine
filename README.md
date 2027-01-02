@@ -63,9 +63,10 @@ haxelib run lime test Project.xml android
 
 ## Large chart performance
 
-- Chart notes are stored as compact fixed-size records instead of one Haxe object per note; visual note sprites are spawned only within the gameplay spawn window.
-- Active notes skip HaxeFlixel's separate group-update traversal; gameplay updates note state and positions in one pass, and resolves opponent hits/misses in another.
-- Key presses, holds, and autoplay use side/lane indexes instead of searching every active note.
+- Visual note sprites are spawned only within the gameplay spawn window; chart data remains available without creating a sprite for every note.
+- Active notes skip HaxeFlixel's separate group-update traversal, and only notes inside the screen viewport are drawn.
+- The spawn window contracts quickly when many notes are active, and note creation is capped at 512 per frame to reduce processing spikes without imposing a hard cap on active notes.
+- Up to 2,048 ordinary note sprites are retained for reuse to reduce allocation churn.
 
 ## Planned
 
