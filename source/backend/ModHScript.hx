@@ -1933,6 +1933,321 @@ public function destroyAllDisplayObjects():Void
     interpreter.variables.set("removeAllEffects", removeAllEffects);
 }
 
+
+    // ============================================================
+    // DIRECT SPRITE EFFECTS
+    // ============================================================
+
+    function createDirectEffectShader():FlxShader
+    {
+        var fragment:String =
+            "#pragma header\n" +
+            "uniform float uTime;\n" +
+            "uniform float uEnabled;\n" +
+            "uniform float uOutline;\n" +
+            "uniform float uThickness;\n" +
+            "uniform float uOutlineR;\n" +
+            "uniform float uOutlineG;\n" +
+            "uniform float uOutlineB;\n" +
+            "uniform float uOutlineA;\n" +
+            "uniform float uRainbow;\n" +
+            "uniform float uRainbowSpeed;\n" +
+            "uniform float uGlitch;\n" +
+            "uniform float uGlitchIntensity;\n" +
+            "uniform float uWave;\n" +
+            "uniform float uWaveAmplitude;\n" +
+            "uniform float uWaveFrequency;\n" +
+            "uniform float uWaveSpeed;\n" +
+            "uniform float uShake;\n" +
+            "uniform float uShakeIntensity;\n" +
+            "uniform float uShakeSpeed;\n" +
+            "void main()\n" +
+            "{\n" +
+            "    vec2 uv = openfl_TextureCoordv;\n" +
+            "    vec2 pixel = 1.0 / openfl_TextureSize;\n" +
+            "    if (uEnabled < 0.5) { gl_FragColor = flixel_texture2D(bitmap, uv); return; }\n" +
+            "    if (uShake > 0.5) {\n" +
+            "        uv.x += sin(uTime * uShakeSpeed) * uShakeIntensity;\n" +
+            "        uv.y += cos(uTime * uShakeSpeed * 0.8) * uShakeIntensity;\n" +
+            "    }\n" +
+            "    if (uWave > 0.5)\n" +
+            "        uv.x += sin(uv.y * uWaveFrequency + uTime * uWaveSpeed) * uWaveAmplitude;\n" +
+            "    if (uGlitch > 0.5) {\n" +
+            "        float line = floor(uv.y * 80.0);\n" +
+            "        float offset = sin(line + uTime * 30.0) * uGlitchIntensity;\n" +
+            "        uv.x += offset * step(0.5, fract(sin(line * 12.9898 + uTime) * 43758.5453));\n" +
+            "    }\n" +
+            "    vec4 color = flixel_texture2D(bitmap, uv);\n" +
+            "    if (uRainbow > 0.5 && color.a > 0.01) {\n" +
+            "        float hue = fract(uv.y + uTime * uRainbowSpeed);\n" +
+            "        vec3 rainbow = 0.5 + 0.5 * cos(6.28318 * (hue + vec3(0.0, 0.33, 0.67)));\n" +
+            "        color.rgb *= rainbow;\n" +
+            "    }\n" +
+            "    if (uOutline > 0.5 && color.a < 0.01) {\n" +
+            "        vec2 offset = pixel * uThickness;\n" +
+            "        float alpha = 0.0;\n" +
+            "        alpha = max(alpha, flixel_texture2D(bitmap, uv + vec2(offset.x, 0.0)).a);\n" +
+            "        alpha = max(alpha, flixel_texture2D(bitmap, uv - vec2(offset.x, 0.0)).a);\n" +
+            "        alpha = max(alpha, flixel_texture2D(bitmap, uv + vec2(0.0, offset.y)).a);\n" +
+            "        alpha = max(alpha, flixel_texture2D(bitmap, uv - vec2(0.0, offset.y)).a);\n" +
+            "        if (alpha > 0.01) color = vec4(uOutlineR, uOutlineG, uOutlineB, uOutlineA);\n" +
+            "    }\n" +
+            "    gl_FragColor = color;\n" +
+            "}\n";
+
+        return FlxShaderTranslator.fromSource(
+            fragment,
+            null,
+            "SaxeDirectSpriteEffects"
+        );
+    }
+
+    function getDirectEffectState(target:FlxSprite):Dynamic
+    {
+        if (target == null)
+            return null;
+
+        if (directEffects.exists(target))
+            return directEffects.get(target);
+
+        try
+        {
+            var shader = createDirectEffectShader();
+
+            if (shader == null)
+                throw "Could not create effect shader.";
+
+            if (!FlxShaderTranslator.apply(target, shader))
+                throw "Could not apply effect shader.";
+
+            var state:Dynamic = {
+                shader: shader,
+                time: 0.0,
+                enabled: true,
+                outlineEnabled: false,
+                outlineThickness: 1.0,
+                outlineR: 1.0,
+                outlineG: 1.0,
+                outlineB: 1.0,
+                outlineA: 1.0,
+                rainbowEnabled: false,
+                rainbowSpeed: 1.0,
+                glitchEnabled: false,
+                glitchIntensity: 0.01,
+                waveEnabled: false,
+                waveAmplitude: 0.01,
+                waveFrequency: 10.0,
+                waveSpeed: 1.0,
+                shakeEnabled: false,
+                shakeIntensity: 0.005,
+                shakeSpeed: 25.0
+            };
+
+            directEffects.set(target, state);
+            directEffectSprites.push(target);
+            updateDirectEffectUniforms(state);
+            return state;
+        }
+        catch (e:Dynamic)
+        {
+            report("Direct effect creation error: " + Std.string(e));
+        }
+
+        return null;
+    }
+
+    function updateDirectEffectUniforms(state:Dynamic):Void
+    {
+        if (state == null || state.shader == null)
+            return;
+
+        var shader:FlxShader = cast state.shader;
+
+        try
+        {
+            FlxShaderTranslator.setFloat(shader, "uTime", state.time);
+            FlxShaderTranslator.setFloat(shader, "uEnabled", state.enabled ? 1 : 0);
+
+            FlxShaderTranslator.setFloat(shader, "uOutline", state.outlineEnabled ? 1 : 0);
+            FlxShaderTranslator.setFloat(shader, "uThickness", state.outlineThickness);
+            FlxShaderTranslator.setFloat(shader, "uOutlineR", state.outlineR);
+            FlxShaderTranslator.setFloat(shader, "uOutlineG", state.outlineG);
+            FlxShaderTranslator.setFloat(shader, "uOutlineB", state.outlineB);
+            FlxShaderTranslator.setFloat(shader, "uOutlineA", state.outlineA);
+
+            FlxShaderTranslator.setFloat(shader, "uRainbow", state.rainbowEnabled ? 1 : 0);
+            FlxShaderTranslator.setFloat(shader, "uRainbowSpeed", state.rainbowSpeed);
+
+            FlxShaderTranslator.setFloat(shader, "uGlitch", state.glitchEnabled ? 1 : 0);
+            FlxShaderTranslator.setFloat(shader, "uGlitchIntensity", state.glitchIntensity);
+
+            FlxShaderTranslator.setFloat(shader, "uWave", state.waveEnabled ? 1 : 0);
+            FlxShaderTranslator.setFloat(shader, "uWaveAmplitude", state.waveAmplitude);
+            FlxShaderTranslator.setFloat(shader, "uWaveFrequency", state.waveFrequency);
+            FlxShaderTranslator.setFloat(shader, "uWaveSpeed", state.waveSpeed);
+
+            FlxShaderTranslator.setFloat(shader, "uShake", state.shakeEnabled ? 1 : 0);
+            FlxShaderTranslator.setFloat(shader, "uShakeIntensity", state.shakeIntensity);
+            FlxShaderTranslator.setFloat(shader, "uShakeSpeed", state.shakeSpeed);
+        }
+        catch (e:Dynamic)
+        {
+            report("Direct effect uniform error: " + Std.string(e));
+        }
+    }
+
+    public function addOutlineEffect(target:FlxSprite, color:Int = 0xFFFFFFFF, thickness:Float = 1.0):Void
+    {
+        var state = getDirectEffectState(target);
+        if (state == null) return;
+
+        state.outlineR = ((color >>> 16) & 0xFF) / 255.0;
+        state.outlineG = ((color >>> 8) & 0xFF) / 255.0;
+        state.outlineB = (color & 0xFF) / 255.0;
+        state.outlineA = ((color >>> 24) & 0xFF) / 255.0;
+        state.outlineThickness = Math.max(0.5, Math.min(8.0, thickness));
+        state.outlineEnabled = true;
+        updateDirectEffectUniforms(state);
+    }
+
+    public function addRainbowEffect(target:FlxSprite, speed:Float = 1.0):Void
+    {
+        var state = getDirectEffectState(target);
+        if (state == null) return;
+
+        state.rainbowSpeed = Math.max(0.0, Math.min(10.0, speed));
+        state.rainbowEnabled = true;
+        updateDirectEffectUniforms(state);
+    }
+
+    public function addGlitchEffect(target:FlxSprite, intensity:Float = 0.01):Void
+    {
+        var state = getDirectEffectState(target);
+        if (state == null) return;
+
+        state.glitchIntensity = Math.max(0.0, Math.min(0.1, intensity));
+        state.glitchEnabled = true;
+        updateDirectEffectUniforms(state);
+    }
+
+    public function addWaveEffect(target:FlxSprite, amplitude:Float = 0.01, frequency:Float = 10.0, speed:Float = 1.0):Void
+    {
+        var state = getDirectEffectState(target);
+        if (state == null) return;
+
+        state.waveAmplitude = Math.max(0.0, Math.min(0.1, amplitude));
+        state.waveFrequency = Math.max(0.0, Math.min(100.0, frequency));
+        state.waveSpeed = Math.max(0.0, Math.min(10.0, speed));
+        state.waveEnabled = true;
+        updateDirectEffectUniforms(state);
+    }
+
+    public function addShakeEffect(target:FlxSprite, intensity:Float = 0.005, speed:Float = 25.0):Void
+    {
+        var state = getDirectEffectState(target);
+        if (state == null) return;
+
+        state.shakeIntensity = Math.max(0.0, Math.min(0.1, intensity));
+        state.shakeSpeed = Math.max(0.0, Math.min(100.0, speed));
+        state.shakeEnabled = true;
+        updateDirectEffectUniforms(state);
+    }
+
+    public function setEffectActive(target:FlxSprite, effect:String, active:Bool):Void
+    {
+        var state = getDirectEffectState(target);
+        if (state == null || effect == null) return;
+
+        switch (effect.toLowerCase())
+        {
+            case "outline": state.outlineEnabled = active;
+            case "rainbow": state.rainbowEnabled = active;
+            case "glitch": state.glitchEnabled = active;
+            case "wave": state.waveEnabled = active;
+            case "shake": state.shakeEnabled = active;
+            default:
+                report("Unknown effect: " + effect);
+                return;
+        }
+
+        updateDirectEffectUniforms(state);
+    }
+
+    public function setEffectSpriteEnabled(target:FlxSprite, enabled:Bool):Void
+    {
+        var state = getDirectEffectState(target);
+        if (state == null) return;
+
+        state.enabled = enabled;
+        updateDirectEffectUniforms(state);
+    }
+
+    public function removeEffect(target:FlxSprite, effect:String):Void
+    {
+        if (target == null || effect == null) return;
+
+        var state = directEffects.get(target);
+        if (state == null) return;
+
+        switch (effect.toLowerCase())
+        {
+            case "outline": state.outlineEnabled = false;
+            case "rainbow": state.rainbowEnabled = false;
+            case "glitch": state.glitchEnabled = false;
+            case "wave": state.waveEnabled = false;
+            case "shake": state.shakeEnabled = false;
+            default: return;
+        }
+
+        updateDirectEffectUniforms(state);
+    }
+
+    public function removeAllEffects(target:FlxSprite = null):Void
+    {
+        var targets:Array<FlxSprite> = [];
+
+        if (target != null)
+            targets.push(target);
+        else
+            for (sprite in directEffects.keys())
+                targets.push(sprite);
+
+        for (sprite in targets)
+        {
+            if (sprite == null || !directEffects.exists(sprite))
+                continue;
+
+            FlxShaderTranslator.remove(sprite);
+            directEffects.remove(sprite);
+            directEffectSprites.remove(sprite);
+        }
+    }
+
+    public function updateDirectEffects(elapsed:Float):Void
+    {
+        if (elapsed <= 0 || Math.isNaN(elapsed))
+            return;
+
+        for (sprite in directEffectSprites.copy())
+        {
+            if (sprite == null || !directEffects.exists(sprite))
+                continue;
+
+            var state = directEffects.get(sprite);
+            if (state == null) continue;
+
+            state.time += elapsed;
+
+            if (state.enabled)
+                FlxShaderTranslator.setFloat(
+                    cast state.shader,
+                    "uTime",
+                    state.time
+                );
+        }
+    }
+
+
 // SHADER LOADING
     // ============================================================
 
