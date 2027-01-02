@@ -684,7 +684,6 @@ function updateCameraBeat(elapsed:Float):Void
 }
                     
 #if mobile
-#if mobile
 function createMobileArrows():Void
 {
     var laneWidth:Float = FlxG.width / 4;
