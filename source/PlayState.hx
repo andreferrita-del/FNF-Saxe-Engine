@@ -9,7 +9,13 @@ import flixel.text.FlxText;
 import flixel.util.FlxColor;
 import flixel.math.FlxPoint;
 import flixel.util.FlxTimer;
-import flixel.ui.FlxButton;
+#if mobile
+    #if (flixel >= "5.2.0")
+        import android.flixel.FlxButton;
+    #else
+        import flixel.ui.FlxButton;
+    #end
+#end
 import flixel.ui.FlxBar;
 import flixel.tweens.FlxTween;
 import flixel.tweens.FlxEase;
@@ -678,6 +684,7 @@ function updateCameraBeat(elapsed:Float):Void
 }
                     
 #if mobile
+#if mobile
 function createMobileArrows():Void
 {
     var laneWidth:Float = FlxG.width / 4;
@@ -688,7 +695,9 @@ function createMobileArrows():Void
         var button = new FlxButton(i * laneWidth, 0);
 
         var width:Int = Std.int(
-            Math.ceil(i == 3 ? FlxG.width - i * laneWidth : laneWidth)
+            Math.ceil(i == 3
+                ? FlxG.width - i * laneWidth
+                : laneWidth)
         );
 
         button.makeGraphic(width, FlxG.height, mobileColors[i]);
@@ -702,7 +711,9 @@ function createMobileArrows():Void
         add(button);
     }
 }
-
+#end
+    
+#if mobile
 function updateMobileArrows():Void
 {
     var mostrar:Bool = FlxG.save.data.hitboxVisible != false;
@@ -720,7 +731,9 @@ function updateMobileArrows():Void
         if (button.pressed)
             holdLane(i);
 
-        button.alpha = mostrar ? (button.pressed ? 0.25 : 0.15) : 0;
+        button.alpha = mostrar
+            ? (button.pressed ? 0.25 : 0.15)
+            : 0;
 
         if (button.justReleased)
             playReceptorAnimation(i, "static");
