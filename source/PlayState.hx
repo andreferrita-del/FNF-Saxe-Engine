@@ -49,6 +49,19 @@ class PlayState extends FlxState
     private var playerReceptorCache:Array<StrumNote> = [];
     private var opponentReceptorCache:Array<StrumNote> = [];
 
+    // Dynamic Note Spawn Y
+public var dynamicSpawnY:Bool = true;
+
+public var defaultSpawnTime:Float = 2000;
+public var currentSpawnTime:Float = 2000;
+
+public var minSpawnTime:Float = 500;
+
+public var spawnYThreshold:Int = 150;
+public var spawnYMaxNotes:Int = 500;
+
+public var spawnYAdjustSpeed:Float = 3;
+
     public var curBeat:Int = -1;
     public var lastBeat:Int = -1;
 
@@ -218,6 +231,48 @@ var mobileColors:Array<FlxColor> = [
         songModPath = modPath;
     }
 
+    function updateDynamicSpawnY(elapsed:Float):Void
+{
+    if (!dynamicSpawnY || notes == null)
+        return;
+
+    var activeCount:Int = 0;
+
+    for (note in notes.members)
+    {
+        if (note != null && note.exists)
+            activeCount++;
+    }
+
+    var target:Float = defaultSpawnTime;
+
+    if (activeCount > spawnYThreshold)
+    {
+        var progress:Float = FlxMath.bound(
+            (activeCount - spawnYThreshold) /
+            (spawnYMaxNotes - spawnYThreshold),
+            0,
+            1
+        );
+
+        target = FlxMath.lerp(
+            defaultSpawnTime,
+            minSpawnTime,
+            progress
+        );
+    }
+
+    var smooth:Float = 1 - Math.exp(
+        -spawnYAdjustSpeed * elapsed
+    );
+
+    currentSpawnTime = FlxMath.lerp(
+        currentSpawnTime,
+        target,
+        smooth
+    );
+}
+
     override public function create():Void
     {
         super.create();
@@ -225,6 +280,9 @@ var mobileColors:Array<FlxColor> = [
         instance = this;
 
         createCameras();
+
+        defaultSpawnTime = spawnTime;
+currentSpawnTime = spawnTime;
 
         if (songNaming == null || songNaming.trim().length == 0)
     throw "Saxe: Invalid song name!";
@@ -1818,7 +1876,8 @@ updateCharactersBeat();
 updateSXCStep();
 updateBoyfriendDance(elapsed);
 
-// Spawn notes first.
+updateDynamicSpawnY(elapsed);
+spawnTime = currentSpawnTime;
 spawnNotes();
 
 // Move strums through mod scripts.
