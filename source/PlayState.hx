@@ -1892,10 +1892,7 @@ updateInputs();
 updateMobileArrows();
 #end
 
-updateOpponentNotes();
-updateMisses();
 updateHUD();
-updateBotplayNotes();
 checkGameOver();
 checkSongEnd();
 
