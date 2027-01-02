@@ -22,6 +22,12 @@ class Note extends FlxSprite
     // Shared resources.
     static var atlasCache:Map<String, FlxAtlasFrames> = new Map();
 
+    // Note Pool.
+static var notePool:Array<Note> = [];
+static inline var MAX_POOL_SIZE:Int = 256;
+
+var pooled:Bool = false;
+
     static var defaultColors:Array<Int> = [
         0xFFC24B99,
         0xFF00FFFF,
@@ -91,68 +97,272 @@ class Note extends FlxSprite
     public var colors:Array<Int> = defaultColors;
 
     public function new(
-        strumTime:Float,
-        noteData:Int,
-        ?prevNote:Note,
-        ?sustainNote:Bool = false,
-        ?mustPress:Bool = true,
-        ?laneX:Float = 0
-    )
+    strumTime:Float,
+    noteData:Int,
+    ?prevNote:Note,
+    ?sustainNote:Bool = false,
+    ?mustPress:Bool = true,
+    ?laneX:Float = 0
+)
+{
+    super();
+
+    initialize(
+        strumTime,
+        noteData,
+        prevNote,
+        sustainNote,
+        mustPress,
+        laneX
+    );
+}
+
+/**
+ * Gets a Note from the pool or creates a new one.
+ */
+public static function get(
+    strumTime:Float,
+    noteData:Int,
+    ?prevNote:Note,
+    ?sustainNote:Bool = false,
+    ?mustPress:Bool = true,
+    ?laneX:Float = 0
+):Note
+{
+    if (notePool.length == 0)
     {
-        super();
+        return new Note(
+            strumTime,
+            noteData,
+            prevNote,
+            sustainNote,
+            mustPress,
+            laneX
+        );
+    }
 
-        this.strumTime = strumTime;
-        this.noteData = noteData;
-        this.mustPress = mustPress;
-        this.isSustainNote = sustainNote;
+    var note:Note = notePool.pop();
 
-        if (prevNote == null)
-            prevNote = this;
+    note.pooled = false;
 
-        this.prevNote = prevNote;
+    note.initialize(
+        strumTime,
+        noteData,
+        prevNote,
+        sustainNote,
+        mustPress,
+        laneX
+    );
 
-        x = laneX;
-        y = -2000;
+    return note;
+}
 
-        scrollFactor.set();
+/**
+ * Initializes or resets a Note.
+ */
+function initialize(
+    strumTime:Float,
+    noteData:Int,
+    prevNote:Note,
+    sustainNote:Bool,
+    mustPress:Bool,
+    laneX:Float
+):Void
+{
+    this.strumTime = strumTime;
+    this.noteData = noteData;
+    this.mustPress = mustPress;
+    this.isSustainNote = sustainNote;
 
-        if (this.noteData < 0 || this.noteData > 3)
-            this.noteData = 0;
+    if (this.noteData < 0 || this.noteData > 3)
+        this.noteData = 0;
 
-        reloadNote();
+    this.prevNote = prevNote == null ? this : prevNote;
+    this.nextNote = null;
+    this.parent = null;
 
-        var direction:String = getDirection();
+    tail.resize(0);
 
-        if (isSustainNote)
+    sustainLength = 0;
+
+    canBeHit = false;
+    tooLate = false;
+    wasGoodHit = false;
+    ignoreNote = false;
+    hitByOpponent = false;
+    spawned = false;
+
+    noteType = "normal";
+    animSuffix = "";
+
+    earlyHitMult = sustainNote ? 0.5 : 1;
+    lateHitMult = 1;
+
+    hitHealth = 0.023;
+    missHealth = 0.0475;
+
+    rating = "unknown";
+    ratingMod = 0;
+
+    noAnimation = false;
+    noMissAnimation = false;
+    hitCausesMiss = false;
+
+    offsetX = 0;
+    offsetY = 0;
+
+    multAlpha = sustainNote ? 0.6 : 1;
+    multSpeed = 1;
+
+    noteSplashDisabled = false;
+    hitsoundDisabled = sustainNote;
+
+    copyX = true;
+    copyY = true;
+    copyAngle = true;
+    copyAlpha = true;
+
+    inEditor = false;
+    gfNote = false;
+    blockHit = false;
+
+    distance = 2000;
+
+    texture = "NOTE_assets";
+    colors = defaultColors;
+
+    x = laneX;
+    y = -2000;
+
+    alpha = sustainNote ? 0.6 : 1;
+    angle = 0;
+    visible = true;
+    active = true;
+
+    flipX = false;
+    flipY = false;
+
+    scrollFactor.set(1, 1);
+    offset.set(0, 0);
+    scale.set(1, 1);
+
+    revive();
+
+    reloadNote();
+
+    var direction:String = getDirection();
+
+    if (sustainNote)
+    {
+        animation.play(direction + "holdend");
+
+        if (this.prevNote != this)
         {
-            alpha = 0.6;
-            multAlpha = 0.6;
-            hitsoundDisabled = true;
+            this.prevNote.nextNote = this;
 
-            animation.play(direction + "holdend");
-
-            if (prevNote != this)
+            if (this.prevNote.isSustainNote)
             {
-                prevNote.nextNote = this;
+                this.prevNote.animation.play(direction + "hold");
 
-                if (prevNote.isSustainNote)
-                {
-                    prevNote.animation.play(direction + "hold");
+                this.prevNote.scale.y *=
+                    Conductor.stepCrochet / 100 * 1.05;
 
-                    prevNote.scale.y *= Conductor.stepCrochet / 100 * 1.05;
-                    prevNote.updateHitbox();
-                }
+                this.prevNote.updateHitbox();
             }
         }
-        else
-        {
-            earlyHitMult = 1;
-            animation.play(direction + "Scroll");
-        }
-
-        x += offsetX;
-        y += offsetY;
     }
+    else
+    {
+        animation.play(direction + "Scroll");
+    }
+
+    x += offsetX;
+    y += offsetY;
+}
+
+/**
+ * Returns a normal tap note to the pool.
+ *
+ * Sustain chains are deliberately excluded.
+ */
+public static function recycle(note:Note):Void
+{
+    if (note == null || note.pooled)
+        return;
+
+    if (
+        note.isSustainNote ||
+        note.sustainLength > 0 ||
+        note.tail.length > 0
+    )
+    {
+        note.destroy();
+        return;
+    }
+
+    // Disconnect references.
+    if (
+        note.prevNote != null &&
+        note.prevNote != note &&
+        note.prevNote.nextNote == note
+    )
+    {
+        note.prevNote.nextNote = null;
+    }
+
+    if (
+        note.parent != null &&
+        note.parent.tail != null
+    )
+    {
+        note.parent.tail.remove(note);
+    }
+
+    note.prevNote = null;
+    note.nextNote = null;
+    note.parent = null;
+
+    note.tail.resize(0);
+
+    note.kill();
+
+    note.pooled = true;
+
+    if (notePool.length < MAX_POOL_SIZE)
+    {
+        notePool.push(note);
+    }
+    else
+    {
+        note.pooled = false;
+        note.destroy();
+    }
+}
+
+/**
+ * Clears unused pooled objects.
+ */
+public static function clearNotePool():Void
+{
+    while (notePool.length > 0)
+    {
+        var note = notePool.pop();
+
+        if (note != null)
+        {
+            note.pooled = false;
+            note.destroy();
+        }
+    }
+}
+
+/**
+ * Number of reusable notes.
+ */
+public static function getPoolSize():Int
+{
+    return notePool.length;
+}
 
     public inline function getDirection():String
     {
