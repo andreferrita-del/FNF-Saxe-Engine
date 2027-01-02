@@ -10,11 +10,7 @@ import flixel.util.FlxColor;
 import flixel.math.FlxPoint;
 import flixel.util.FlxTimer;
 #if mobile
-    #if (flixel >= "5.2.0")
-        import android.flixel.FlxButton;
-    #else
-        import flixel.ui.FlxButton;
-    #end
+import android.flixel.FlxButton;
 #end
 import flixel.ui.FlxBar;
 import flixel.tweens.FlxTween;
@@ -704,7 +700,7 @@ function createMobileArrows():Void
         button.alpha = mostrar ? 0.15 : 0;
         button.scrollFactor.set(0, 0);
         button.cameras = [camOther];
-        button.allowSwiping = false;
+        button.allowSwiping = true;
 
         mobileButtons.push(button);
         add(button);
