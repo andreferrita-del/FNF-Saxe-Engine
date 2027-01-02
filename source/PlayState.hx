@@ -995,7 +995,6 @@ function createReceptors():Void
             startedCountdown &&
             !endingSong &&
             !note.wasGoodHit &&
-            !note.tooLate &&
             note.strumTime <= Conductor.songPosition
         )
         {
