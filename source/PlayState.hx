@@ -1006,6 +1006,16 @@ function createReceptors():Void
             continue;
         }
 
+        if (
+            note.isSustainNote &&
+            !note.wasGoodHit &&
+            note.tooLate
+        )
+        {
+            removeNote(note);
+            continue;
+        }
+
         // Misses.
         if (
             !note.isSustainNote &&
