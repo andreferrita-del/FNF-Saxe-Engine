@@ -954,16 +954,12 @@ function createReceptors():Void
                 if (!downScroll)
                 {
                     note.y = receptor.y + distance;
-
-                    if (!note.mustPress)
-                        note.y = Math.max(note.y, receptor.y);
+                    note.y = Math.max(note.y, receptor.y);
                 }
                 else
                 {
                     note.y = receptor.y - distance;
-
-                    if (!note.mustPress)
-                        note.y = Math.min(note.y, receptor.y);
+                    note.y = Math.min(note.y, receptor.y);
                 }
 
                 note.x = receptor.x +
@@ -1005,6 +1001,16 @@ function createReceptors():Void
                 playReceptorAnimation(note.noteData, "confirm");
 
             goodNoteHit(note);
+            continue;
+        }
+
+        if (
+            note.isSustainNote &&
+            !note.wasGoodHit &&
+            note.tooLate
+        )
+        {
+            removeNote(note);
             continue;
         }
 
@@ -1371,16 +1377,12 @@ function updateNotePositions():Void
         if (!downScroll)
         {
             targetY = receptor.y + distance;
-
-            if (!note.mustPress)
-                targetY = Math.max(targetY, receptor.y);
+            targetY = Math.max(targetY, receptor.y);
         }
         else
         {
             targetY = receptor.y - distance;
-
-            if (!note.mustPress)
-                targetY = Math.min(targetY, receptor.y);
+            targetY = Math.min(targetY, receptor.y);
         }
 
         note.y = targetY;
