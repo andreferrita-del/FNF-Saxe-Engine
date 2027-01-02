@@ -55,7 +55,7 @@ public var dynamicSpawnY:Bool = true;
 public var defaultSpawnTime:Float = 2000;
 public var currentSpawnTime:Float = 2000;
 
-public var minSpawnTime:Float = 500;
+public var minSpawnTime:Float = 100;
 
 public var spawnYThreshold:Int = 150;
 public var spawnYMaxNotes:Int = 500;
@@ -83,8 +83,7 @@ public var spawnYAdjustSpeed:Float = 3;
     var noteType:String;
 }> = [];
 
-    static inline var MAX_ACTIVE_NOTE_SPRITES:Int = 512;
-    static inline var MAX_NOTE_SPAWNS_PER_FRAME:Int = 128;
+    static inline var MAX_NOTE_SPAWNS_PER_FRAME:Int = 512;
     private var activeNoteSpriteCount:Int = 0;
 
     public var charCache:Map<String, Character> = new Map();
@@ -92,7 +91,7 @@ public var spawnYAdjustSpeed:Float = 3;
     public static var STRUM_X:Float = 42;
     public static var STRUM_X_MIDDLESCROLL:Float = -278;
 
-    public var notes:FlxTypedGroup<Note>;
+    public var notes:SaxeNoteGroup;
     public var strumLineNotes:FlxTypedGroup<StrumNote>;
     public var playerStrums:FlxTypedGroup<StrumNote>;
     public var opponentStrums:FlxTypedGroup<StrumNote>;
@@ -167,11 +166,6 @@ public var defaultHudZoom:Float = 1;
 
     public var receptorY:Float = 570;
     public var scrollSpeed:Float = 0.45;
-    private var spamPressure:Float = 0;
-    static inline var SPAM_OFFSET_LIMIT:Float = 120;
-    static inline var SPAM_DECAY_PER_SECOND:Float = 2.5;
-    static inline var SPAM_PRESSURE_PER_INPUT:Float = 0.28;
-
     public var scoreTxt:FlxText;
     public var healthTxt:FlxText;
     public var songTxt:FlxText;
@@ -268,11 +262,9 @@ var mobileColors:Array<FlxColor> = [
         -spawnYAdjustSpeed * elapsed
     );
 
-    currentSpawnTime = FlxMath.lerp(
-        currentSpawnTime,
-        target,
-        smooth
-    );
+    currentSpawnTime = target < currentSpawnTime
+        ? target
+        : FlxMath.lerp(currentSpawnTime, target, smooth);
 }
 
     override public function create():Void
@@ -865,7 +857,8 @@ function createCharacters():Void
 
     function createGroups():Void
     {
-        notes = new FlxTypedGroup<Note>();
+        notes = new SaxeNoteGroup();
+        notes.active = false;
         add(notes);
     }
 
@@ -930,11 +923,7 @@ function createReceptors():Void
     if (notes == null)
         return;
 
-    spamPressure = Math.max(
-        0,
-        spamPressure - elapsed * SPAM_DECAY_PER_SECOND
-    );
-
+    notes.beginRender();
     var members = notes.members;
     var i:Int = members.length - 1;
 
@@ -948,6 +937,8 @@ function createReceptors():Void
 
         if (note.active)
         {
+            note.update(elapsed);
+
             var receptor = getCachedReceptor(
                 note.mustPress,
                 note.noteData
@@ -966,11 +957,6 @@ function createReceptors():Void
 
                     if (!note.mustPress)
                         note.y = Math.max(note.y, receptor.y);
-                    else
-                        note.y -= spamPressure * SPAM_OFFSET_LIMIT;
-
-                    if (note.mustPress)
-                        note.y = Math.max(note.y, receptor.y);
                 }
                 else
                 {
@@ -978,15 +964,16 @@ function createReceptors():Void
 
                     if (!note.mustPress)
                         note.y = Math.min(note.y, receptor.y);
-                    else
-                        note.y += spamPressure * SPAM_OFFSET_LIMIT;
-
-                    if (note.mustPress)
-                        note.y = Math.min(note.y, receptor.y);
                 }
 
                 note.x = receptor.x +
                     (receptor.width - note.width) / 2;
+
+                if (
+                    note.y + note.height >= 0
+                    && note.y <= FlxG.height
+                )
+                    notes.addRender(note);
             }
         }
 
@@ -1165,7 +1152,6 @@ function spawnSustainNotes(limit:Float, spawnBudget:Int):Int
             sustainData.nextTime <= sustainData.endTime
             && sustainData.nextTime < limit
             && spawned < spawnBudget
-            && activeNoteSpriteCount < MAX_ACTIVE_NOTE_SPRITES
         )
         {
             var sustain = new Note(
@@ -1299,7 +1285,6 @@ function spawnNotes():Void
     while (
         chartNoteIndex < total
         && spawnedThisFrame < MAX_NOTE_SPAWNS_PER_FRAME
-        && activeNoteSpriteCount < MAX_ACTIVE_NOTE_SPRITES
     )
     {
         var chartNote = SONG.notes[chartNoteIndex];
@@ -1523,14 +1508,6 @@ function updateNotePositions():Void
         if (closest != null)
         {
             goodNoteHit(closest);
-            spamPressure = Math.max(0, spamPressure - 0.12);
-        }
-        else
-        {
-            spamPressure = Math.min(
-                1,
-                spamPressure + SPAM_PRESSURE_PER_INPUT
-            );
         }
     }
 
