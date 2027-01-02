@@ -2,6 +2,8 @@
 
 A Friday night Funkin' Engine
 
+[![](https://gamebanana.com/tools/embeddables/25789?type=large)](https://gamebanana.com/tools/25789)
+
 ## Requirements
 
 - Haxe
